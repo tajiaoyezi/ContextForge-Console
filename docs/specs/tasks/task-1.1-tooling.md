@@ -5,12 +5,12 @@
 > 进入实施前必做：1) 填空所有 `<TBD-by-user>`（§3 / §4 / §5.2 / §5.3）；2) 审核 init 推导的 §6 AC / §7 追踪表 / §9，发现偏差直接改内容（无需删推导注释）；3) 把上方 Status 改为 `Ready`。
 > Agent 检测到 `Status: Draft` 必须主动停下并提示用户。详见 `docs/s2v/standard.md` §10.5.1 状态机。
 
-**Status**: Draft
+**Status**: Ready
 
 > Allowed values: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
 **Priority**: P0
-**Owner**: `<TBD-by-user>`
+**Owner**: `tajiaoyezi`
 **Related Phase**: Phase 1 (`docs/specs/phases/phase-1-foundation.md`)
 **Dependencies**: -（Phase 1 首 task）
 
@@ -25,14 +25,14 @@
 ## 3. Scope
 
 ### In Scope
-- `<TBD-by-user>`（建议范围：`tools/s2v-install.sh` / `tools/s2v-typecheck.sh` / `tools/s2v-unit-test.sh` 三脚本实现 + 自测）
+- `tools/s2v-install.sh` / `tools/s2v-typecheck.sh` / `tools/s2v-unit-test.sh` 三个聚合脚本实现 + 脚本自测（覆盖 4 种目录存在性组合 + 子命令失败注入）
 
 ### Out Of Scope
-- `<TBD-by-user>`（建议明确排除：实际 Go/前端业务代码、CI 配置）
+- Go/前端业务代码实现；CI 配置；docker compose 编排（见 Phase 7）；真实 `go.mod`/`package.json` 内容（见 task-1.3 / task-1.5）
 
 ## 4. Users / Actors
 
-- `<TBD-by-user>`：`<TBD-by-user>`
+- 后续 task 的 `/s2v-implement` agent 与 CI：调用 `bash tools/s2v-*.sh` 作基线绿与 §9 Verification 入口
 
 ## 5. Behavior Contract
 
@@ -45,10 +45,10 @@
 - 对应 BDD：`test/features/tooling.feature`
 
 ### 5.2 Imports
-- `<TBD-by-user>`
+- N/A（纯 bash 脚本，无模块 import；运行期依赖 `go` / `pnpm` CLI 在 PATH）
 
 ### 5.3 函数签名
-- `<TBD-by-user>`（脚本无函数签名；可在此约定脚本入参/环境变量契约）
+- 脚本契约：无参数；读环境的 `console-api/` 与 `console-web/` 目录及其 `go.mod`/`package.json` 存在性；exit 0 = 全部成功或跳过，exit ≠ 0 = 任一已存在模块子命令失败；stdout 每模块打印"执行/已跳过"
 
 ## 6. Acceptance Criteria
 
