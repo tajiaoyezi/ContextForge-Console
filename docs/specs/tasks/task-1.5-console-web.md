@@ -104,7 +104,8 @@ D2 决策：前端 Next.js + React + TS + Tailwind + shadcn/ui + TanStack + Zust
   - console-web/next.config.ts（新增）
   - console-web/postcss.config.mjs（新增）
   - console-web/vitest.config.ts（新增）
-  - console-web/.npmrc（新增）
+  - console-web/.npmrc（新增；本次硬化移除 verify-deps-before-run=false 一行，恢复 pnpm 安全默认）
+  - console-web/pnpm-lock.yaml（新增，pnpm lockfile）
   - console-web/src/app/globals.css（新增）
   - console-web/src/app/layout.tsx（新增）
   - console-web/src/app/page.tsx（新增）
@@ -120,20 +121,23 @@ D2 决策：前端 Next.js + React + TS + Tailwind + shadcn/ui + TanStack + Zust
   - console-web/src/hooks/use-health-query.test.tsx（新增）
   - tools/s2v-typecheck.sh（修改：pnpm 11 兼容，exec 子命令）
   - tools/test/s2v-scripts.test.sh（修改：同步自测期望）
-  - docs/specs/tasks/task-1.5-console-web.md（修改：Status + §7 + §10 回填）
-  - docs/s2v-adapter.md（修改：Task 索引 Status）
+  - docs/specs/tasks/task-1.5-console-web.md（修改：Status + §7 + §10 回填；本次硬化追加 §10 文档回填）
+  - docs/s2v-adapter.md（修改：Task 索引 Status；本次硬化对齐 §Commands HTML 注释 s2v-typecheck.sh 为 pnpm exec）
+  - NEEDS-DEP-task-1.5.md（新增，本次硬化；R7 依赖处置交主 agent 裁决）
+  - SPEC-DRIFT-task-1.5.md（新增，本次硬化；A/B/C 三项交主 agent/用户裁决）
 - **commit 列表**：
   - ca97f0e docs(spec): task-1.5 Draft→Ready，填充 §3/§4/§5.2/§5.3
   - 3f22c8b test(console-web): 加 TEST-1.5.1 ~ 1.5.5 的 RED 测试
   - 1ca90e9 feat(console-web): 实现 Next.js 骨架通过全部 7 个测试
   - 4f6e2d9 refactor(tools): pnpm 11 兼容 — s2v-typecheck.sh 用 exec 子命令 + 自测同步 + .npmrc 配置
-  - <本次commit> docs(spec): 回填 task-1.5 §10 Completion Notes + Status → Done
-- **§9 Verification 结果**：
-  - install: ✅
-  - typecheck: ✅
-  - unit-test: 17 passed / 0 failed（console-web 7 + tooling self-test 10）
+  - df3b932 docs(spec): 回填 task-1.5 §10 Completion Notes + Status → Done
+- **§9 Verification 结果**（本次硬化 2026-05-17 据实复跑确认，环境完整可跑 pnpm -C console-web，未受环境限制）：
+  - install: ✅（bash tools/s2v-install.sh → console-web `pnpm install` Already up to date，RC=0）
+  - typecheck: ✅（bash tools/s2v-typecheck.sh → `pnpm -C console-web exec tsc --noEmit`，RC=0）
+  - unit-test: 17 passed / 0 failed（console-web vitest 7 passed/0 failed + tooling self-test s2v-scripts.test.sh 10 passed/0 failed；bash tools/s2v-unit-test.sh RC=0）
 - **剩余风险 / 未做项**：
   - AC2 真连 console-api 待 task-1.3 merge 后 rebase 收尾：当前 TEST-1.5.2 用 global.fetch mock 通过，task-1.3 merge 后需替换为真实 /healthz 端点调用测试
   - shadcn/ui 组件库尚未初始化（仅 Tailwind CSS 骨架），待具体 feature 页实施时按需引入
+  - §5.2 Imports 声明的 `zustand` 状态管理库及 `tailwind-merge` / `clsx` 未在 console-web/package.json 安装（骨架期暂无状态共享/类名合并需求，仅 Tailwind CSS 基础骨架）；待具体 feature 页（task-3.2/4.x/5.1/6.1）首次需要跨组件状态或 cn() 工具时按需引入。§5.2 为业务契约字段不在本 task 修改范围 —— 该声明↔安装差异已记入 SPEC-DRIFT-task-1.5.md / NEEDS-DEP-task-1.5.md 交主 agent 裁决（与上条 shadcn/ui 说明同款延后引入处理）
 - **下游 task 影响**：
   - task-3.2（workspace 页）、task-4.1/4.2（search-lab）、task-5.1（memory-ops）、task-6.1（eval-reports）、task-2.2/7.2（observability）、task-7.3（integration）均依赖本 task 提供的路由/布局/数据层骨架
