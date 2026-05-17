@@ -2,7 +2,7 @@
 
 > ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
 
-**Status**: Ready
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
@@ -76,11 +76,11 @@ D2 决策：前端 Next.js + React + TS + Tailwind + shadcn/ui + TanStack + Zust
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-1.5.1 | TEST-1.5.1 | - | unit-test | Not Started |
-| AC2 | SCEN-1.5.2 | TEST-1.5.2 | - | unit-test | Not Started |
-| AC3 | SCEN-1.5.3 | TEST-1.5.3 | - | unit-test | Not Started |
-| AC4 | SCEN-1.5.4 | TEST-1.5.4 | - | unit-test | Not Started |
-| AC5 | SCEN-1.5.5 | TEST-1.5.5 | - | unit-test | Not Started |
+| AC1 | SCEN-1.5.1 | TEST-1.5.1 | - | unit-test | Done |
+| AC2 | SCEN-1.5.2 | TEST-1.5.2 | - | unit-test | Done |
+| AC3 | SCEN-1.5.3 | TEST-1.5.3 | - | unit-test | Done |
+| AC4 | SCEN-1.5.4 | TEST-1.5.4 | - | unit-test | Done |
+| AC5 | SCEN-1.5.5 | TEST-1.5.5 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -97,12 +97,43 @@ D2 决策：前端 Next.js + React + TS + Tailwind + shadcn/ui + TanStack + Zust
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-17
+- **改动文件**：
+  - console-web/package.json（新增）
+  - console-web/tsconfig.json（新增）
+  - console-web/next.config.ts（新增）
+  - console-web/postcss.config.mjs（新增）
+  - console-web/vitest.config.ts（新增）
+  - console-web/.npmrc（新增）
+  - console-web/src/app/globals.css（新增）
+  - console-web/src/app/layout.tsx（新增）
+  - console-web/src/app/page.tsx（新增）
+  - console-web/src/app/{workspaces,index-jobs,search-lab,memory-ops,eval-reports,observability,settings}/page.tsx（新增，8 页面占位）
+  - console-web/src/components/layout/{sidebar,header}.tsx（新增）
+  - console-web/src/components/providers/query-provider.tsx（新增）
+  - console-web/src/lib/api-client.ts（新增）
+  - console-web/src/hooks/use-health-query.ts（新增）
+  - console-web/src/test/setup.ts（新增）
+  - console-web/src/test/stack-verification.test.ts（新增）
+  - console-web/src/app/page.test.tsx（新增）
+  - console-web/src/components/layout/sidebar.test.tsx（新增）
+  - console-web/src/hooks/use-health-query.test.tsx（新增）
+  - tools/s2v-typecheck.sh（修改：pnpm 11 兼容，exec 子命令）
+  - tools/test/s2v-scripts.test.sh（修改：同步自测期望）
+  - docs/specs/tasks/task-1.5-console-web.md（修改：Status + §7 + §10 回填）
+  - docs/s2v-adapter.md（修改：Task 索引 Status）
+- **commit 列表**：
+  - ca97f0e docs(spec): task-1.5 Draft→Ready，填充 §3/§4/§5.2/§5.3
+  - 3f22c8b test(console-web): 加 TEST-1.5.1 ~ 1.5.5 的 RED 测试
+  - 1ca90e9 feat(console-web): 实现 Next.js 骨架通过全部 7 个测试
+  - 4f6e2d9 refactor(tools): pnpm 11 兼容 — s2v-typecheck.sh 用 exec 子命令 + 自测同步 + .npmrc 配置
+  - <本次commit> docs(spec): 回填 task-1.5 §10 Completion Notes + Status → Done
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: ✅
+  - typecheck: ✅
+  - unit-test: 17 passed / 0 failed（console-web 7 + tooling self-test 10）
+- **剩余风险 / 未做项**：
+  - AC2 真连 console-api 待 task-1.3 merge 后 rebase 收尾：当前 TEST-1.5.2 用 global.fetch mock 通过，task-1.3 merge 后需替换为真实 /healthz 端点调用测试
+  - shadcn/ui 组件库尚未初始化（仅 Tailwind CSS 骨架），待具体 feature 页实施时按需引入
+- **下游 task 影响**：
+  - task-3.2（workspace 页）、task-4.1/4.2（search-lab）、task-5.1（memory-ops）、task-6.1（eval-reports）、task-2.2/7.2（observability）、task-7.3（integration）均依赖本 task 提供的路由/布局/数据层骨架
