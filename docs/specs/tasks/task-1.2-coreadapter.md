@@ -114,7 +114,9 @@ Contract v1 接口（Workspace/IndexJob/SearchRequest/SearchResult/RetrievalTrac
   - `c1a78e4` docs(spec): task-1.2 进入实施 (Status: Ready → In Progress)
   - `a49a5d0` test(coreadapter): 加 SCEN-1.2.1~1.2.5 共 5 个 RED 测试 + §5.3 可编译骨架 + go.mod
   - `b0cce64` feat(coreadapter): 实现 Contract v1 接口 + 12 对象 must-have 字段 + 确定性 Mock，通过全部 5 个测试
-  - （随后）docs(spec): 回填 task-1.2 §10 Completion Notes (Status: Done)
+  - `84cf38e` docs(spec): 回填 task-1.2 §10 Completion Notes (Status: Done)
+  - `7109bd1` docs(adapter): 标记 task-1.2 为 Done
+  - （随后）docs(spec): §10 commit 列表 hash 补实（PR#4 review 🟢-2，自引用提交不可自填 hash）
 - **§9 Verification 结果**：
   - install: ✅（`bash tools/s2v-install.sh` → `go mod download` 无依赖；console-web 腿 skip — 本 task 不含前端）
   - typecheck: ✅（`bash tools/s2v-typecheck.sh` → `go vet ./...` 零问题）
