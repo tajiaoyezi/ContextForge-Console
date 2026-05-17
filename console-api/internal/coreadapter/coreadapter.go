@@ -1,0 +1,54 @@
+// Package coreadapter 是 Console↔Core 的**唯一边界**（ADR-001 / D1）。
+//
+// 所有 Core 操作只经版本化 Core Integration Contract v1 + 本包暴露的 CoreAdapter
+// 接口；feature 模块（jobs/search/memory/eval/observability）只 import 本包与
+// contractv1，禁止也无法绕过 adapter 直连 Core 内部存储或未版本化 API
+// （task-1.2 §4 / AC3）。本包仅依赖 Go 标准库 + contractv1，不引入真实 Core SDK
+// （task-1.2 §5.2 / D1）—— 该不变量由 TEST-1.2.3 import 扫描机械守门。
+//
+// v1.0 形态：Mock Adapter（本 task，Phase 3-6 无真实 Core 时的并行开发替身 +
+// task-7.1 conformance 金标准）；真实 HTTP / gRPC / CLI Adapter 见 task-7.1。
+package coreadapter
+
+import (
+	"context"
+
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter/contractv1"
+)
+
+// CoreAdapter 是 Contract v1 的单一边界接口。返回的每个 struct 字段严格对齐 PRD
+// §Technical Approach「Contract v1 must-have 字段」；must-have 字段缺失经
+// contractv1.FieldAvailability 显式表达，不得静默零值（task-1.2 §5.3 / AC4 / R7）。
+type CoreAdapter interface {
+	// ContractVersion 返回适配器实现的契约版本（AC5 / ADR-008 D8）。
+	ContractVersion() string
+
+	// GetWorkspace / ListWorkspaces —— Workspace must-have 字段（AC1）。
+	GetWorkspace(ctx context.Context, id string) (contractv1.Workspace, error)
+	ListWorkspaces(ctx context.Context) ([]contractv1.Workspace, error)
+
+	// GetIndexJob —— IndexJob must-have 字段（AC1）。
+	GetIndexJob(ctx context.Context, id string) (contractv1.IndexJob, error)
+
+	// Search —— SearchRequest 入参；SearchResult（含嵌套 Citation must-have）+
+	// RetrievalTrace 出参，均覆盖各自 must-have 字段（AC1）。
+	Search(ctx context.Context, req contractv1.SearchRequest) (contractv1.SearchResult, contractv1.RetrievalTrace, error)
+
+	// GetSourceChunk —— SourceChunk must-have 字段（AC1）。SourceChunk 不内联在
+	// SearchResult（PRD SearchResult 仅含 chunk_id），故经唯一边界单独取（D1：
+	// feature 经此取 chunk，不直读 Core 内部存储）；精确签名由实施按 §5.3
+	// 「精确签名由 claude-1 落地（AC1 覆盖全部 10 对象）」落地。
+	GetSourceChunk(ctx context.Context, id string) (contractv1.SourceChunk, error)
+
+	// ListMemory —— AgentScope 入参；MemoryItem must-have 字段（AC1）。
+	ListMemory(ctx context.Context, scope contractv1.AgentScope) ([]contractv1.MemoryItem, error)
+
+	// GetEvalRun —— EvalRun must-have 字段（AC1）。
+	GetEvalRun(ctx context.Context, id string) (contractv1.EvalRun, error)
+
+	// StreamObservability —— ObservabilityEvent must-have 字段（AC1）。
+	StreamObservability(ctx context.Context) (<-chan contractv1.ObservabilityEvent, error)
+
+	// Health —— CoreHealth；为 R7 优雅降级 + 健康检查提示留契约位（AC4）。
+	Health(ctx context.Context) (contractv1.CoreHealth, error)
+}
