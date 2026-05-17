@@ -97,10 +97,12 @@
   - `5ae9b17` test(tooling): 加 SCEN-1.1.1~1.1.5 共 5 个 RED 测试 + deliberate 未实现 stub
   - `c61a063` feat(tooling): 实现三聚合脚本通过全部 5 个 AC 测试
   - `e0ef0d8` refactor(tooling): 抽取 tools/lib/s2v-leg.sh 收敛重复模块腿
-- **§9 Verification 结果**：（按本 task §9 实际 key 逐行）
+  - `49914a2` test(tooling): 补 AC4 失败传播覆盖（pnpm 腿/install/typecheck/首腿不短路）+ 沙箱 EXIT 清理（PR #1 review 硬化）
+  - `dc9680e` docs(adapter): §Commands 注释同步 leg0 self-test + s2v-leg 单一实现（PR #1 review 消文档漂移）
+- **§9 Verification 结果**：（按本 task §9 实际 key 逐行；PR #1 review 硬化后复跑）
   - install: ✅ greenfield skip（worktree 内 console-api/console-web 无 go.mod/package.json，脚本按 AC1/AC5 跳过并 exit 0）
   - typecheck: ✅ greenfield skip（同上，按 AC2/AC5 跳过 exit 0）
-  - unit-test: 6 passed / 0 failed（tooling self-test 覆盖 SCEN-1.1.1~1.1.5 全过；console-api/console-web 腿 skip）
+  - unit-test: 10 passed / 0 failed（self-test 覆盖 SCEN-1.1.1~1.1.5 + AC4 失败传播子用例 1.1.4b/c/d/e；console-api/console-web 腿 skip）
   - 注：步 3 基线绿为冷启动—首 task 前无源码/测试基建，helper 自动跳过 baseline install/typecheck/unit-test。
 - **剩余风险 / 未做项**：无。聚合脚本 self-test 已用 fake `go`/`pnpm` 覆盖 4 种目录存在性组合 + 子命令失败注入；console-api/console-web 真实腿待 task-1.3（建 go.mod）/ task-1.5（建 package.json）后由各自 §9 实跑触发，语义已被本 task self-test 验证。
 - **下游 task 影响**：全部后续 task（Phase 1-7）的 `/s2v-implement` 基线绿与 §9 Verification 经 adapter §Commands Install/Typecheck/Unit Test 依赖本 task 的 3 个聚合脚本；语义变更需同步 `tools/lib/s2v-leg.sh` + 本 task self-test。
