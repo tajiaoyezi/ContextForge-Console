@@ -5,12 +5,12 @@
 > 进入实施前必做：1) 填空所有 `<TBD-by-user>`（§3 / §4 / §5.2 / §5.3）；2) 审核 init 推导的 §6 AC / §7 / §9，发现偏差直接改内容；3) Status 改 `Ready`。
 > Agent 检测到 `Status: Draft` 必须主动停下并提示用户。详见 `docs/s2v/standard.md` §10.5.1。
 
-**Status**: Draft
+**Status**: Ready
 
 > Allowed values: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
 **Priority**: P0
-**Owner**: `<TBD-by-user>`
+**Owner**: `tajiaoyezi`（实施 agent：claude-1）
 **Related Phase**: Phase 1 (`docs/specs/phases/phase-1-foundation.md`)
 **Dependencies**: task-1.1（聚合脚本，验证依赖）
 
@@ -25,14 +25,20 @@ Console 是 Core 之上的控制平面，所有 Core 操作只经版本化 Core 
 ## 3. Scope
 
 ### In Scope
-- `<TBD-by-user>`（建议：`internal/coreadapter` 接口定义 + Mock Adapter + Contract v1 must-have 字段类型 + 单测）
+- `console-api/internal/coreadapter` Contract v1 Go interface 定义，覆盖 PRD §Technical Approach「Contract v1 must-have 字段」的 10 个核心对象（Workspace / IndexJob / SearchRequest / SearchResult / RetrievalTrace / SourceChunk / Citation / MemoryItem / EvalRun / ObservabilityEvent）+ CoreHealth / AgentScope
+- Mock Adapter 实现该 interface，返回符合 schema 的**确定性**假数据（供 Phase 3-6 并行开发与 conformance 测试）
+- Contract 显式版本标识（v1）；must-have 字段缺失可被接口显式表达（为 R7 优雅降级留契约位）
+- Go 单测（`go test ./...`，经 `tools/s2v-unit-test.sh` 的 console-api 腿）覆盖 §6 AC1-AC5
 
 ### Out Of Scope
-- `<TBD-by-user>`（建议排除：真实 HTTP/gRPC/CLI Adapter 实现——见 Phase 7 / 各 feature phase）
+- 真实 HTTP / gRPC / CLI Adapter 实现（见 task-7.1）
+- console-api Gin 路由 / OpenAPI（见 task-1.3）；store / migration（见 task-1.4）；任何 feature 业务逻辑
+- Core 算法实现（D1：Console 不重实现 Core）
 
 ## 4. Users / Actors
 
-- `<TBD-by-user>`：`<TBD-by-user>`
+- `console-api` BFF 及后续 feature 模块（jobs/search/memory/eval/observability）：仅经 `coreadapter` interface 访问 Core，禁绕过直连 Core 内部存储或未版本化 API（D1）
+- Mock Adapter：作 Phase 3-6 无真实 Core 时的并行开发替身，及 task-7.1 conformance test 的金标准对照
 
 ## 5. Behavior Contract
 
@@ -46,10 +52,19 @@ Contract v1 接口（Workspace/IndexJob/SearchRequest/SearchResult/RetrievalTrac
 - 对应 BDD：`test/features/coreadapter.feature`
 
 ### 5.2 Imports
-- `<TBD-by-user>`
+- Go 标准库：`context`、`time`、`encoding/json`
+- Console 内部 domain 类型包（本 task 新建，承载 Contract v1 must-have 字段 struct）
+- **不引入真实 Core SDK / Core 内部包**（D1：经 Contract 解耦，Mock 与真实 Adapter 均只依赖本 interface）
 
 ### 5.3 函数签名
-- `<TBD-by-user>`（Contract v1 接口方法签名骨架——Ready 前用户依据 PRD must-have 字段填实）
+- `coreadapter.CoreAdapter` Go interface（单一边界），按 PRD §Technical Approach must-have 字段表定义方法骨架，建议形态：
+  - `GetWorkspace(ctx, id) (Workspace, error)` / `ListWorkspaces(ctx) ([]Workspace, error)`
+  - `GetIndexJob(ctx, id) (IndexJob, error)` / `Search(ctx, SearchRequest) (SearchResult, RetrievalTrace, error)`
+  - `ListMemory(ctx, AgentScope) ([]MemoryItem, error)` / `GetEvalRun(ctx, id) (EvalRun, error)`
+  - `StreamObservability(ctx) (<-chan ObservabilityEvent, error)` / `Health(ctx) (CoreHealth, error)`
+  - 每个返回 struct 字段严格对齐 PRD must-have 字段；字段缺失经显式可选语义（如 `*T` 指针 / `(v, ok)` / `FieldAvailability`）表达，禁静默零值（R7）
+  - `MockAdapter` 实现 `CoreAdapter`，返回确定性假数据
+- 精确签名由 claude-1 实施时按 PRD must-have 字段表落地（§6 AC1 约束：覆盖全部 10 对象 must-have 字段）
 
 ## 6. Acceptance Criteria
 
