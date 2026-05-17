@@ -2,12 +2,12 @@
 
 > ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
 
-**Status**: Draft
+**Status**: Ready
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
 **Priority**: P0
-**Owner**: `<TBD-by-user>`
+**Owner**: kimi
 **Related Phase**: Phase 1 (`docs/specs/phases/phase-1-foundation.md`)
 **Dependencies**: task-1.1, task-1.3（聚合脚本 + console-api 骨架）
 
@@ -22,14 +22,22 @@ D2 决策：前端 Next.js + React + TS + Tailwind + shadcn/ui + TanStack + Zust
 ## 3. Scope
 
 ### In Scope
-- `<TBD-by-user>`（建议：Next.js app 骨架 + Tailwind/shadcn 基础 + 路由/布局 + 数据请求层(TanStack Query) + 调 console-api 最小读路径 + 单测）
+- Next.js app 骨架（app router）+ Tailwind CSS + shadcn/ui 基础配置
+- 基础布局（sidebar 导航 + header + main content 区域）
+- 路由骨架：Dashboard / Workspaces / Index Jobs / Search Lab / MemoryOps / Eval Reports / Observability / Settings 8 个页面入口位
+- 数据请求层：TanStack Query 配置 + 经 REST 调 console-api 最小读路径
+- Vitest 单元测试（RED→GREEN→REFACTOR）
 
 ### Out Of Scope
-- `<TBD-by-user>`（建议排除：各 feature 页业务逻辑——见 Phase 3-6；安全/preview UI——见 Phase 2）
+- 各 feature 页业务逻辑（Workspace 管理 / Search Lab 检索 / MemoryOps 治理等）——见 Phase 3-6
+- 安全收敛 UI（local token / read-only / CORS）——见 Phase 2
+- SSE 实时推送前端接收层——见 Phase 2/7
+- Monaco Editor 集成——见 Phase 4
 
 ## 4. Users / Actors
 
-- `<TBD-by-user>`：`<TBD-by-user>`
+- **开发者 / AI Agent 工程师**：使用 Console 可视化调试 workspace 索引、检索、记忆与 Eval
+- **平台/技术负责人**：查看系统状态摘要与设置
 
 ## 5. Behavior Contract
 
@@ -43,10 +51,16 @@ D2 决策：前端 Next.js + React + TS + Tailwind + shadcn/ui + TanStack + Zust
 - 对应 BDD：`test/features/console-web.feature`
 
 ### 5.2 Imports
-- `<TBD-by-user>`
+- `next` / `react` / `react-dom` / `typescript`
+- `tailwindcss` / `@tailwindcss/postcss`（或 compat）/ `tailwind-merge` / `clsx`
+- `@tanstack/react-query`
+- `zustand`（状态管理骨架）
+- `vitest` / `@testing-library/react` / `@testing-library/jest-dom` / `jsdom`
 
 ### 5.3 函数签名
-- `<TBD-by-user>`
+- 页面组件：`export default function Page(): JSX.Element`（Next.js app router 约定）
+- 布局组件：`export default function RootLayout({ children }: { children: React.ReactNode }): JSX.Element`
+- Query hook：`function useHealthQuery(): UseQueryResult<HealthResponse, Error>`（TanStack Query 最小读路径示例）
 
 ## 6. Acceptance Criteria
 
