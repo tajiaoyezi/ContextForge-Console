@@ -77,7 +77,7 @@ D2 决策：前端 Next.js + React + TS + Tailwind + shadcn/ui + TanStack + Zust
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
 | AC1 | SCEN-1.5.1 | TEST-1.5.1 | - | unit-test | Done |
-| AC2 | SCEN-1.5.2 | TEST-1.5.2 | - | unit-test | Done |
+| AC2 | SCEN-1.5.2 | TEST-1.5.2 | - | unit-test | Waived |
 | AC3 | SCEN-1.5.3 | TEST-1.5.3 | - | unit-test | Done |
 | AC4 | SCEN-1.5.4 | TEST-1.5.4 | - | unit-test | Done |
 | AC5 | SCEN-1.5.5 | TEST-1.5.5 | - | unit-test | Done |
@@ -139,5 +139,11 @@ D2 决策：前端 Next.js + React + TS + Tailwind + shadcn/ui + TanStack + Zust
   - AC2 真连 console-api 待 task-1.3 merge 后 rebase 收尾：当前 TEST-1.5.2 用 global.fetch mock 通过，task-1.3 merge 后需替换为真实 /healthz 端点调用测试
   - shadcn/ui 组件库尚未初始化（仅 Tailwind CSS 骨架），待具体 feature 页实施时按需引入
   - §5.2 Imports 声明的 `zustand` 状态管理库及 `tailwind-merge` / `clsx` 未在 console-web/package.json 安装（骨架期暂无状态共享/类名合并需求，仅 Tailwind CSS 基础骨架）；待具体 feature 页（task-3.2/4.x/5.1/6.1）首次需要跨组件状态或 cn() 工具时按需引入。§5.2 为业务契约字段不在本 task 修改范围 —— 该声明↔安装差异已记入 SPEC-DRIFT-task-1.5.md / NEEDS-DEP-task-1.5.md 交主 agent 裁决（与上条 shadcn/ui 说明同款延后引入处理）
+- **Waiver 登记**（standard §12.3 / AGENTS.md §4 第 4 道）：
+  - **豁免对象**：AC2 — 前端经 TanStack Query 调 console-api 最小读路径并渲染返回数据，证明端到端空链路连通
+  - **原因**：依赖上游 task-1.3（console-api BFF 骨架 + /healthz 端点）尚未实施（Status=Draft/BLOCKED），无真实后端可连，端到端链路无法在本 task 内真实验证
+  - **替代验证**：TEST-1.5.2 用 global.fetch mock 验证 TanStack Query hook + api-client 的客户端行为（queryFn 调用、返回数据渲染），证明前端数据层接线正确；task-1.1 tooling 自测 10/0 验证聚合脚本无回归
+  - **补齐条件**：task-1.3 merge 后，本分支 rebase → 将 TEST-1.5.2 的 mock 替换为真实 console-api `/healthz` 调用测试，复跑 §9 Verification 全过 → AC2 取消 Waived 改为 Done
+  - **负责人**：task-1.5 owner（kimi）/ 主 agent 调度 rebase 窗口
 - **下游 task 影响**：
   - task-3.2（workspace 页）、task-4.1/4.2（search-lab）、task-5.1（memory-ops）、task-6.1（eval-reports）、task-2.2/7.2（observability）、task-7.3（integration）均依赖本 task 提供的路由/布局/数据层骨架

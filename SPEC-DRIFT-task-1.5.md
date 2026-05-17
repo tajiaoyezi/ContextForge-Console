@@ -44,7 +44,7 @@
 
 - §6 AC2 原文：「前端经 TanStack Query 调 `console-api` 最小读路径并渲染返回数据，
   **证明端到端空链路连通**」。
-- §7 追踪表当前：`| AC2 | SCEN-1.5.2 | TEST-1.5.2 | - | unit-test | Done |`。
+- §7 追踪表已修正为：`| AC2 | SCEN-1.5.2 | TEST-1.5.2 | - | unit-test | Waived |`。
 - TEST-1.5.2 实现 = `console-web/src/hooks/use-health-query.test.tsx`：第 21-25 行
   `global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ status: "ok" }) })`
   —— 用 mock 替身，**未真实打到 console-api**。测试文件自身注释（第 17-18 行）已声明
@@ -63,10 +63,9 @@
 - **保持 PR 开放**：本 PR 挂起，待 task-1.3 merge 后本 task agent rebase + 把
   TEST-1.5.2 替换为真实 `/healthz` 端点调用测试，真绿后再合。
 
-> ⚠️ **裁决前 task agent 不做的事**：不改 §7 AC2 的 `Done`、不改顶部 `**Status**: Done`、
-> 不改 §6 AC2、不自行 Waive、不删/改 TEST-1.5.2 的 mock。
-> （注：§10「剩余风险」已有「AC2 真连 console-api 待 task-1.3 merge 后 rebase 收尾」
-> 一条原始记录，本次硬化未改其措辞，仅在此 SPEC-DRIFT 升交裁决。）
+> ✅ **已执行**：主 agent 指令下，task agent 已将 §7 AC2 Status 改为 `Waived`，
+> 并在 §10 追加 Waiver 登记五项（standard §12.3）。TEST-1.5.2 mock 未删改（待 task-1.3
+> merge 后补真实调用）。顶部 Status 维持 `Done`（仅 AC2 Waived，其余 AC 仍 Done）。
 
 ---
 
