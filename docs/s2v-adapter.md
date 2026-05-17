@@ -236,7 +236,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 
 | Task | 模块 | Spec 文件 | Status | 依赖 / Phase 内顺序 | Worktree（仅 team）|
 |---|---|---|---|---|---|
-| 1.1 | tooling | docs/specs/tasks/task-1.1-tooling.md | Draft | Phase1 #1 / 依赖 - | ContextForge-Console-wt-task-1.1 |
+| 1.1 | tooling | docs/specs/tasks/task-1.1-tooling.md | Done | Phase1 #1 / 依赖 - | ContextForge-Console-wt-task-1.1 |
 | 1.2 | coreadapter | docs/specs/tasks/task-1.2-coreadapter.md | Draft | Phase1 #2 / 依赖 1.1 | ContextForge-Console-wt-task-1.2 |
 | 1.3 | console-api | docs/specs/tasks/task-1.3-console-api.md | Draft | Phase1 #3 / 依赖 1.1,1.2 | ContextForge-Console-wt-task-1.3 |
 | 1.4 | store | docs/specs/tasks/task-1.4-store.md | Draft | Phase1 #4 / 依赖 1.1,1.3 | ContextForge-Console-wt-task-1.4 |
