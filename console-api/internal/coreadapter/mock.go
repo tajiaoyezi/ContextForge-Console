@@ -2,7 +2,8 @@ package coreadapter
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
+	"time"
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter/contractv1"
 )
@@ -11,52 +12,191 @@ import (
 // 作为 CoreAdapter 被消费，无旁路）。
 var _ CoreAdapter = (*MockAdapter)(nil)
 
-// errUnimplemented 是 RED 骨架的刻意错值：使 TEST-1.2.2/1.2.3/1.2.4/1.2.5 因
-// 「期望 err==nil 却拿到非 nil」断言失败而红（非编译失败、非附带 panic，
-// 满足 full-standard §2.5.1 净断言型 RED）。GREEN 阶段删除并填实确定性假数据。
-var errUnimplemented = errors.New("coreadapter: MockAdapter unimplemented (RED skeleton)")
-
-// MockAdapter 是 D6/D8 的 Core 替身：返回符合 Contract v1 schema 的**确定性**
-// 假数据，供 Phase 3-6 在无真实 Core 时并行开发与 task-7.1 conformance 对照。
+// MockAdapter 是 ADR-006 D6 / ADR-008 D8 的 Core 替身：返回符合 Contract v1
+// schema 的**确定性**假数据（同输入恒等输出），供 Phase 3-6 在无真实 Core 时
+// 并行开发，并作 task-7.1 conformance 的金标准对照。提供完整 must-have 字段，
+// 故每个对象 FieldAvailability 均 Complete（无缺失）。
 type MockAdapter struct{}
 
 // NewMockAdapter 构造 Mock Adapter。
 func NewMockAdapter() *MockAdapter { return &MockAdapter{} }
 
+// mockTime 是固定基准时间，保证假数据跨调用确定（AC2）。
+var mockTime = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+
+func strPtr(s string) *string        { return &s }
+func intPtr(i int) *int              { return &i }
+func timePtr(t time.Time) *time.Time { return &t }
+
+// complete 返回某对象的「全 must-have 字段齐备」可用性标记。
+func complete(object string) contractv1.FieldAvailability {
+	return contractv1.FieldAvailability{Object: object}
+}
+
 func (m *MockAdapter) ContractVersion() string { return contractv1.ContractVersion }
 
 func (m *MockAdapter) GetWorkspace(ctx context.Context, id string) (contractv1.Workspace, error) {
-	return contractv1.Workspace{}, errUnimplemented
+	return contractv1.Workspace{
+		WorkspaceID:    id,
+		Name:           "mock-workspace",
+		RootPath:       "/mock/workspace",
+		Status:         "connected",
+		ConfigSnapshot: json.RawMessage(`{"indexing":"default"}`),
+		CreatedAt:      mockTime,
+		UpdatedAt:      mockTime,
+		Availability:   complete("Workspace"),
+	}, nil
 }
 
 func (m *MockAdapter) ListWorkspaces(ctx context.Context) ([]contractv1.Workspace, error) {
-	return nil, errUnimplemented
+	a, _ := m.GetWorkspace(ctx, "ws-mock-1")
+	b, _ := m.GetWorkspace(ctx, "ws-mock-2")
+	b.Name = "mock-workspace-2"
+	return []contractv1.Workspace{a, b}, nil
 }
 
 func (m *MockAdapter) GetIndexJob(ctx context.Context, id string) (contractv1.IndexJob, error) {
-	return contractv1.IndexJob{}, errUnimplemented
+	return contractv1.IndexJob{
+		JobID:           id,
+		WorkspaceID:     "ws-mock-1",
+		TriggerSource:   "console-ui",
+		Status:          "succeeded",
+		Stage:           "index",
+		ProcessedFiles:  120,
+		TotalFiles:      120,
+		FailedFiles:     0,
+		SkippedFiles:    3,
+		ErrorMessage:    nil, // 无错误：R7 显式 nil 而非空串
+		StartedAt:       timePtr(mockTime),
+		FinishedAt:      timePtr(mockTime.Add(2 * time.Minute)),
+		LastHeartbeatAt: timePtr(mockTime.Add(2 * time.Minute)),
+		Availability:    complete("IndexJob"),
+	}, nil
 }
 
 func (m *MockAdapter) Search(ctx context.Context, req contractv1.SearchRequest) (contractv1.SearchResult, contractv1.RetrievalTrace, error) {
-	return contractv1.SearchResult{}, contractv1.RetrievalTrace{}, errUnimplemented
+	result := contractv1.SearchResult{
+		ResultID:         "res-mock-1",
+		QueryID:          "q-mock-1",
+		WorkspaceID:      "ws-mock-1",
+		SourceFilePath:   "src/main.go",
+		SourceFileType:   "go",
+		ChunkID:          "chunk-mock-1",
+		ChunkTextPreview: "func main() { ... }",
+		LineStart:        10,
+		LineEnd:          24,
+		Score:            0.87,
+		RankBeforeRerank: 3,
+		RankAfterRerank:  intPtr(1),
+		RetrievalMethod:  "hybrid",
+		Reason:           "lexical+vector match on query terms",
+		Citation: contractv1.Citation{
+			CitationID:     "cite-mock-1",
+			SourceFilePath: "src/main.go",
+			ChunkID:        "chunk-mock-1",
+			LineStart:      10,
+			LineEnd:        24,
+			Confidence:     0.91,
+			Availability:   complete("Citation"),
+		},
+		Availability: complete("SearchResult"),
+	}
+	trace := contractv1.RetrievalTrace{
+		TraceID:                  "trace-mock-1",
+		Query:                    "mock query",
+		ExpandedQuery:            strPtr("mock query expanded"),
+		CandidateGenerationSteps: []string{"lexical-bm25", "vector-ann"},
+		LexicalCandidatesCount:   42,
+		VectorCandidatesCount:    58,
+		RerankSteps:              []string{"cross-encoder-rerank"},
+		ScopeFilterResult:        "scope=global kept 100/100",
+		FinalContextCount:        8,
+		Availability:             complete("RetrievalTrace"),
+	}
+	return result, trace, nil
 }
 
 func (m *MockAdapter) GetSourceChunk(ctx context.Context, id string) (contractv1.SourceChunk, error) {
-	return contractv1.SourceChunk{}, errUnimplemented
+	return contractv1.SourceChunk{
+		ChunkID:          id,
+		WorkspaceID:      "ws-mock-1",
+		SourceFilePath:   "src/main.go",
+		LineStart:        10,
+		LineEnd:          24,
+		ChunkTextPreview: "func main() { ... }",
+		ChunkOffsetStart: 256,
+		ChunkOffsetEnd:   512,
+		RedactionStatus:  "none",
+		Availability:     complete("SourceChunk"),
+	}, nil
 }
 
 func (m *MockAdapter) ListMemory(ctx context.Context, scope contractv1.AgentScope) ([]contractv1.MemoryItem, error) {
-	return nil, errUnimplemented
+	mk := func(id string, hits int) contractv1.MemoryItem {
+		return contractv1.MemoryItem{
+			MemoryID:       id,
+			AgentScope:     "agent-mock/global",
+			ContentPreview: "remembered: prefer table-driven tests",
+			SourceType:     "conversation",
+			SourceRef:      "session-mock-1",
+			CreatedAt:      mockTime,
+			UpdatedAt:      mockTime,
+			HitCount:       hits,
+			Status:         "active",
+			Availability:   complete("MemoryItem"),
+		}
+	}
+	return []contractv1.MemoryItem{mk("mem-mock-1", 5), mk("mem-mock-2", 2)}, nil
 }
 
 func (m *MockAdapter) GetEvalRun(ctx context.Context, id string) (contractv1.EvalRun, error) {
-	return contractv1.EvalRun{}, errUnimplemented
+	return contractv1.EvalRun{
+		EvalRunID:      id,
+		WorkspaceID:    "ws-mock-1",
+		ConfigSnapshot: json.RawMessage(`{"suite":"smoke"}`),
+		StartedAt:      mockTime,
+		FinishedAt:     timePtr(mockTime.Add(5 * time.Minute)),
+		Metrics:        map[string]float64{"recall@10": 0.82, "mrr": 0.74},
+		CaseResults:    json.RawMessage(`[{"case_id":"c1","passed":true}]`),
+		SchemaVersion:  "1",
+		Availability:   complete("EvalRun"),
+	}, nil
 }
 
 func (m *MockAdapter) StreamObservability(ctx context.Context) (<-chan contractv1.ObservabilityEvent, error) {
-	return nil, errUnimplemented
+	ch := make(chan contractv1.ObservabilityEvent, 2)
+	ch <- contractv1.ObservabilityEvent{
+		EventID:      "evt-mock-1",
+		EventType:    "index.progress",
+		Severity:     "info",
+		Source:       "coreadapter.mock",
+		Message:      "indexing 60/120",
+		Timestamp:    mockTime,
+		TraceID:      nil, // 未关联 trace：R7 显式 nil
+		JobID:        strPtr("job-mock-1"),
+		Availability: complete("ObservabilityEvent"),
+	}
+	ch <- contractv1.ObservabilityEvent{
+		EventID:      "evt-mock-2",
+		EventType:    "search.completed",
+		Severity:     "info",
+		Source:       "coreadapter.mock",
+		Message:      "search done in 42ms",
+		Timestamp:    mockTime.Add(time.Second),
+		TraceID:      strPtr("trace-mock-1"),
+		JobID:        nil,
+		Availability: complete("ObservabilityEvent"),
+	}
+	close(ch)
+	return ch, nil
 }
 
 func (m *MockAdapter) Health(ctx context.Context) (contractv1.CoreHealth, error) {
-	return contractv1.CoreHealth{}, errUnimplemented
+	return contractv1.CoreHealth{
+		Status:                "healthy",
+		ContractVersion:       contractv1.ContractVersion,
+		LastConnectedAt:       timePtr(mockTime),
+		ErrorReason:           nil, // 健康：R7 显式 nil
+		MissingMustHaveFields: nil, // Mock 提供完整 must-have
+	}, nil
 }
