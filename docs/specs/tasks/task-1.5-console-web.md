@@ -1,0 +1,94 @@
+# Task `1.5`: `console-web`
+
+> ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
+
+**Status**: Draft
+
+> Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
+
+**Priority**: P0
+**Owner**: `<TBD-by-user>`
+**Related Phase**: Phase 1 (`docs/specs/phases/phase-1-foundation.md`)
+**Dependencies**: task-1.1, task-1.3（聚合脚本 + console-api 骨架）
+
+## 1. Background
+
+D2 决策：前端 Next.js + React + TS + Tailwind + shadcn/ui + TanStack + Zustand + RHF/Zod + Monaco。Phase 1 需要前端可运行外壳——基础布局可打开、能与 `console-api` 打通空链路——为后续各 feature 页（Dashboard/Workspaces/Search Lab/MemoryOps/Eval/Observability/Settings）提供路由与布局骨架。
+
+## 2. Goal
+
+`console-web/` 是可启动的 Next.js 应用：基础布局/导航/路由骨架可打开，能调用 `console-api`（经其 Mock 链路）渲染最小数据，证明 `console-web ↔ console-api ↔ Mock Core` 端到端空链路连通。
+
+## 3. Scope
+
+### In Scope
+- `<TBD-by-user>`（建议：Next.js app 骨架 + Tailwind/shadcn 基础 + 路由/布局 + 数据请求层(TanStack Query) + 调 console-api 最小读路径 + 单测）
+
+### Out Of Scope
+- `<TBD-by-user>`（建议排除：各 feature 页业务逻辑——见 Phase 3-6；安全/preview UI——见 Phase 2）
+
+## 4. Users / Actors
+
+- `<TBD-by-user>`：`<TBD-by-user>`
+
+## 5. Behavior Contract
+
+基础布局/路由渲染；前端经 TanStack Query 调 `console-api` 的最小读路径并渲染；前端不直连 Core（只经 BFF）。
+
+### 5.1 Required Reading
+- `docs/prds/contextforge-console.prd.md` §Technical Approach（技术栈 / 页面信息架构 / 数据流）
+- `docs/decisions/adr-002-frontend-go-stack.md`（D2 依赖：前端栈）
+- `docs/decisions/adr-004-rest-openapi-sse.md`（D4：前端经 REST 调 BFF）
+- `docs/specs/tasks/task-1.3-console-api.md`（上游：BFF 骨架 + 最小读端点）
+- 对应 BDD：`test/features/console-web.feature`
+
+### 5.2 Imports
+- `<TBD-by-user>`
+
+### 5.3 函数签名
+- `<TBD-by-user>`
+
+## 6. Acceptance Criteria
+
+<!-- 模式 A：init 已基于 PRD 推导完整写出。用户 review 发现偏差直接改内容，无需删本注释。严禁混合写法。 -->
+
+- [ ] **AC1** (PRD §Implementation Phases · Phase 1 验收): `console-web` 能打开基础布局（导航 + 路由骨架渲染无错误）
+- [ ] **AC2** (PRD §Technical Approach 数据流 / Phase 1 验收): 前端经 TanStack Query 调 `console-api` 最小读路径并渲染返回数据，证明端到端空链路连通
+- [ ] **AC3** (PRD §Decisions Log D2): 前端栈为 Next.js + React + TS + Tailwind + shadcn/ui；`console-web/` 用 pnpm 管理依赖（与 adapter §Source areas 一致）
+- [ ] **AC4** (PRD §Decisions Log D1 / §Technical Approach 数据流): 前端不直连 Core，所有数据经 `console-api` BFF
+- [ ] **AC5** (PRD §Technical Approach 页面信息架构): 路由骨架预留 Dashboard / Workspaces / Index Jobs / Search Lab / MemoryOps / Eval Reports / Observability / Settings 入口位
+
+## 7. SDD / BDD / TDD Traceability
+
+| Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
+|---|---|---|---|---|---|
+| AC1 | SCEN-1.5.1 | TEST-1.5.1 | - | unit-test | Not Started |
+| AC2 | SCEN-1.5.2 | TEST-1.5.2 | - | unit-test | Not Started |
+| AC3 | SCEN-1.5.3 | TEST-1.5.3 | - | unit-test | Not Started |
+| AC4 | SCEN-1.5.4 | TEST-1.5.4 | - | unit-test | Not Started |
+| AC5 | SCEN-1.5.5 | TEST-1.5.5 | - | unit-test | Not Started |
+
+## 8. Risks
+
+- **R6**（前端重数据内存压力，中·中）：骨架阶段确立 Monaco 实例管理/虚拟化基线约定，供 Phase 4 复用。
+- **R4**：前端依赖的 BFF 数据来自 Mock，须贴 Contract v1 字段。
+
+## 9. Verification Plan
+
+- **Install**: bash tools/s2v-install.sh
+- **Typecheck**: bash tools/s2v-typecheck.sh
+- **Unit**: bash tools/s2v-unit-test.sh
+
+> §9 仅列 adapter 已填实字段；占位字段按 init.md 步 8 §9 规则省略。
+
+## 10. Completion Notes
+
+- **完成日期**：`<TBD-after-impl>`
+- **改动文件**：`<TBD-after-impl>`
+- **commit 列表**：`<TBD-after-impl>`
+- **§9 Verification 结果**：
+  - install: `<TBD-after-impl>`
+  - typecheck: `<TBD-after-impl>`
+  - unit-test: `<TBD-after-impl>`
+- **剩余风险 / 未做项**：`<TBD-after-impl>`
+- **下游 task 影响**：`<TBD-after-impl>`

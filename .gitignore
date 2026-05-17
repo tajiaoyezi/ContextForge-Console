@@ -1,0 +1,46 @@
+# 依赖与构建产物（通用 + 多生态）
+node_modules/
+dist/
+build/
+coverage/
+target/
+vendor/
+
+# 日志与临时文件
+*.log
+*.tmp
+.DS_Store
+
+# S2V fixture 是测试事实源 —— 必须入库，豁免上面的通用忽略（*.log/*.tmp 等）
+# （D-3：日志/数据类项目 fixture 常用 .log/.csv，被 *.log 吞 → /s2v-add 静默脱 track）
+!test/fixtures/
+!test/fixtures/**
+
+# IDE / 编辑器配置
+.idea/
+.vscode/
+*.swp
+
+# 语言特定（按 PRD §Technical Approach 技术栈：Go BFF + Next.js 前端）
+# Go (console-api/)：
+*.test
+*.out
+go.work.sum
+# ⚠️ 编译型二进制必须 repo 根锚定（前缀 /），裸名 `console-api` 会匹配任意层级
+#    → 静默吞掉源码目录 console-api/（git add 对忽略文件静默跳过、不报错）。
+#    后端构建产物统一输出到 repo 根 /bin/（按需调整）：
+/bin/
+# Node / Next.js (console-web/)：
+console-web/.next/
+console-web/out/
+console-web/node_modules/
+.pnpm-store/
+.turbo/
+*.tsbuildinfo
+# Playwright / Vitest：
+playwright-report/
+test-results/
+.vitest/
+
+# S2V 协作临时文件
+STATUS-MAIN.md
