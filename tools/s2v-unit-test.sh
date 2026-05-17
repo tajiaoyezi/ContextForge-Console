@@ -1,34 +1,24 @@
 #!/usr/bin/env bash
 # tools/s2v-unit-test.sh — S2V 聚合单元测试脚本（task-1.1 / AC3-AC5）
-#
-# adapter §Commands · Unit Test 槽位（§9 Verification unit-test 入口）。三腿：
-#   leg0 self-test : tools/test/s2v-scripts.test.sh 存在 → 跑 tooling 自测
-#                    （S2V_SELFTEST_GUARD=1 防自测沙箱内再调本脚本时无限递归）
-#   leg1 console-api: 存在且有 go.mod      → (cd console-api && go test ./...)
-#   leg2 console-web: 存在且有 package.json → pnpm -C console-web test
-#   目录/配置不存在 → 跳过并打印；任一已执行子命令非零 → 脚本非零退出（不吞错）
+# adapter §Commands · Unit Test 槽位（§9 Verification unit-test 入口）。
+# leg0 self-test（S2V_SELFTEST_GUARD 防递归）+ console-api/console-web 模块腿。
+# 模块腿语义见 tools/lib/s2v-leg.sh。
 set -u
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=tools/lib/s2v-leg.sh
+source "$DIR/lib/s2v-leg.sh"
 RC=0
 
-# leg0：tooling 自测（仅未设 guard 且测试文件存在时跑；guard 防递归）
+# leg0：tooling 自测（仅未设 guard 且测试存在时跑；guard 防自测沙箱内递归调本脚本）
 if [ -z "${S2V_SELFTEST_GUARD:-}" ] && [ -f "$DIR/test/s2v-scripts.test.sh" ]; then
   echo "[s2v-unit-test] tooling self-test: $DIR/test/s2v-scripts.test.sh"
   S2V_SELFTEST_GUARD=1 bash "$DIR/test/s2v-scripts.test.sh" || RC=1
 fi
 
-if [ -d console-api ] && [ -f console-api/go.mod ]; then
-  echo "[s2v-unit-test] console-api: go test ./..."
-  ( cd console-api && go test ./... ) || RC=1
-else
-  echo "[s2v-unit-test] console-api: 已跳过 (skip — 无 console-api/ 或 console-api/go.mod)"
-fi
+s2v_leg console-api console-api/go.mod s2v-unit-test "go test ./..." \
+  bash -c 'cd console-api && go test ./...' || RC=1
 
-if [ -d console-web ] && [ -f console-web/package.json ]; then
-  echo "[s2v-unit-test] console-web: pnpm -C console-web test"
+s2v_leg console-web console-web/package.json s2v-unit-test "pnpm -C console-web test" \
   pnpm -C console-web test || RC=1
-else
-  echo "[s2v-unit-test] console-web: 已跳过 (skip — 无 console-web/ 或 console-web/package.json)"
-fi
 
 exit "$RC"
