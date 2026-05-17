@@ -13,6 +13,10 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TOOLS_DIR="$REPO_ROOT/tools"
 PASS=0
 FAIL=0
+_SANDBOXES=()
+# mktemp -d 不自动回收；EXIT trap 兜底清理全部沙箱（单次运行多沙箱不泄漏 /tmp）。
+# 数组已 _SANDBOXES=() 声明，set -u 下 ${#_SANDBOXES[@]} 安全取 0。
+trap '[ "${#_SANDBOXES[@]}" -gt 0 ] && rm -rf "${_SANDBOXES[@]}"' EXIT
 
 _pass() { echo "ok   - $1"; PASS=$((PASS + 1)); }
 _fail() { echo "FAIL - $1"; FAIL=$((FAIL + 1)); }
@@ -20,6 +24,7 @@ _fail() { echo "FAIL - $1"; FAIL=$((FAIL + 1)); }
 # 建沙箱：$SB = 临时 repo 根；$SB/bin 含 fake go/pnpm；GO_LOG/PNPM_LOG 记录调用
 _mk_sandbox() {
   SB="$(mktemp -d)"
+  _SANDBOXES+=("$SB")
   mkdir -p "$SB/bin"
   cat > "$SB/bin/go" <<'FAKE'
 #!/usr/bin/env bash
@@ -102,6 +107,51 @@ if [ "$rc" != 0 ]; then
   _pass "TEST-1.1.4: 已存在模块子命令非零 → 聚合脚本整体非零 (rc=$rc)"
 else
   _fail "TEST-1.1.4: 子命令失败被吞 (rc=$rc，应 ≠ 0)"
+fi
+
+# TEST-1.1.4b（AC4 — pnpm 腿失败传播；TEST-1.1.4 只覆盖 go 腿）
+_mk_sandbox
+mkdir -p "$SB/console-web"
+echo '{"name":"console-web"}' > "$SB/console-web/package.json"
+rc=$(PNPM_RC=1 _run s2v-unit-test.sh)
+if [ "$rc" != 0 ]; then
+  _pass "TEST-1.1.4b: pnpm 腿子命令非零 → s2v-unit-test.sh 整体非零 (rc=$rc)"
+else
+  _fail "TEST-1.1.4b: pnpm 腿失败被吞 (rc=$rc，应 ≠ 0)"
+fi
+
+# TEST-1.1.4c（AC4 — 失败传播覆盖 s2v-install.sh，非仅 unit-test）
+_mk_sandbox
+mkdir -p "$SB/console-api"
+echo "module example.com/console-api" > "$SB/console-api/go.mod"
+rc=$(GO_RC=1 _run s2v-install.sh)
+if [ "$rc" != 0 ]; then
+  _pass "TEST-1.1.4c: s2v-install.sh go 腿非零 → 脚本非零 (rc=$rc)"
+else
+  _fail "TEST-1.1.4c: s2v-install.sh 失败被吞 (rc=$rc，应 ≠ 0)"
+fi
+
+# TEST-1.1.4d（AC4 — 失败传播覆盖 s2v-typecheck.sh）
+_mk_sandbox
+mkdir -p "$SB/console-web"
+echo '{"name":"console-web"}' > "$SB/console-web/package.json"
+rc=$(PNPM_RC=1 _run s2v-typecheck.sh)
+if [ "$rc" != 0 ]; then
+  _pass "TEST-1.1.4d: s2v-typecheck.sh pnpm 腿非零 → 脚本非零 (rc=$rc)"
+else
+  _fail "TEST-1.1.4d: s2v-typecheck.sh 失败被吞 (rc=$rc，应 ≠ 0)"
+fi
+
+# TEST-1.1.4e（AC4 — 首腿失败不得短路：次腿仍执行 + 整体非零）
+_mk_sandbox
+mkdir -p "$SB/console-api" "$SB/console-web"
+echo "module example.com/console-api" > "$SB/console-api/go.mod"
+echo '{"name":"console-web"}' > "$SB/console-web/package.json"
+rc=$(GO_RC=1 _run s2v-install.sh)
+if [ "$rc" != 0 ] && grep -q -- "pnpm -C console-web install" "$PNPM_LOG"; then
+  _pass "TEST-1.1.4e: 首腿(go)失败但次腿(pnpm)仍执行且整体非零 (rc=$rc)"
+else
+  _fail "TEST-1.1.4e: 首腿失败短路了次腿或未聚合非零 (rc=$rc pnpm.log='$(cat "$PNPM_LOG")')"
 fi
 
 # ---- SCEN-1.1.5 / AC5 — 纯 greenfield：rc=0 + 打印"已跳过" ----
