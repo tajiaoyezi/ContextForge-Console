@@ -5,7 +5,7 @@
 > 进入实施前必做：1) 填空所有 `<TBD-by-user>`（§3 / §4 / §5.2 / §5.3）；2) 审核 init 推导的 §6 AC / §7 追踪表 / §9，发现偏差直接改内容（无需删推导注释）；3) 把上方 Status 改为 `Ready`。
 > Agent 检测到 `Status: Draft` 必须主动停下并提示用户。详见 `docs/s2v/standard.md` §10.5.1 状态机。
 
-**Status**: Ready
+**Status**: Done
 
 > Allowed values: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
@@ -64,11 +64,11 @@
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-1.1.1 | TEST-1.1.1 | - | unit-test | Not Started |
-| AC2 | SCEN-1.1.2 | TEST-1.1.2 | - | unit-test | Not Started |
-| AC3 | SCEN-1.1.3 | TEST-1.1.3 | - | unit-test | Not Started |
-| AC4 | SCEN-1.1.4 | TEST-1.1.4 | - | unit-test | Not Started |
-| AC5 | SCEN-1.1.5 | TEST-1.1.5 | - | unit-test | Not Started |
+| AC1 | SCEN-1.1.1 | TEST-1.1.1 | - | unit-test | Done |
+| AC2 | SCEN-1.1.2 | TEST-1.1.2 | - | unit-test | Done |
+| AC3 | SCEN-1.1.3 | TEST-1.1.3 | - | unit-test | Done |
+| AC4 | SCEN-1.1.4 | TEST-1.1.4 | - | unit-test | Done |
+| AC5 | SCEN-1.1.5 | TEST-1.1.5 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -84,12 +84,25 @@
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
-- **§9 Verification 结果**：（按本 task §9 实际 key 逐行，完工时回填）
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+- **完成日期**：2026-05-17
+- **改动文件**：
+  - `tools/s2v-install.sh`（新增）
+  - `tools/s2v-typecheck.sh`（新增）
+  - `tools/s2v-unit-test.sh`（新增）
+  - `tools/lib/s2v-leg.sh`（新增 — REFACTOR 抽取的单一模块腿实现）
+  - `tools/test/s2v-scripts.test.sh`（新增 — tooling 自测，覆盖 AC1-5）
+- **commit 列表**：
+  - `c113a93` docs(spec): task-1.1 Draft → Ready（前置审核通过）
+  - `7813bfc` docs(spec): task-1.1 Ready → In Progress
+  - `5ae9b17` test(tooling): 加 SCEN-1.1.1~1.1.5 共 5 个 RED 测试 + deliberate 未实现 stub
+  - `c61a063` feat(tooling): 实现三聚合脚本通过全部 5 个 AC 测试
+  - `e0ef0d8` refactor(tooling): 抽取 tools/lib/s2v-leg.sh 收敛重复模块腿
+  - `49914a2` test(tooling): 补 AC4 失败传播覆盖（pnpm 腿/install/typecheck/首腿不短路）+ 沙箱 EXIT 清理（PR #1 review 硬化）
+  - `dc9680e` docs(adapter): §Commands 注释同步 leg0 self-test + s2v-leg 单一实现（PR #1 review 消文档漂移）
+- **§9 Verification 结果**：（按本 task §9 实际 key 逐行；PR #1 review 硬化后复跑）
+  - install: ✅ greenfield skip（worktree 内 console-api/console-web 无 go.mod/package.json，脚本按 AC1/AC5 跳过并 exit 0）
+  - typecheck: ✅ greenfield skip（同上，按 AC2/AC5 跳过 exit 0）
+  - unit-test: 10 passed / 0 failed（self-test 覆盖 SCEN-1.1.1~1.1.5 + AC4 失败传播子用例 1.1.4b/c/d/e；console-api/console-web 腿 skip）
+  - 注：步 3 基线绿为冷启动—首 task 前无源码/测试基建，helper 自动跳过 baseline install/typecheck/unit-test。
+- **剩余风险 / 未做项**：无。聚合脚本 self-test 已用 fake `go`/`pnpm` 覆盖 4 种目录存在性组合 + 子命令失败注入；console-api/console-web 真实腿待 task-1.3（建 go.mod）/ task-1.5（建 package.json）后由各自 §9 实跑触发，语义已被本 task self-test 验证。
+- **下游 task 影响**：全部后续 task（Phase 1-7）的 `/s2v-implement` 基线绿与 §9 Verification 经 adapter §Commands Install/Typecheck/Unit Test 依赖本 task 的 3 个聚合脚本；语义变更需同步 `tools/lib/s2v-leg.sh` + 本 task self-test。
