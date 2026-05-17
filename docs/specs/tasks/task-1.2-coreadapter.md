@@ -5,7 +5,7 @@
 > 进入实施前必做：1) 填空所有 `<TBD-by-user>`（§3 / §4 / §5.2 / §5.3）；2) 审核 init 推导的 §6 AC / §7 / §9，发现偏差直接改内容；3) Status 改 `Ready`。
 > Agent 检测到 `Status: Draft` 必须主动停下并提示用户。详见 `docs/s2v/standard.md` §10.5.1。
 
-**Status**: In Progress
+**Status**: Done
 
 > Allowed values: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
@@ -80,11 +80,11 @@ Contract v1 接口（Workspace/IndexJob/SearchRequest/SearchResult/RetrievalTrac
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-1.2.1 | TEST-1.2.1 | - | unit-test | Not Started |
-| AC2 | SCEN-1.2.2 | TEST-1.2.2 | - | unit-test | Not Started |
-| AC3 | SCEN-1.2.3 | TEST-1.2.3 | - | unit-test | Not Started |
-| AC4 | SCEN-1.2.4 | TEST-1.2.4 | - | unit-test | Not Started |
-| AC5 | SCEN-1.2.5 | TEST-1.2.5 | - | unit-test | Not Started |
+| AC1 | SCEN-1.2.1 | TEST-1.2.1 | - | unit-test | Done |
+| AC2 | SCEN-1.2.2 | TEST-1.2.2 | - | unit-test | Done |
+| AC3 | SCEN-1.2.3 | TEST-1.2.3 | - | unit-test | Done |
+| AC4 | SCEN-1.2.4 | TEST-1.2.4 | - | unit-test | Done |
+| AC5 | SCEN-1.2.5 | TEST-1.2.5 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -102,12 +102,28 @@ Contract v1 接口（Workspace/IndexJob/SearchRequest/SearchResult/RetrievalTrac
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-17
+- **改动文件**：
+  - `console-api/go.mod`（新增 — 本 task 建立 console-api Go 模块，stdlib-only 无第三方依赖）
+  - `console-api/internal/coreadapter/coreadapter.go`（新增 — `CoreAdapter` 单一边界接口，AC3/§5.3）
+  - `console-api/internal/coreadapter/contractv1/contractv1.go`（新增 — Contract v1 domain 包：10 must-have 对象 + CoreHealth/AgentScope + FieldAvailability + ContractVersion，AC1/AC4/AC5）
+  - `console-api/internal/coreadapter/mock.go`（新增 — `MockAdapter` 确定性假数据，AC2）
+  - `console-api/internal/coreadapter/coreadapter_test.go`（新增 — TEST-1.2.1~1.2.5）
+  - `docs/specs/tasks/task-1.2-coreadapter.md`（流程字段：Status / §7 追踪表 / §10）
+- **commit 列表**：
+  - `c1a78e4` docs(spec): task-1.2 进入实施 (Status: Ready → In Progress)
+  - `a49a5d0` test(coreadapter): 加 SCEN-1.2.1~1.2.5 共 5 个 RED 测试 + §5.3 可编译骨架 + go.mod
+  - `b0cce64` feat(coreadapter): 实现 Contract v1 接口 + 12 对象 must-have 字段 + 确定性 Mock，通过全部 5 个测试
+  - （随后）docs(spec): 回填 task-1.2 §10 Completion Notes (Status: Done)
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: ✅（`bash tools/s2v-install.sh` → `go mod download` 无依赖；console-web 腿 skip — 本 task 不含前端）
+  - typecheck: ✅（`bash tools/s2v-typecheck.sh` → `go vet ./...` 零问题）
+  - unit-test: 5 passed / 0 failed（`bash tools/s2v-unit-test.sh`：TEST-1.2.1~1.2.5 全过；另 leg0 tooling self-test 10 passed / 0 failed；console-web 腿 skip）
+- **剩余风险 / 未做项**：
+  - 冷启动豁免：本 task 为首个建立 `console-api/` Go 模块的 task，步 3 helper 判定 greenfield，基线 install/typecheck/unit-test 跳过（步 6/7 建好后已正常强制并全绿）。
+  - Contract v1 部分子 schema（`config_snapshot` / `case_results` 用 `json.RawMessage`；`candidate_generation_steps` / `rerank_steps` 用 `[]string`）按 D1 不绑死 Core 内部表示，子结构待与 Core owner 对齐定稿（R1 / PRD 开放问题「Contract v1 定稿主导权」）。`CoreHealth` / `AgentScope` 子字段 PRD 未枚举，按 Phase 2 验收 +「按 scope 浏览」语义最小建模，待核对（PRD 开放问题「可视化字段齐备性」）。
+  - REFACTOR 段无（无重复/坏味，按 implement 步 8 规则跳过，非遗漏）。
+- **下游 task 影响**：
+  - task-1.3（console-api Gin/OpenAPI 骨架，依赖 1.2）：经 `coreadapter.CoreAdapter` + `contractv1` 访问 Core，不直连。
+  - task-7.1（真实 HTTP/gRPC/CLI Adapter + conformance）：以本 `MockAdapter` 为金标准对照；须实现含 `GetSourceChunk(ctx,id)` 在内的全部接口方法（该方法按 §5.3「精确签名由 claude-1 落地，AC1 覆盖全部 10 对象」授权新增，使 SourceChunk must-have 字段经唯一边界可达，非 §6 AC 变更）。
+  - Phase 3-6（jobs/search/memory/eval/observability）：基于本 Contract v1 接口 + Mock 在无真实 Core 时并行开发与回归。
