@@ -2,12 +2,12 @@
 
 > ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
 
-**Status**: Ready
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：codex）
+**Owner**: `tajiaoyezi`（实施 agent：claude — 主 agent 接手，Owner 2026-05-19 裁决）
 **Related Phase**: Phase 1 (`docs/specs/phases/phase-1-foundation.md`)
 **Dependencies**: task-1.1, task-1.2（聚合脚本 + coreadapter 接口）
 
