@@ -80,8 +80,8 @@ mkdir -p "$SB/console-api" "$SB/console-web"
 echo "module example.com/console-api" > "$SB/console-api/go.mod"
 echo '{"name":"console-web"}' > "$SB/console-web/package.json"
 rc=$(_run s2v-typecheck.sh)
-if [ "$rc" = 0 ] && grep -q "go vet ./..." "$GO_LOG" && grep -q -- "pnpm -C console-web tsc --noEmit" "$PNPM_LOG"; then
-  _pass "TEST-1.1.2: s2v-typecheck.sh → go vet ./... + pnpm -C console-web tsc --noEmit"
+if [ "$rc" = 0 ] && grep -q "go vet ./..." "$GO_LOG" && grep -q -- "pnpm -C console-web exec tsc --noEmit" "$PNPM_LOG"; then
+  _pass "TEST-1.1.2: s2v-typecheck.sh → go vet ./... + pnpm -C console-web exec tsc --noEmit"
 else
   _fail "TEST-1.1.2: s2v-typecheck.sh 未按 AC2 (rc=$rc go.log='$(cat "$GO_LOG")' pnpm.log='$(cat "$PNPM_LOG")')"
 fi
