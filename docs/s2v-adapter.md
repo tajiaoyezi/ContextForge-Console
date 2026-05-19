@@ -149,7 +149,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 <!-- 字段顺序与 s2v_extract_verify_keys 固定执行序一致：install → lint → typecheck → unit-test → integration → e2e → build → coverage → runtime-smoke → manual。Build 在 Coverage 前（先编译通过再算覆盖率） -->
 <!-- 聚合脚本语义（Phase 1 foundation 创建，须随源码提交，纳入 Source areas tools/）：
   tools/s2v-install.sh   : console-api/ 有 go.mod → go mod download；console-web/ 有 package.json → pnpm -C console-web install；目录不存在跳过；任一存在模块失败 → 非零退出
-  tools/s2v-typecheck.sh : console-api/ 有 go.mod → go vet ./...；console-web/ 有 package.json → pnpm -C console-web tsc --noEmit；目录不存在跳过；存在则失败非零
+  tools/s2v-typecheck.sh : console-api/ 有 go.mod → go vet ./...；console-web/ 有 package.json → pnpm -C console-web exec tsc --noEmit；目录不存在跳过；存在则失败非零
   tools/s2v-unit-test.sh : leg0 self-test（tools/test/s2v-scripts.test.sh 存在则跑，S2V_SELFTEST_GUARD=1 防递归）+ console-api/ 有 go.mod → go test ./...；console-web/ 有 package.json → pnpm -C console-web test；目录不存在跳过；任一已执行腿失败 → 非零退出
   公共模块腿（目录/配置判定·跳过打印·失败传播）由 tools/lib/s2v-leg.sh 单一实现，3 脚本 source 之
   设计目的：适配前后端分离 monorepo 的分阶段 greenfield（早期模块目录尚未生成时自动跳过而非报错）-->
