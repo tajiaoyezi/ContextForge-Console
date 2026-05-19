@@ -2,7 +2,7 @@
 
 > ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
 
-**Status**: In Progress
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
@@ -83,11 +83,11 @@ Console BFF（D2：Go + Gin + OpenAPI）是前端与 Core 之间的编排层。P
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-1.3.1 | TEST-1.3.1 | - | unit-test | Not Started |
-| AC2 | SCEN-1.3.2 | TEST-1.3.2 | - | unit-test | Not Started |
-| AC3 | SCEN-1.3.3 | TEST-1.3.3 | - | unit-test | Not Started |
-| AC4 | SCEN-1.3.4 | TEST-1.3.4 | - | unit-test | Not Started |
-| AC5 | SCEN-1.3.5 | TEST-1.3.5 | - | unit-test | Not Started |
+| AC1 | SCEN-1.3.1 | TEST-1.3.1 | - | unit-test | Done |
+| AC2 | SCEN-1.3.2 | TEST-1.3.2 | - | unit-test | Done |
+| AC3 | SCEN-1.3.3 | TEST-1.3.3 | - | unit-test | Done |
+| AC4 | SCEN-1.3.4 | TEST-1.3.4 | - | unit-test | Done |
+| AC5 | SCEN-1.3.5 | TEST-1.3.5 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -104,12 +104,35 @@ Console BFF（D2：Go + Gin + OpenAPI）是前端与 Core 之间的编排层。P
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-19
+- **改动文件**：
+  - console-api/cmd/console-api/main.go（新增 — :8080 默认 + CONSOLE_API_ADDR env + ReadHeaderTimeout，§5.3 main）
+  - console-api/internal/httpapi/router.go（新增 — NewRouter(coreadapter.CoreAdapter) *gin.Engine + 3 handler，AC1/AC3/AC4/AC5）
+  - console-api/internal/httpapi/openapi.go（新增 — kin-openapi 程序化构建+自校验 OpenAPI 3.0，AC2）
+  - console-api/internal/httpapi/router_test.go（新增 — TEST-1.3.1~1.3.5 + spyAdapter）
+  - console-api/go.mod、console-api/go.sum（修改 — `go mod tidy`：将 R7 主 agent chore/dep-console-api 已批准的 gin v1.12.0 + kin-openapi v0.138.0 从 indirect 转直接 require，并材化 kin-openapi 传递闭包，详见「剩余风险」）
+  - test/features/console-api.feature（修改 — 填充 narrative + SCEN-1.3.1~1.3.5 Given/When/Then）
+  - NEEDS-DEP-task-1.3.md（新增 — R7 求助；主 agent chore/dep-console-api PR 已处置并 merge 入 master）
+  - docs/specs/tasks/task-1.3-console-api.md（流程字段 — Status / Owner 实施 agent 修正 / §7 / §10）
+  - docs/s2v-adapter.md（修改 — Task 总索引 1.3 → Done，步 11 提交）
+- **commit 列表**：
+  - `a42b61c` docs(spec): task-1.3 进入实施 (Status: Ready → In Progress)
+  - `14cb2a5` chore(console-api): NEEDS-DEP-task-1.3 — gin + kin-openapi 经 R7 求助主 agent
+  - `dfcaa10` test(console-api): 加 SCEN-1.3.1~1.3.5 共 5 个 RED 测试 + §5.3 NewRouter 可编译骨架 + 填充 .feature
+  - `a6851f2` feat(console-api): 实现 NewRouter + /healthz + /openapi.json + 经 coreadapter(Mock) 最小读路径，通过全部 5 个测试
+  - （随后）docs(spec): 回填 task-1.3 §10 Completion Notes (Status: Done) — 自引用提交，hash 由 PR review 时核 git log
+  - （随后）docs(adapter): 标记 task-1.3 为 Done
+  - 主 agent 侧（已 merge 入 master `4128808`）：`f8fc414` chore(dep): console-api 加 gin v1.12.0 + kin-openapi v0.138.0（R7 / chore/dep-console-api）
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: ✅（`bash tools/s2v-install.sh` → console-api `go mod download` RC=0；console-web 腿 skip — 本 task 不含前端）
+  - typecheck: ✅（`bash tools/s2v-typecheck.sh` → `go vet ./...` 零问题；console-web 腿 skip）
+  - unit-test: 5 passed / 0 failed（`bash tools/s2v-unit-test.sh`：console-api/internal/httpapi TEST-1.3.1~1.3.5 5 passed/0 failed；既有 coreadapter 5 passed/0 failed 未回归；leg0 tooling self-test 10 passed/0 failed；console-web 腿 skip）
+- **剩余风险 / 未做项**：
+  - REFACTOR 段无（openapi.go `getOp` 已收敛重复、handler 短小为 gin 惯用内联，无重复/坏味，按 implement 步 8 规则跳过，非遗漏）。
+  - go.mod/go.sum 传递闭包：R7 经主 agent `chore/dep-console-api` PR 批准的**直接**新依赖仅 gin + kin-openapi；本分支 `go mod tidy`（代码 import 后必跑）将二者转直接 require 并材化 kin-openapi 的**传递闭包**（+11 indirect：go-openapi/{jsonpointer,swag}、santhosh-tekuri/jsonschema/v6、oasdiff/{yaml,yaml3}、perimeterx/marshmallow、mohae/deepcopy、mailru/easyjson、josharian/intern、woodsbury/decimal128、gopkg.in/yaml.v3；go.sum 80→123 行）。非 task agent 自选依赖——为 deps-ahead-of-use 固有限制（chore/dep PR 无 importer 时 tidy 无法预材化全闭包），全部经 `go mod why` 可溯源至 R7 已批准的 kin-openapi。如专职 reviewer 视为需主 agent 二次确认的 R7 收编项，按 PR review 裁决（已如实留痕，task agent 不自决）。
+  - OpenAPI 文档为 Phase 1 骨架级（仅 3 端点、200 响应壳，无 request/response schema 细化）——具体 schema 随 Phase 3-6 各 feature 端点增量补全（本 task §3 Out-of-Scope 不含 feature 业务端点）。
+- **下游 task 影响**：
+  - task-1.4（store / migration / PostgreSQL+Redis，依赖 1.3）：以本 console-api 模块 + go.mod 为基座；新增 store 相关依赖仍走 R7。
+  - task-1.5（console-web，PR #3）：AC2「端到端空链路」补齐条件 = 本 task merge 后 kimi rebase，将 TEST-1.5.2 的 mock fetch 替换为真实打 console-api `GET /healthz`（本 task 已交付该端点，AC1）。
+  - Phase 2 task-2.1（安全收敛：local token / read-only / CORS / rate-limit）、task-2.2（SSE 可观测）：在本 BFF 骨架（NewRouter 装配点 + coreadapter 唯一边界）上挂载，不重写骨架。
+  - Phase 3-6 各 feature 端点：经本 NewRouter + coreadapter 边界扩展，遵 D1 不绕过。
