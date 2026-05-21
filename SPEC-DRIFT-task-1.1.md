@@ -1,7 +1,9 @@
 # SPEC-DRIFT — task-1.1 `tooling`（跨 task 收编记录）
 
-> 状态：**待主 agent 确认收编**。task-1.5 实施过程中改动了 task-1.1 已交付的 `tools/` 交付物，
-> 功能正确性已验证（task-1.1 self-test 10 passed / 0 failed），现交主 agent 裁决收编方式。
+> 状态：**已主 agent 确认收编**（PR #3 review 后定档）。
+> task-1.5 实施过程中改动了 task-1.1 已交付的 `tools/` 交付物（pnpm 11 兼容 hotfix），
+> 功能正确性已验证（task-1.1 self-test 10 passed / 0 failed），随 task-1.5 PR 一并 merge。
+> 详见 [SPEC-DRIFT-task-1.5.md §C](./SPEC-DRIFT-task-1.5.md)。
 
 ## 漂移事实
 
@@ -36,11 +38,9 @@ task-1.1 自测语义未被破坏，仅命令字符串对齐 pnpm 11 实际行�
   `pnpm -C console-web tsc --noEmit` → `pnpm -C console-web exec tsc --noEmit`
   （commit `d833079`）。
 
-## 待主 agent 裁决
+## 裁决 ✅ 确认收编
 
-- **确认收编**：主 agent 认可 `4f6e2d9` 对 `tools/s2v-typecheck.sh` / `tools/test/s2v-scripts.test.sh`
-  的 pnpm 11 兼容改动并入 task-1.5 PR（功能正确、未回归），本文件作为留痕归档。
-- **或拆分**：主 agent 要求把该 tools 改动拆到独立 `chore/pnpm11-compat` 分支单独走 R6，
-  task-1.5 PR rebase 后剔除该跨 task 改动。
-
-> task agent 不自决收编/拆分方式，不重写 `4f6e2d9` 历史，等待主 agent 指令。
+主 agent 认可 `4f6e2d9` 对 `tools/s2v-typecheck.sh` / `tools/test/s2v-scripts.test.sh`
+的 pnpm 11 兼容改动并入 task-1.5 PR（功能正确、未回归），本文件作为留痕归档；
+`4f6e2d9` 历史不重写（R6）。task-1.1 spec 不另回填（pnpm 11 兼容属环境基线漂移，
+非 task-1.1 §6 AC 业务字段变更）。

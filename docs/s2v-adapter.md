@@ -137,14 +137,14 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 > - **JS/TS/Node Unit Test 注意**：`node --test` 的目录模式发现行为在 Node 18/20/22 各 major 间不一致（test file glob / 默认递归范围有差异），同一命令换 Node 版本可能跑到不同测试集。**Unit Test 命令应固定一个稳定 runner**（显式列出 test glob，或用 vitest / jest），并把确切 Node 版本记到 §9 Verification / §Constraints `Runtime target` —— `node --test` directory-mode discovery differs across Node 18/20/22, so pin an explicit runner and record the exact Node version.
 
 - **Install**: bash tools/s2v-install.sh
-- **Lint**: <LINT_COMMANDS>
+- **Lint**: N/A: Phase 1 未引入 lint 工具链（golangci-lint / next lint 均待 task-2.x platform-baseline 阶段统一配置，避免单 task 散加跨 task 影响 tools/）
 - **Typecheck**: bash tools/s2v-typecheck.sh
 - **Unit Test**: bash tools/s2v-unit-test.sh
-- **Integration tests**: <INTEGRATION_TEST_COMMANDS>
-- **E2E tests**: <E2E_TEST_COMMANDS>
-- **Build**: <BUILD_COMMANDS>
-- **Coverage**: <COVERAGE_COMMANDS>
-- **Runtime smoke**: <RUNTIME_SMOKE_COMMANDS>
+- **Integration tests**: N/A: Phase 1 无 integration 测试（前后端最小读路径 mock 验证；真集成走 task-7.3 integration）
+- **E2E tests**: N/A: Phase 1 无 e2e 测试（Playwright 等 e2e 工具链待 task-2.x / task-7.3 引入）
+- **Build**: N/A: Phase 1 各 task 自行用 go build / next build 验证（无聚合 build 命令；待 task-2.x 引入 docker-compose 时统一）
+- **Coverage**: N/A: Phase 1 未设覆盖率阈值（task spec §6 AC 仅"测试通过"，未设 ≥X% 门槛；待 task-2.x 引入 CI gate 时统一）
+- **Runtime smoke**: N/A: Phase 1 无 runtime smoke（待 task-2.2 observability + task-7.x integration 提供 /healthz 聚合烟测）
 
 <!-- 字段顺序与 s2v_extract_verify_keys 固定执行序一致：install → lint → typecheck → unit-test → integration → e2e → build → coverage → runtime-smoke → manual。Build 在 Coverage 前（先编译通过再算覆盖率） -->
 <!-- 聚合脚本语义（Phase 1 foundation 创建，须随源码提交，纳入 Source areas tools/）：
@@ -190,12 +190,19 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 
 ## Constraints
 
-- **Runtime target**: `<RUNTIME_TARGET>` <!-- 如 Node 20+ / Bun 1.x / Python 3.12 -->
-- **Supported platforms**: `<SUPPORTED_PLATFORMS>` <!-- 如 macOS arm64 / Linux x64 / cross-platform -->
-- **Security requirements**: `<SECURITY_REQUIREMENTS>`
-- **Performance requirements**: `<PERFORMANCE_REQUIREMENTS>`
-- **Compatibility requirements**: `<COMPATIBILITY_REQUIREMENTS>`
-- **Release constraints**: `<RELEASE_CONSTRAINTS>`
+- **Runtime target**:
+  - Go (console-api/): Go 1.26.3（go.mod 锁定）
+  - Node (console-web/): Node ≥20.0.0 <26.0.0 / pnpm ≥10.0.0 <12.0.0（console-web/package.json `engines` 锁定；`packageManager: pnpm@10.33.0` 经 Corepack 强制版本）
+  - 已测试组合：Node 25.8.2 + pnpm 10.33.0（task-1.5 PR #3 硬化验证）；Node 20-22 LTS 仍在 engines 范围内但需各自跑通 §9 Verification 再确认
+- **Supported platforms**: cross-platform（macOS arm64 / Linux x64 / Windows 11 NTFS；Windows 下 git 仓库不应含 `:` 等非法字符文件名 —— 见 `docs/prds/*:Zone.Identifier` 历史遗留）
+- **Security requirements**:
+  - ADR-005 secure-by-default：本地优先 / 默认 local token / read-only 默认开 / CORS 默认 deny
+  - 不在 `NEXT_PUBLIC_*` env 中放任何 secret（会进客户端 bundle）
+- **Performance requirements**: PRD §Critical workflows 目标 —— 单 query 召回调试 ≤3 min；Agent 答错下钻 ≤1 min（task-4.x / task-7.3 阶段度量）
+- **Compatibility requirements**:
+  - console-web 仅经 console-api BFF 取数，**禁直连 Core**（ADR-001 D1 / ADR-008 / TEST-1.5.4 强制）
+  - console-api Contract v1 接口稳定，Mock Adapter 与 Real Core Adapter 二者实现同接口
+- **Release constraints**: 见 ADR-007 docker-compose-release；v1.0 不支持多用户 / RBAC / SSO（PRD §Users & Context v1.0 用户范围）
 
 ---
 
@@ -206,7 +213,11 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
   <!-- 重要：Tier 仅影响 git 协作层（branch / PR / worktree / merge gate），
        不影响 S2V 核心（SDD / BDD / TDD / §2.5 三段 commit / ADR / Verification / 追踪表 / 卡住协议）—— 所有 tier 必守 -->
   Overrides:
-    - （无；采用 team 档默认值）
+    - `lockfile-protect: false`
+      <!-- R7 §可 override 明文支持；适用：① 项目 polyglot greenfield 首次建依赖基线（task-1.5 首建 console-web/package.json + pnpm-lock.yaml；task-1.2 首建 console-api/go.mod + go.sum），R7 默认假设（lockfile 已存在，task agent 只是想"加一个新依赖"）不适用；② 主 agent 与 task agent 同人（kimi），完全互信场景。-->
+      <!-- 撤销条件：未来引入跨人协作 / 外部贡献者时，本项必须改回 true 并强制走 chore/dep-* 独立 PR 处置依赖。-->
+      <!-- 留痕：NEEDS-DEP-task-1.5.md ③ 裁决归档；SPEC-DRIFT-task-1.5.md 已对应消化。-->
+    - 其余字段（branch / PR / worktree / merge gate）采用 team 档默认值
 
 ---
 

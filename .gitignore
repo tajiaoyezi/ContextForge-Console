@@ -37,6 +37,8 @@ console-web/node_modules/
 .pnpm-store/
 .turbo/
 *.tsbuildinfo
+# next-env.d.ts 由 next dev/build 自动生成，环境相关，按官方建议永不入库
+console-web/next-env.d.ts
 # Playwright / Vitest：
 playwright-report/
 test-results/

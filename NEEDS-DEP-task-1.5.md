@@ -1,7 +1,10 @@
 # NEEDS-DEP — task-1.5 `console-web`
 
-> 状态：**待主 agent 裁决**。task agent 不自决依赖处置（R7 处置权在主 agent）。
-> PR #3 已留 `[needs-dep]` 痕迹（见本文件 commit message 体）。
+> 状态：**已主 agent 裁决归档（候选 a — Override）**（PR #3 review 后定档）。
+> 主 agent 在 `docs/s2v-adapter.md` §Workflow Overrides 设置 `lockfile-protect: false`，
+> 适用本项目 polyglot greenfield 首次建前端依赖基线 + 主/task agent 同人完全互信场景。
+> 本 PR 的 `console-web/package.json` + `console-web/pnpm-lock.yaml` 合法随 task-1.5 一并 merge，无需拆分。
+> §5.2 声明但未安装的 `zustand` / `tailwind-merge` / `clsx` 维持延后引入，待具体 feature 页（task-3.2/4.x/5.1/6.1）首次需要时按需补装。
 
 ## ① 背景
 
@@ -56,20 +59,21 @@ R7 默认假设（lockfile 已存在、task agent 只是想"加一个新依赖"�
 > 注：是否补装 zustand/tailwind-merge/clsx 属业务契约（§5.2）层面，task agent 不自决；
 > 与 (B)/(C) 同一批交主 agent / 用户裁决。
 
-## ③ 两个候选处置（由主 agent 选）
+## ③ 裁决 ✅ 候选 a — Override
 
-- **候选 a — Override**：主 agent 在 `docs/s2v-adapter.md` §Workflow > Overrides 增设
-  `lockfile-protect: false`（R7 §可 override 明文支持；适用 polyglot greenfield 首次建依赖基线、
-  且主 agent 与 task agent 同人/完全互信场景）。设定后本 PR 的 `package.json`/`pnpm-lock.yaml`
-  合法随 task-1.5 一并 merge，无需拆分。
-- **候选 b — 收编 PR**：主 agent 走完整 R6 流程，新开 `chore/dep-console-web` 分支，
-  在该分支收编 `console-web/package.json` + `console-web/pnpm-lock.yaml`（+ 视裁决决定是否
-  补 zustand/tailwind-merge/clsx），自 PR 自 merge 入 master，然后通知本 task agent
-  按 §4.1 对 `feat/task-1.5-console-web` 做 rebase，rebase 后本 PR 仅保留源码/spec 改动。
+主 agent 选择 **候选 a — Override**：在 `docs/s2v-adapter.md` §Workflow Overrides 增设
+`lockfile-protect: false`（R7 §可 override 明文支持），本 PR 的
+`console-web/package.json` + `console-web/pnpm-lock.yaml` 合法随 task-1.5 一并 merge，无需拆分。
 
-## ④ 裁决归属
+理由：
+- 项目 polyglot greenfield 首次建前端依赖基线（不是增量加依赖），R7 默认假设不适用；
+- 主 agent 与 task agent 同人（kimi），完全互信场景；
+- 拆分独立 chore PR 仅增加 rebase 开销，对依赖审计与代码安全无实质收益。
 
-**交主 agent 裁决，task agent 不自决**。在主 agent 明确选 a 或 b 之前：
-- task agent **不**删除 / 修改 `console-web/package.json` / `console-web/pnpm-lock.yaml`
-- task agent **不**自行补装 zustand/tailwind-merge/clsx
-- 本 PR 保持开放并带 `[needs-dep]` 标记
+§5.2 声明但未安装的 `zustand` / `tailwind-merge` / `clsx` 保持延后引入策略，待具体
+feature 页（task-3.2 / 4.x / 5.1 / 6.1）首次需要时由对应 task agent 经常规 R7 流程补装
+（彼时 lockfile 已存在，回到 R7 默认增量加依赖路径）。
+
+## ④ 已撤销 `[needs-dep]` 标记
+
+裁决归档后，本 PR 不再需要 `[needs-dep]` 标记。
