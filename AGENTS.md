@@ -25,7 +25,7 @@
 - **§5** 异常处理
 - **§6** 给具体外部 agent 的提示
 - **§7** 拓扑健康检查
-- **§8** 卡住与豁免协议
+- **§8** 卡住与豁免协议 ／ **§8.5** SPEC-DRIFT 升交协议
 - **降级到 solo** ／ **参考（项目内自包含）**
 
 ---
@@ -242,6 +242,7 @@ grep -qE "^\[${EXPECTED} " /tmp/c.txt || {
    git merge --no-ff chore/dep-<package-name>
    ```
 4. 通知 task agent rebase（按 §4.1）
+5. **task agent rebase 后 `git rm NEEDS-DEP-task-<X.Y>.md` + commit**（lifecycle 闭环 — NEEDS-DEP 是协调脚手架，依赖既合入即过时；审计链由 `chore/dep-<pkg>` commit message + task PR commit log 留痕，**禁止留在 master root**；与 §8 BLOCKED / §8.5 SPEC-DRIFT 同款）
 
 > **可 override**：小团队完全互信、无供应链审计需求 → adapter §Workflow Overrides 设 `lockfile-protect: false`（不推荐，仅在主 agent 与所有 task agent 同人时考虑）。
 
@@ -892,6 +893,49 @@ git worktree list
 > - **清除所有 `<TBD-after-impl>` / `<...>` 占位**（door 2 见占位即 BLOCK）
 >
 > 这样 §10 同时满足 door 1/2（6 项齐 + 无占位）与 door 4（Waiver 五项齐）→ 文档化 Waive 路径才能"自 PR 自 merge"。
+
+---
+
+## 8.5 SPEC-DRIFT 升交协议
+
+### 触发条件
+
+task agent 实施时发现 task spec §1-§9 的"业务契约字段"（Background / Goal / Scope&Out-of-Scope / Actors / Behavior Contract / AC / Risks / Verification Plan）写错或需要改。task agent **禁止私自改 task spec**（R5 单一事实源 + adapter §派工模板硬约束）。
+
+### 标准动作
+
+1. 不要私自改 task spec
+2. 写 `SPEC-DRIFT-task-<X.Y>.md`：
+
+   ```markdown
+   # SPEC-DRIFT — task-<X.Y> `<module>`
+
+   > 状态：**待主 agent 裁决**
+
+   ## 漂移点
+   - <field>: <原文> → 建议 <修改>
+
+   ## 影响
+   - 上游 / 下游 / 自身：<具体影响>
+
+   ## 建议处理
+   - 选项 A: 主 agent 改 spec（具体改哪行）
+   - 选项 B: 主 agent 给提示，task agent 在现有 spec 下变通
+   - 选项 C: 撤项（task spec 该字段不变，建议方向不采纳）
+   ```
+
+3. `git add SPEC-DRIFT-task-<X.Y>.md && git commit -m "drift(<scope>): task-<X.Y> spec 漂移求裁"`
+4. push branch + 在 PR 标 `[spec-drift]`
+
+### 主 agent 决策路径
+
+| 决策 | 主 agent 动作 | task agent 后续 |
+|---|---|---|
+| 选项 A 改 spec | 主 agent 拉 worktree `<repo>-wt-chore-spec-fix-task-<X.Y>` + `chore/spec-fix-task-<X.Y>` branch（R1.1）→ 改 task spec → 自 PR 自 merge → 通知 task agent rebase | **rebase 后 `git rm SPEC-DRIFT-task-<X.Y>.md` + commit** + 接力 |
+| 选项 B 给提示 | 主 agent 在 PR comment 提示 | **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit** + 接力 |
+| 选项 C 撤项 | 主 agent 在 PR comment 拒绝并写理由 | **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit**（commit message 写撤项理由作审计文字） + 按现有 spec 实施 |
+
+> ⚠️ **lifecycle 闭环（与 §8 BLOCKED / R7 NEEDS-DEP 同款）**：SPEC-DRIFT 文件是协调脚手架，主 agent 裁决后**必须被 task agent 删除**，**禁止留在 master root**。审计链由：① SPEC-DRIFT commit / ② 主 agent `chore/spec-fix-*` PR commit message / ③ task PR comment / ④ task agent `git rm` 的 commit message 共同构成。
 
 ---
 
