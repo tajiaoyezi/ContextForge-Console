@@ -981,7 +981,7 @@ reviewer  →  主 agent  →  worker
   - 跨 session 复盘审计：派工历史 / reviewer 输出 / 主 agent 裁决全在落盘 md 里
   - 落盘命名规范见 `_dispatch/README.md`
 - 用户复制粘贴到对应 agent 终端
-- worker 在自己隔离区（**`git worktree`** — §1 拓扑 + §3 step 4.B）实施
+- worker 在自己隔离区（**`git worktree`** — §1 拓扑 + `/s2v-implement` 步 4.B）实施
 - **reviewer 不进 worktree** —— reviewer 跑验证只在 `mktemp -d` + `gh repo clone` 的**临时克隆**里（§9.5）
 
 ### 9.4 派工 prompt 通用模板（worker 用）
@@ -989,14 +989,14 @@ reviewer  →  主 agent  →  worker
 ```
 [本次在岗 agent]  reviewer ✅（独立）／ claude-work-1 ✅／ codex ✅／ <agy/droid/opencode Y or N>
 [派工目标]        <task ID + spec 路径，如 task-1.4 + docs/specs/tasks/task-1.4-store.md>
-[工作位置]        <worktree 路径，如 ../ContextForge-Console-wt-task-1.4/>（§1 + §3 step 4.B）
+[工作位置]        <worktree 路径，如 ../ContextForge-Console-wt-task-1.4/>（§1 + `/s2v-implement` 步 4.B）
 [Branch]          <feature 分支名，如 feat/task-1.4-store>
 
 【任务步骤】<逐项列；引用 §3 Phase/Task 工作流 step 1-7（Ready Gate / 基线绿 / RED→GREEN / 回填 §10 / push / 开 PR）>
 
 【硬约束】
-- ✅ 允许：流程字段（spec Status / §7 追踪表 / §10 Completion Notes）
-- ❌ 禁止：业务契约字段（§1 Background / §2 Goal / §3 Scope / §4 Actors / §5 Behavior Contract / §6 AC / §7 Risks / §9 Verification Plan）— 改要走 §8.5 SPEC-DRIFT
+- ✅ 允许：流程字段（spec Status / §7 追踪表 / task spec §10 Completion Notes）
+- ❌ 禁止：业务契约字段（§1 Background / §2 Goal / §3 Scope / §4 Actors / §5 Behavior Contract / §6 AC / §8 Risks / §9 Verification Plan）— 改要走 §8.5 SPEC-DRIFT
 - ❌ 禁止：改 lockfile（`console-api/go.sum` / `console-web/pnpm-lock.yaml` / 等）— R7
 - ❌ 禁止：`cd` 主 repo / push `master` / 自 merge PR — R1 / R1.1 / R6
 - ⚠️ 卡住：写 `BLOCKED-task-X.Y.md`（§8） / `NEEDS-DEP-task-X.Y.md`（R7） / `SPEC-DRIFT-task-X.Y.md`（§8.5）→ 退出等主 agent
@@ -1016,7 +1016,7 @@ reviewer  →  主 agent  →  worker
 
 ### 9.5 Reviewer 派工专属硬约束（关键 — 防 spawn 子 agent 浪费 token）
 
-reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属约束（完整 reviewer 派工模板见 `_dispatch/reviewer__per-PR.md`）：
+reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属约束：
 
 ```
 ━━ Reviewer 角色硬约束 ━━
@@ -1038,7 +1038,7 @@ reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属�
 1. **SDD/BDD/TDD 契约**：每条 AC 是否真有对应测试且测试有效（非凑数 / 弱断言）；§7 追踪表 1:1；RED→GREEN 节律真实（RED commit 单独可复现红、非编译错）— 对齐 §2.5 commit 节律
 2. **范围**：是否做了 Out-of-Scope 的事；是否实现了 spec 没写的字段 / 方法；过度工程
 3. **真绿一致性**：reviewer 实测结果与 worker §10 完成 Notes 自述一致（**不一致 = Blocker**）
-4. **完成 Notes 合规**：§10 schema 6 项齐 / 验证 key 1:1 / Status=Done / 追踪表全 Done / 无 `<placeholder>` 残留（对齐 `docs/s2v/standard.md` §8.3 + §10.5.1）
+4. **完成 Notes 合规**：task spec §10 schema 6 项齐 / 验证 key 1:1 / Status=Done / 追踪表全 Done / 无 `<placeholder>` 残留（对齐 `docs/s2v/standard.md` §8.3 + §10.5.1）
 5. **依赖与合入**：业务 commit 只在 feat 分支（非 `master`）；未私改 lockfile（R7）
 6. **早启动契约合规**（若适用）：仅只读消费冻结契约（如 coreadapter Contract v1 / ADR-008）；未私改 schema；需改 → STOP 写 SPEC-DRIFT（§8.5）
 7. **安全基线**（对齐 PRD §Constraints + ADR-005 secure-by-default）：默认 localhost / 配置文件权限 / 默认 denylist 不可静默绕过 / secret 不入索引 + 日志
@@ -1052,7 +1052,7 @@ reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属�
 **独立验证**：
 - install:    ✅ / ❌ <实测结果>
 - typecheck:  ✅ / ❌ <实测结果>
-- unit-test:  <N passed / M failed>（与 worker §10 自述 <N>/<M> <一致 / 不一致 = Blocker>）
+- unit-test:  <N passed / M failed>（与 worker task spec §10 自述 <N>/<M> <一致 / 不一致 = Blocker>）
 
 ### 发现（按严重度）
 [Blocker|Major|Minor|Nit] <文件:行> — <问题>；命中 <AC# / R# / §X>；**改法**：<一句话可执行>
@@ -1086,7 +1086,7 @@ reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属�
 ### 9.10 Worktree / 隔离 / PR 合入（指向既有章节）
 
 - 主 repo 仅主 agent 写（merge / 协调 / chore-dep / spec-fix）— **R1 + R1.1** 已写死
-- 每个 worker 任务独立 `git worktree`（`<repo>-wt-task-<X.Y>/`）— **§1 拓扑 + §3 step 4.B** 自动建
+- 每个 worker 任务独立 `git worktree`（`<repo>-wt-task-<X.Y>/`）— **§1 拓扑 + `/s2v-implement` 步 4.B** 自动建
 - 主 agent 跑 phase smoke gate（spec 完成度 / 测试真绿 / 安全基线 / 业务契约一致性）+ merge — **§4 PR 合入流程** Gate 0-N
 - worker / 用户 / reviewer **都不自 merge**（**R6** PR-only）
 
