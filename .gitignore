@@ -46,3 +46,9 @@ test-results/
 
 # S2V 协作临时文件
 STATUS-MAIN.md
+
+# Windows ADS（Alternate Data Stream）— `:` 在 NTFS 是流分隔符
+# 含 `:` 的文件名无法在 Windows 工作树存在，git checkout 会留 ghost deleted 状态
+# 历史遗留见 SPEC-DRIFT-task-1.1 / task-1.5 review 硬化记录
+*:Zone.Identifier
+*:Identifier
