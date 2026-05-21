@@ -18,7 +18,7 @@
 - **S2V 命令派发** — `/s2v-*` → 执行对应子流程（任何 agent 通用）
 - **§0** Adapter 命令读取规则（所有 verification 走 helper）
 - **§1** Worktree 拓扑
-- **§2** 铁律 R1–R7（违反致代码丢失 / 污染主线）
+- **§2** 铁律 R1（含 R1.1 主 repo HEAD lock）/ R2–R7（违反致代码丢失 / 污染主线 / 协调中心错位）
 - **§2.5** Commit 节律
 - **§3** Phase / Task 工作流
 - **§4** PR 合入流程（PR-only + phase smoke gate） ／ **§4.1** Rebase 同步通知协议
@@ -134,6 +134,35 @@ Phase 1 (foundation) → Phase 2 (platform-baseline) → { Phase 3 workspace-ind
 - worktree 管理：`git worktree add/remove`、`git branch <name>`
 - tag / release（v1.0 完成后）
 
+### R1.1 · 主 repo HEAD lock 在 master（implementation 必须走 worktree）
+
+**主 repo `git branch --show-current` 必须恒等于主干名**（本项目 `master`）。任何 implementation / chore / spec / AGENTS / adapter / docs / ADR / 测试编辑等**写操作**，**主 agent 不得在主 repo 上 checkout feat/chore 分支后直接做**，必须先拉 worktree：
+
+```bash
+# 主 agent 改 spec / chore / AGENTS.md / docs 等任何写操作（不区分大小）：
+git worktree add ../<repo>-wt-<scope-name> -b <branch-name>   # 例 -b chore/<X>
+cd ../<repo>-wt-<scope-name>                                  # 进入新 worktree（物理隔离）
+# 在这里 edit / commit / push / 开 PR
+# 主 agent 回到主 repo 做 merge --no-ff
+cd ../<repo>
+git merge --no-ff <branch-name> ...
+git worktree remove ../<repo>-wt-<scope-name>
+```
+
+❌ **禁操作**（即便 R6 ✅ 表面允许，§1 设计意图 + R1.1 优先）：
+- 主 repo `git checkout feat/<X>` / `chore/<X>` 后做 `commit` / `rebase` / `push` 等任何写
+- 主 repo 上直接 implementation（写代码 / 改 spec / 改 AGENTS.md / chore 清理 / docs 编辑）
+
+✅ **唯一例外**：§4 Gate 5 `git merge --no-ff <feat>` 期间 HEAD 是 merge 子动作的一部分，不算违反（merge 完成 HEAD 自动回 master）。
+
+**为什么这样设计**：
+- 主 repo HEAD 始终在 master 才能保持协调中心角色（merge 其他 PR / 跑 phase smoke / 跨 task 监督）
+- 同时存在多个 PR 待 merge 时，主 repo HEAD 错位会卡住后续 merge
+- 强制 worktree 让"实施工作"与"协调工作"在物理上分离，避免角色混淆
+- 配合 R4（同一 worktree 只能 1 agent 写）+ R6（PR-only）形成完整隔离
+
+> ⚠️ **历史警示**：2026-05-21 task-1.5 PR #3 收尾 rebase + chore PR #6 Zone.Identifier 清理期间，主 agent 曾在主 repo 直接 checkout 分支 + commit + push（R6 字面允许但违 §1 设计），导致主 repo HEAD 一度漂离 master。R1.1 即为此事件后立的强化条款。
+
 ### R2 · 启动其他 agent 前，自己 worktree 必须 clean
 
 `git status` 必须 `nothing to commit, working tree clean`。否则先 `git stash -u` 或 `git commit`。
@@ -178,8 +207,8 @@ grep -qE "^\[${EXPECTED} " /tmp/c.txt || {
 | 创建 branch | `git branch <feat-X>` / `git checkout -b <feat-X>` | 主 agent / 任何 agent 在自己 worktree |
 | Worktree 管理 | `git worktree add/remove/list` | 仅主 agent |
 | 只读 | `git status` / `git log` / `git diff` / `git show` / `git fetch` | 任何 agent |
-| 切换 HEAD（不写）| `git checkout <existing-branch>` | 主 agent 在主 repo / task agent 在 worktree |
-| Feature branch 写 | `commit` / `rebase <feat>` / `squash` | 任何 agent，仅在自己分支 |
+| 切换 HEAD（不写）| `git checkout <existing-branch>` | 主 agent 在主 repo **仅 §4 Gate 5 merge 子动作**（R1.1）/ task agent 在 worktree |
+| Feature branch 写 | `commit` / `rebase <feat>` / `squash` | 任何 agent，仅在自己分支；**主 agent 必须在 worktree 内**（R1.1） |
 
 #### R6.1 · 无 GitHub remote 时的退化协议
 
@@ -774,7 +803,8 @@ git worktree add "../<repo>-wt-<phase-name>" "feat/<phase-name>"
 
 ### Claude Code（主 agent）
 - R6 同样适用：自己也只能通过 PR 合入，禁止在 main 上 commit
-- 主 agent 自己写代码 / 改 spec → 也开 chore branch → 自 PR 自 merge
+- **R1.1 强制**：主 agent 自己写代码 / 改 spec / chore / AGENTS / adapter / docs / ADR / 测试编辑等任何写操作 → **必须先拉 worktree**（`git worktree add ../<repo>-wt-<scope> -b <branch>`）→ 在该 worktree 内 chore/feat branch → 自 PR 自 merge → worktree remove
+- 主 repo HEAD 全程在 master，唯一例外是 §4 Gate 5 `merge --no-ff` 期间瞬时的子动作
 - 主 agent 是 phase smoke gate 的执行者（§4）+ 豁免决策者（§8）
 
 ---
