@@ -26,6 +26,7 @@
 - **§6** 给具体外部 agent 的提示
 - **§7** 拓扑健康检查
 - **§8** 卡住与豁免协议 ／ **§8.5** SPEC-DRIFT 升交协议
+- **§9** 多 Agent 协作 + 多维评审诊断规范（角色名册 / 决策链 / 派工模板 / 8 维度 / 修复 loop）
 - **降级到 solo** ／ **参考（项目内自包含）**
 
 ---
@@ -936,6 +937,158 @@ task agent 实施时发现 task spec §1-§9 的"业务契约字段"（Backgroun
 | 选项 C 撤项 | 主 agent 在 PR comment 拒绝并写理由 | **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit**（commit message 写撤项理由作审计文字） + 按现有 spec 实施 |
 
 > ⚠️ **lifecycle 闭环（与 §8 BLOCKED / R7 NEEDS-DEP 同款）**：SPEC-DRIFT 文件是协调脚手架，主 agent 裁决后**必须被 task agent 删除**，**禁止留在 master root**。审计链由：① SPEC-DRIFT commit / ② 主 agent `chore/spec-fix-*` PR commit message / ③ task PR comment / ④ task agent `git rm` 的 commit message 共同构成。
+
+---
+
+## 9. 多 Agent 协作 + 多维评审诊断规范
+
+> 本节定义本项目"派工 / 评审 / 修复 / 合入"四件事的角色 & 流程，**所有多 agent 协作的入口章节**。
+> 与 §1（worktree）/ §2（R1–R7 铁律）/ §3（Phase/Task workflow）/ §4（PR gate）/ §8（BLOCKED / SPEC-DRIFT）正交补强：那几节是"机制"，本节是"决策链 + 角色 + 派工模板"。
+> 本节嫁接自可移植的"多 Agent 协作 + 多维评审诊断规范"，项目特定值（agent 名册 / 主分支 / 命令 / 仓库）已就地替换。
+
+### 9.1 角色名册（本项目）
+
+| 角色 | 在岗策略 | 派工档位 | 本项目固定名单 |
+|---|---|---|---|
+| **reviewer** | **默认常驻**（独立维度，**不进 worker 派工序列**） | code review / RED-review / PR review 时直接派 | reviewer（独立 Claude Code session — 评审时不复用 worker 槽） |
+| **常驻 worker** | 每次会话默认在岗，**不必每次问** | 优先派工（按下面顺序） | 1. `claude-work-1`（优先）<br>2. `codex` |
+| **备选 worker** | 每次会话首派前 **AskUserQuestion 确认在岗**；**不能代替**常驻槽位 | 仅常驻饱和 / 当前任务不适合常驻 agent 时下移 | `agy` / `droid` / `opencode` |
+
+**会话首派前置 checklist**（单 agent 任务即只主 agent 在做、不外派、不评审，跳过即可）：
+
+1. AskUserQuestion **只问备选 worker** 哪些在岗（reviewer / 常驻 worker 默认在岗，不问）
+2. 把生效名单写进首条派工 prompt 的 `[本次在岗 agent]` 字段
+
+**派工优先级铁律**：常驻在前 → 备选在后。**仅在**上一档饱和 / 当前任务不适合该 agent 时才下移；**不可**因为某备选更熟某领域而跳过常驻。
+
+### 9.2 决策链（单向、不可越级）
+
+```
+reviewer  →  主 agent  →  worker
+```
+
+- worker 看到 reviewer 评论 / PR review / 主 agent 评论 **不得自行修复 + push**，必须等主 agent 派工
+- review 结果**必经主 agent 评判**（Blocker / Major 必 fix；Nit 看价值；reviewer 误读 → 主 agent 反驳不 fix，不要"全 fix"）
+- 合并决策**必经主 agent**（不自审自合 — 已在 R6 / §4 写死）
+
+**为什么不能简化（不允许 reviewer → worker 直连）**：worker 直接响应 review 容易过度回应 → overengineer / scope creep。主 agent 是质量 gate + 决策点，不是中转环节。
+
+### 9.3 派工流程
+
+- 主 agent 写 prompt → 按 §9.4 模板
+- 派工 prompt **必须以 `.md` 落盘**：`_dispatch/sessions/<YYYY-MM-DD>-<topic>/<seq>-<agent>__<task>.md`
+  - `_dispatch/` 整目录被 `.git/info/exclude` 排除（不污染 git；用 local exclude 不改 tracked `.gitignore`）
+  - 跨 session 复盘审计：派工历史 / reviewer 输出 / 主 agent 裁决全在落盘 md 里
+  - 落盘命名规范见 `_dispatch/README.md`
+- 用户复制粘贴到对应 agent 终端
+- worker 在自己隔离区（**`git worktree`** — §1 拓扑 + §3 step 4.B）实施
+- **reviewer 不进 worktree** —— reviewer 跑验证只在 `mktemp -d` + `gh repo clone` 的**临时克隆**里（§9.5）
+
+### 9.4 派工 prompt 通用模板（worker 用）
+
+```
+[本次在岗 agent]  reviewer ✅（独立）／ claude-work-1 ✅／ codex ✅／ <agy/droid/opencode Y or N>
+[派工目标]        <task ID + spec 路径，如 task-1.4 + docs/specs/tasks/task-1.4-store.md>
+[工作位置]        <worktree 路径，如 ../ContextForge-Console-wt-task-1.4/>（§1 + §3 step 4.B）
+[Branch]          <feature 分支名，如 feat/task-1.4-store>
+
+【任务步骤】<逐项列；引用 §3 Phase/Task 工作流 step 1-7（Ready Gate / 基线绿 / RED→GREEN / 回填 §10 / push / 开 PR）>
+
+【硬约束】
+- ✅ 允许：流程字段（spec Status / §7 追踪表 / §10 Completion Notes）
+- ❌ 禁止：业务契约字段（§1 Background / §2 Goal / §3 Scope / §4 Actors / §5 Behavior Contract / §6 AC / §7 Risks / §9 Verification Plan）— 改要走 §8.5 SPEC-DRIFT
+- ❌ 禁止：改 lockfile（`console-api/go.sum` / `console-web/pnpm-lock.yaml` / 等）— R7
+- ❌ 禁止：`cd` 主 repo / push `master` / 自 merge PR — R1 / R1.1 / R6
+- ⚠️ 卡住：写 `BLOCKED-task-X.Y.md`（§8） / `NEEDS-DEP-task-X.Y.md`（R7） / `SPEC-DRIFT-task-X.Y.md`（§8.5）→ 退出等主 agent
+
+【验证命令】（统一走 §0 helper / s2v_run；本项目核心命令）
+- install:    `bash tools/s2v-install.sh`
+- typecheck:  `bash tools/s2v-typecheck.sh`
+- unit-test:  `bash tools/s2v-unit-test.sh`
+- lint / build: 暂无（task spec §9 未列入则 N/A）
+
+【回报清单】完成后回报**必须明确包含**：
+1. **作用对象**：PR # + 完整 PR URL（`https://github.com/tajiaoyezi/ContextForge-Console/pull/<N>`）+ task ID
+   - 不能只把 PR# 放标题里，剪贴会丢上下文
+2. **作用结果**：commit SHA（短 hash 即可）+ headline + Status 变化（如 `In Progress → Done`）
+3. **作用验证**：测试真绿 + 测试数字（如 `5/5 passed, 0 failed`）+ 是否引入回归
+```
+
+### 9.5 Reviewer 派工专属硬约束（关键 — 防 spawn 子 agent 浪费 token）
+
+reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属约束（完整 reviewer 派工模板见 `_dispatch/reviewer__per-PR.md`）：
+
+```
+━━ Reviewer 角色硬约束 ━━
+- 你【只评审】：只读代码 + 只读跑验证 + 把结论评论到 PR。你【不是】修复 Agent。
+- 【直接亲自评审】：**不得用 Agent / Task / 任何 subagent 工具委托评审工作**。本评审任务就是给当前
+  Claude session（你）做的 — 子 agent 不在 reviewer→主 agent→worker 决策链里、看不到 reviewer 完整
+  硬约束（"只评不写" / "跑验证只在临时克隆里" / "严禁 gh pr merge / review --approve" 等），spawn 子
+  agent 会导致 token 翻倍 + 信息二手转述损失 + 决策链断裂。所有读代码 / 跑验证 / 写评论都你直接做。
+- 严禁任何写操作：edit / commit / push / merge / 改 spec / 改代码 / 进主 repo / 新建 worktree。
+- 严禁 `gh pr merge` / `gh pr review --approve` / `--request-changes`（合并权属主 agent）。结论一律
+  `gh pr comment <N> --body-file <file>` 发普通 PR 评论。
+- 跑验证只在【临时克隆】里（`mktemp -d` + `gh repo clone tajiaoyezi/ContextForge-Console`），绝不碰主工作树。
+```
+
+### 9.6 多维评审诊断（reviewer 评审 8 维度）
+
+每条结论给 **文件:行 + 命中规则 + 改法**（一句话可执行建议）：
+
+1. **SDD/BDD/TDD 契约**：每条 AC 是否真有对应测试且测试有效（非凑数 / 弱断言）；§7 追踪表 1:1；RED→GREEN 节律真实（RED commit 单独可复现红、非编译错）— 对齐 §2.5 commit 节律
+2. **范围**：是否做了 Out-of-Scope 的事；是否实现了 spec 没写的字段 / 方法；过度工程
+3. **真绿一致性**：reviewer 实测结果与 worker §10 完成 Notes 自述一致（**不一致 = Blocker**）
+4. **完成 Notes 合规**：§10 schema 6 项齐 / 验证 key 1:1 / Status=Done / 追踪表全 Done / 无 `<placeholder>` 残留（对齐 `docs/s2v/standard.md` §8.3 + §10.5.1）
+5. **依赖与合入**：业务 commit 只在 feat 分支（非 `master`）；未私改 lockfile（R7）
+6. **早启动契约合规**（若适用）：仅只读消费冻结契约（如 coreadapter Contract v1 / ADR-008）；未私改 schema；需改 → STOP 写 SPEC-DRIFT（§8.5）
+7. **安全基线**（对齐 PRD §Constraints + ADR-005 secure-by-default）：默认 localhost / 配置文件权限 / 默认 denylist 不可静默绕过 / secret 不入索引 + 日志
+8. **代码质量**：正确性 / 边界 / 错误处理 / 并发 / 资源泄漏 / 可维护性；最小实现，不为重构而重构
+
+### 9.7 Reviewer 评论输出格式
+
+```
+## Code Review — PR #<N> (task-<X.Y> <module>)
+**结论**：✅ 可进合并 gate / 🟡 修复后再合 / ⛔ Blocker 必修
+**独立验证**：
+- install:    ✅ / ❌ <实测结果>
+- typecheck:  ✅ / ❌ <实测结果>
+- unit-test:  <N passed / M failed>（与 worker §10 自述 <N>/<M> <一致 / 不一致 = Blocker>）
+
+### 发现（按严重度）
+[Blocker|Major|Minor|Nit] <文件:行> — <问题>；命中 <AC# / R# / §X>；**改法**：<一句话可执行>
+
+### 符合项
+（简述做对的关键 — 避免只挑错）
+
+### 修复工单（按严重度排序，给下游修复 worker）
+- [ ] FIX-1 (Blocker) <文件:行> — <做什么> — <关联 AC>
+- [ ] FIX-2 (Major) ...
+- [ ] FIX-N (Nit) ...
+```
+
+### 9.8 修复 loop（review → fix → 再 review）
+
+- worker 在**原 PR feat 分支**修（**不开新 PR**）
+- rework 涉及 rebase → `git push --force-with-lease`（**不用** `--force`，防同分支被他人推过的 commit 被吞）
+- spec Status 状态机 hygiene：rework 期间退回 `In Progress`，重跑验证全绿后再推 `Done`（对齐 standard.md §10.5.1）
+- reviewer 二轮 review：复用同一 PR 评论流（追加新 review comment，不开新 PR）
+
+### 9.9 依赖 / 漂移 / 卡住处理（与 §8 / R7 / §8.5 一致）
+
+| 触发 | worker 做 | 主 agent 做 |
+|---|---|---|
+| 需新依赖（改 lockfile）| 写 `NEEDS-DEP-task-X.Y.md` 退出（R7） | 开独立 `chore/dep-*` PR → merge → 通知 rebase（chore worktree 走 R1.1 主 repo HEAD lock） |
+| spec 业务字段写错 | 写 `SPEC-DRIFT-task-X.Y.md` 退出（§8.5） | 走 §8.5 三选项（A 改 spec / B 给提示 / C 撤项）→ 通知 rebase |
+| 卡住（环境 / 工具链 / 上游 task 未完成 / 等） | 写 `BLOCKED-task-X.Y.md` 退出（§8） | 看 §8 协议决策 |
+
+**核心精神**：worker **不为"避开流程开销"而降级设计**。流程开销（chore PR / 串行化）是机制不是阻碍 — 出现"我自己 in-place 改一下省事"的 trade-off 苗头必走 SPEC-DRIFT 由主 agent 裁决。
+
+### 9.10 Worktree / 隔离 / PR 合入（指向既有章节）
+
+- 主 repo 仅主 agent 写（merge / 协调 / chore-dep / spec-fix）— **R1 + R1.1** 已写死
+- 每个 worker 任务独立 `git worktree`（`<repo>-wt-task-<X.Y>/`）— **§1 拓扑 + §3 step 4.B** 自动建
+- 主 agent 跑 phase smoke gate（spec 完成度 / 测试真绿 / 安全基线 / 业务契约一致性）+ merge — **§4 PR 合入流程** Gate 0-N
+- worker / 用户 / reviewer **都不自 merge**（**R6** PR-only）
 
 ---
 
