@@ -192,8 +192,8 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 
 - **Runtime target**:
   - Go (console-api/): Go 1.26.3（go.mod 锁定）
-  - Node (console-web/): Node ≥20.0.0 <26.0.0 / pnpm ≥10.0.0 <12.0.0（console-web/package.json `engines` 锁定；`packageManager: pnpm@10.33.0` 经 Corepack 强制版本）
-  - 已测试组合：Node 25.8.2 + pnpm 10.33.0（task-1.5 PR #3 硬化验证）；Node 20-22 LTS 仍在 engines 范围内但需各自跑通 §9 Verification 再确认
+  - Node (console-web/): Node ≥20.0.0 <27.0.0 / pnpm ≥10.0.0 <12.0.0（console-web/package.json `engines` 锁定；`packageManager: pnpm@10.33.0` 经 Corepack 强制版本）
+  - 已测试组合：Node 25.8.2 + pnpm 10.33.0（task-1.5 PR #3 硬化验证）；Node 26.1.0 + pnpm 10.33.0（chore/engines-node26-compat 2026-05-22 baseline 三命令全绿 + 7 vitest tests pass，仅 Node 26 引入的 DEP0205 deprecation 警告由 vitest 上游触发不阻断）；Node 20-22 LTS 仍在 engines 范围内但需各自跑通 §9 Verification 再确认
 - **Supported platforms**: cross-platform（macOS arm64 / Linux x64 / Windows 11 NTFS；Windows 下 git 仓库不应含 `:` 等非法字符文件名 —— 见 `docs/prds/*:Zone.Identifier` 历史遗留）
 - **Security requirements**:
   - ADR-005 secure-by-default：本地优先 / 默认 local token / read-only 默认开 / CORS 默认 deny
