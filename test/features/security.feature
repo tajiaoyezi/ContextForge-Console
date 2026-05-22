@@ -3,8 +3,8 @@
 #   - docs/specs/tasks/task-2.1-security.md
 
 Feature: security
-  In order to <TBD-by-user>
-  As <TBD-by-user>
+  In order to 防止 Console 可视化敏感数据（source chunk / memory / log）时构成数据泄露面（R3 缓解 + D5 secure-by-default 反指标"安全默认收敛不得为易用性默认关闭"）
+  As 本地开发者 / 平台工程师 / 1-5 人小型 AI 应用团队成员（PRD §Users & Context 主要用户，v1.0 单用户本地模式）
   I want 安全默认收敛（localhost bind / local token / redaction 继承 / readonly / CORS 收敛 / workspace allowlist / 破坏性操作二次确认）
 
   # ---
