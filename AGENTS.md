@@ -957,7 +957,7 @@ task agent 实施时发现 task spec §1-§9 的"业务契约字段"（Backgroun
 
 | 角色 | 在岗策略 | 派工档位 | 本项目固定名单 |
 |---|---|---|---|
-| **reviewer** | **默认常驻**（独立维度，**不进 worker 派工序列**） | code review / RED-review / PR review 时直接派 | reviewer（独立 Claude Code session — 评审时不复用 worker 槽） |
+| **reviewer** | **默认常驻**（独立维度，**不进 worker 派工序列**） | code review / RED-review / PR review 时直接派 | reviewer subagent — 主 agent 用 Agent tool spawn `general-purpose` subagent（2026-05-22 调整：从"独立 Claude Code session + 用户人工转 prompt"改为"主 agent spawn subagent"，省去人工传话链）；子 agent 数量按任务情况：小 PR 1 个跑整套，大 PR 可分维度并行 spawn |
 | **常驻 worker** | 每次会话默认在岗，**不必每次问** | 优先派工（按下面顺序） | 1. `claude-work-1`（优先）<br>2. `codex` |
 | **备选 worker** | 每次会话首派前 **AskUserQuestion 确认在岗**；**不能代替**常驻槽位 | 仅常驻饱和 / 当前任务不适合常驻 agent 时下移 | `agy` / `droid` / `opencode` |
 
@@ -987,9 +987,11 @@ reviewer  →  主 agent  →  worker
   - `_dispatch/` 整目录被 `.git/info/exclude` 排除（不污染 git；用 local exclude 不改 tracked `.gitignore`）
   - 跨 session 复盘审计：派工历史 / reviewer 输出 / 主 agent 裁决全在落盘 md 里
   - 落盘命名规范见 `_dispatch/README.md`
-- 用户复制粘贴到对应 agent 终端
+- **派工分发方式分两类**（2026-05-22 调整）：
+  - **worker 派工**：用户复制粘贴落盘文件到对应 worker Claude Code 终端（claude-work-1 / codex / agy / droid / opencode）。worker 是带物理 worktree 的实施 session，需独立 Claude session 长时间持有 worktree + 多轮迭代。
+  - **reviewer 派工**：主 agent 用 Agent tool `subagent_type: general-purpose` spawn subagent，落盘 prompt 路径作为 subagent 输入（精简 prompt 引用 + 让 subagent Read 详细 instructions）；subagent 跑完结果自动回报主 agent，**不再人工转**。reviewer 临时克隆 read-only 跑完即销毁，subagent 形态完全胜任。
 - worker 在自己隔离区（**`git worktree`** — §1 拓扑 + `/s2v-implement` 步 4.B）实施
-- **reviewer 不进 worktree** —— reviewer 跑验证只在 `mktemp -d` + `gh repo clone` 的**临时克隆**里（§9.5）
+- **reviewer subagent 不进 worktree** —— reviewer 跑验证只在 `mktemp -d` + `gh repo clone` 的**临时克隆**里（§9.5）
 
 ### 9.4 派工 prompt 通用模板（worker 用）
 
@@ -1021,22 +1023,28 @@ reviewer  →  主 agent  →  worker
 3. **作用验证**：测试真绿 + 测试数字（如 `5/5 passed, 0 failed`）+ 是否引入回归
 ```
 
-### 9.5 Reviewer 派工专属硬约束（关键 — 防 spawn 子 agent 浪费 token）
+### 9.5 Reviewer 派工专属硬约束（关键 — 防 reviewer subagent 自己再 spawn 浪费 token）
+
+> **形态说明**（2026-05-22 调整）：reviewer 现为 Agent tool subagent（由主 agent 通过 `subagent_type: general-purpose` spawn）。本节硬约束作用对象是 **reviewer subagent 自身**（被 spawn 出来跑 review 的那个 subagent），而非主 agent。主 agent spawn reviewer-as-subagent 是创建 reviewer 的**正常途径**，不在禁止范围。
 
 reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属约束：
 
 ```
-━━ Reviewer 角色硬约束 ━━
+━━ Reviewer 角色硬约束（针对被 spawn 的 reviewer subagent）━━
 - 你【只评审】：只读代码 + 只读跑验证 + 把结论评论到 PR。你【不是】修复 Agent。
-- 【直接亲自评审】：**不得用 Agent / Task / 任何 subagent 工具委托评审工作**。本评审任务就是给当前
-  Claude session（你）做的 — 子 agent 不在 reviewer→主 agent→worker 决策链里、看不到 reviewer 完整
-  硬约束（"只评不写" / "跑验证只在临时克隆里" / "严禁 gh pr merge / review --approve" 等），spawn 子
-  agent 会导致 token 翻倍 + 信息二手转述损失 + 决策链断裂。所有读代码 / 跑验证 / 写评论都你直接做。
+- 【直接亲自评审】：**不得用 Agent / Task / 任何 subagent 工具委托评审工作**。你是被主 agent
+  spawn 的 reviewer subagent，再 spawn 进一步 subagent 会导致 token 翻倍 + 信息二手转述损失 +
+  决策链断裂 — 所有读代码 / 跑验证 / 写评论都你直接做。
 - 严禁任何写操作：edit / commit / push / merge / 改 spec / 改代码 / 进主 repo / 新建 worktree。
 - 严禁 `gh pr merge` / `gh pr review --approve` / `--request-changes`（合并权属主 agent）。结论一律
   `gh pr comment <N> --body-file <file>` 发普通 PR 评论。
 - 跑验证只在【临时克隆】里（`mktemp -d` + `gh repo clone tajiaoyezi/ContextForge-Console`），绝不碰主工作树。
+- 跑完按落盘 prompt 末尾【回报清单】格式作为最终 response 回报给主 agent — 结果通过 Agent tool 自动返回主 agent session，**不需要人工中转**。
 ```
+
+**子 agent 数量按任务情况**（主 agent 决策）：
+- 小 PR / 单模块改动 → 1 个 subagent 跑整套 §9.6 8 维度
+- 大 PR / 跨多模块改动 → 可分维度并行 spawn（如 1 个跑维度 1-4 + 1 个跑维度 5-8 + 1 个跑 chore 维度 9/10）；分维度时主 agent 在每个 subagent 的 prompt 里**明示该 subagent 只跑哪几个维度**避免重复 + 等所有 subagent 回报后汇总评判
 
 ### 9.6 多维评审诊断（reviewer 评审 8 维度）
 
