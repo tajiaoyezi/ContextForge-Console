@@ -1,13 +1,11 @@
 # Task `1.4`: `store`
 
-> ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
-
-**Status**: Draft
+**Status**: Ready
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
 **Priority**: P0
-**Owner**: `<TBD-by-user>`
+**Owner**: `tajiaoyezi`（实施 agent：agy — 2026-05-22 派工 / 评审 agent：droid）
 **Related Phase**: Phase 1 (`docs/specs/phases/phase-1-foundation.md`)
 **Dependencies**: task-1.1, task-1.3（聚合脚本 + console-api 骨架）
 
@@ -22,14 +20,25 @@ D3 决策：PostgreSQL 存 Console 元数据 + migration 管理；领域持久�
 ## 3. Scope
 
 ### In Scope
-- `<TBD-by-user>`（建议：`internal/store` migration 框架 + 首版 schema + Redis client + `schema_version` 约定 + 单测）
+- `console-api/internal/store/migration/`：PostgreSQL migration 框架封装（up/down/version 三个公开函数，按文件序号执行，幂等）
+- `console-api/internal/store/migration/0001_init.up.sql` + `0001_init.down.sql`：首版 schema 骨架（含 schema_versions 跟踪表 + 一张示例领域表 `console_meta` 演示 `schema_version` 列约定）
+- `console-api/internal/store/redis/`：Redis client 封装（`NewClient` + `Ping` 健康检查；连接参数从 env / config 注入）
+- `console-api/internal/store/schemaversion/`：`schema_version` 列约定 helper（领域记录写入 `schema_version` 列、读取时校验）
+- 单元测试覆盖：migration up/down 行为、Redis 连接健康检查（用 miniredis 或 dockertest 启 local Postgres/Redis）、`schema_version` 写入/读取契约
+- AC5 反指标证伪测试：grep 验证 `internal/store` 包不 import Core 内部包（D1 边界保护）
 
 ### Out Of Scope
-- `<TBD-by-user>`（建议排除：各 feature 业务表的具体字段——随 Phase 3/5/6 增量 migration）
+- 各 feature 业务表的具体字段（search trace / eval result / memory operation record 等——随 Phase 3/5/6 增量 migration）
+- migration 回滚验证压测、大数据量 migration（v1.0 单机部署不必）
+- Redis 集群 / 哨兵模式（v1.0 单实例 — ADR-003）
+- 数据加密 at-rest（v1.0 PRD §Constraints 不要求）
+- store 接入 console-api `/healthz` 聚合（待 task-2.2 observability 引入统一健康聚合时再接）
 
 ## 4. Users / Actors
 
-- `<TBD-by-user>`：`<TBD-by-user>`
+- **console-api 后端**：通过 `internal/store/*` 包做元数据 CRUD + 任务状态读写
+- **平台运维**：执行 migration up / down（生产 / 测试环境）
+- **ContextForge Core Adapter（Mock + 未来 Real）**：**不直接访问 store**（ADR-001 D1 反指标 — store 仅承载 Console 元数据）
 
 ## 5. Behavior Contract
 
@@ -42,10 +51,80 @@ migration up/down 行为；Redis 连接健康检查；持久化记录的 `schema
 - 对应 BDD：`test/features/store.feature`
 
 ### 5.2 Imports
-- `<TBD-by-user>`
+- 标准库：`database/sql` / `context` / `time` / `errors` / `embed`（migration SQL 用 `//go:embed` 内嵌）
+- 三方库（具体小版本由 worker 写 `NEEDS-DEP-task-1.4.md` 求助主 agent 加依赖 — R7）：
+  - Postgres driver：`github.com/jackc/pgx/v5/stdlib`（v5 系列；通过 `database/sql` 接入避免锁定 pgx 原生 API）
+  - Redis client：`github.com/redis/go-redis/v9`（v9 — 与 Core 已用版本对齐）
+  - Migration 框架：`github.com/golang-migrate/migrate/v4` + `migrate/v4/database/postgres` + `migrate/v4/source/iofs`
+  - 测试辅助：`github.com/stretchr/testify/require`（断言） + `github.com/alicebob/miniredis/v2`（Redis 单测替身）+ `github.com/ory/dockertest/v3`（可选，Postgres migration 集成测试用）
 
 ### 5.3 函数签名
-- `<TBD-by-user>`
+
+```go
+// console-api/internal/store/migration/migration.go
+package migration
+
+import (
+    "context"
+    "database/sql"
+    "io/fs"
+)
+
+// Up 应用所有未执行的 up migration（按文件名序号升序）
+func Up(ctx context.Context, db *sql.DB, sources fs.FS) error
+
+// Down 回滚 steps 个 migration（按文件名序号降序）；steps=-1 表示回滚到 0
+func Down(ctx context.Context, db *sql.DB, sources fs.FS, steps int) error
+
+// Version 返回当前 migration 版本号 + dirty 标志（true 表示上次 migration 中断）
+func Version(ctx context.Context, db *sql.DB) (version uint, dirty bool, err error)
+```
+
+```go
+// console-api/internal/store/redis/redis.go
+package redis
+
+import (
+    "context"
+
+    goredis "github.com/redis/go-redis/v9"
+)
+
+// Config 是 Redis client 配置，从 env / config 注入
+type Config struct {
+    Addr     string // host:port
+    Password string // 可空
+    DB       int    // db number, default 0
+}
+
+// NewClient 构造 *goredis.Client（lazy 连接 — 真实连接发生在首次命令）
+func NewClient(cfg Config) *goredis.Client
+
+// Ping 健康检查（context deadline 控制超时）
+func Ping(ctx context.Context, client *goredis.Client) error
+```
+
+```go
+// console-api/internal/store/schemaversion/schemaversion.go
+package schemaversion
+
+// Column 是领域持久化记录上的 schema_version 列名常量
+const Column = "schema_version"
+
+// Versioned 是带 schema_version 的领域记录接口
+type Versioned interface {
+    SchemaVersion() uint
+}
+
+// WithVersion 把 record 的 SchemaVersion 写入 fields map 的 `schema_version` 键
+func WithVersion(record Versioned, fields map[string]any)
+
+// ValidateRead 校验 fields 中的 schema_version 与 expected 一致；
+// dirty=true（不一致）→ 返回 error 含 expected / actual 上下文
+func ValidateRead(fields map[string]any, expected uint) error
+```
+
+> ⚠️ worker 可在不破坏语义的前提下调整签名（如改变参数顺序、加可选 functional option）；改变语义（如增减返回值、改变错误处理路径）须走 §8.5 SPEC-DRIFT。
 
 ## 6. Acceptance Criteria
 
