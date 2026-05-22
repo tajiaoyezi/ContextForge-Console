@@ -1,6 +1,6 @@
 # Task `1.4`: `store`
 
-**Status**: Done
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
