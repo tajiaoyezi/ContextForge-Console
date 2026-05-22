@@ -1,9 +1,9 @@
 # Phase 1: foundation
 
-**Status**: Draft
+**Status**: In Progress
 
 > Status 取值同 `docs/s2v/standard.md` §10.5.1 状态机：Draft / Ready / In Progress / Done / Blocked / Waived。
-> ⚠️ 本 phase spec §6（阶段级 AC + 端到端 smoke）当前含 `<TBD-by-user>`：该 phase **最后一个 task 完工/合并前**必须填实（team §4 Gate 3 `s2v_preflight_phase` 强制；§6 仍 `<TBD>`/空 → BLOCK，C1 集成兜底）。
+> 当前进度：5 task 中 4 个 Done（1.1/1.2/1.3/1.5），task-1.4 store 进入实施（2026-05-22）。
 
 **Related PRD**: `docs/prds/contextforge-console.prd.md` §Implementation Phases (Phase 1)
 **Depends on**: -（无前置，基础设施）
@@ -45,19 +45,46 @@
 
 ## 6. 阶段级验收标准 + 端到端 Smoke
 
-> ⚠️ `<TBD-by-user>`：init 时无法确定可执行的端到端 smoke 命令。下方"参考"来自 PRD，用户在该 phase 最后一个 task 完工/合并前必须把"端到端 smoke"填实为可执行命令且全过（`s2v_preflight_phase` 强制）。
+> ⚠️ task-1.4 store merge 前主 agent 在主 repo 内手动跑全过；任一步失败 → BLOCK，不 merge。`s2v_preflight_phase` 通过条件 = §6 不含 `<TBD>` + Status ∈ {Ready, In Progress, Done}。
 
-**参考（来自 PRD §Implementation Phases > Phase 验收标准 · Phase 1）**：
-- `console-web` 能打开基础布局
-- `console-api /healthz` 可访问
-- Mock Adapter 可返回 workspace/search/memory/eval 假数据
-- OpenAPI 文档可生成
-- Postgres migration 可执行
-- Redis 连接可用
-- Contract v1 must-have 字段清单完成首版
+**阶段级验收清单**（每项 unchecked = phase 未收尾；对应 PRD §Implementation Phases · Phase 1 验收标准）：
 
-**端到端 smoke（待填实，全过才允许该 phase 收尾）**：
-- [ ] `<TBD-by-user：可执行命令——如 bash tools/s2v-unit-test.sh 全绿 + curl localhost:<port>/healthz 返回 200 + Mock Adapter 单测覆盖 must-have 字段>`
+- [ ] **AC-P1-1** console-web 能打开基础布局（task-1.5 / `pnpm build` 通过 + sidebar/header/8 路由占位渲染）
+- [ ] **AC-P1-2** console-api `/healthz` 可访问（task-1.3 / `curl` 返回 200）
+- [ ] **AC-P1-3** Mock Adapter 可返回 workspace/search/memory/eval 假数据（task-1.2 / Mock test PASS）
+- [ ] **AC-P1-4** OpenAPI 文档可生成（task-1.3 / `/openapi.json` 含 `"openapi": "3.x"`）
+- [ ] **AC-P1-5** Postgres migration 可执行（task-1.4 / `migration.Up/Down/Version` 单测 PASS）
+- [ ] **AC-P1-6** Redis 连接可用（task-1.4 / `redis.Ping` 单测 PASS）
+- [ ] **AC-P1-7** Contract v1 must-have 字段清单完成首版（task-1.2 / `coreadapter/contractv1` 12 对象 schema）
+
+**端到端 smoke 可执行命令**（按序跑，set -euo pipefail，任一失败即 BLOCK）：
+
+```bash
+set -euo pipefail
+
+# Step 1: 全 phase 单测绿 — 覆盖 task-1.1/1.2/1.3/1.4/1.5 全部 deliverable（AC-P1-3/5/6/7 单测部分）
+bash tools/s2v-unit-test.sh
+
+# Step 2: console-api server 起得起来 + /healthz + /openapi.json（AC-P1-2 + AC-P1-4）
+( cd console-api && go run ./cmd/console-api & )
+CONSOLE_API_PID=$!
+trap 'kill $CONSOLE_API_PID 2>/dev/null || true' EXIT INT TERM
+sleep 3
+curl -fsS http://localhost:8080/healthz | grep -E '"(ok|healthy|status)"'
+curl -fsS http://localhost:8080/openapi.json | grep -E '"openapi":[[:space:]]*"3\.'
+kill $CONSOLE_API_PID 2>/dev/null || true
+trap - EXIT INT TERM
+
+# Step 3: console-web 生产 build 通过（AC-P1-1）
+( cd console-web && pnpm build )
+
+echo "✅ Phase 1 端到端 smoke 全过"
+```
+
+> **说明**：
+> - Postgres / Redis 真实服务启动留给 worker 在单测内用 miniredis + dockertest（task-1.4 §5.2）封装，Step 1 即覆盖 AC-P1-5/6 — 不再单独起服务
+> - Step 2 假定 console-api 默认监听 `:8080`（task-1.3 §5.3 NewRouter 行为）；端口冲突时由操作者 `PORT=8081 ...` 注入
+> - Step 3 用 `pnpm build` 而非 `pnpm dev` — 生产 build 通过即证明骨架 + import 路径 + tsconfig 等全部正确（dev server 起动慢且需端口）
 
 ## 7. 阶段级风险
 
