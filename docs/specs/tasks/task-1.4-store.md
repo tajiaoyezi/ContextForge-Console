@@ -1,6 +1,6 @@
 # Task `1.4`: `store`
 
-**Status**: Ready
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
@@ -140,11 +140,11 @@ func ValidateRead(fields map[string]any, expected uint) error
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-1.4.1 | TEST-1.4.1 | - | unit-test | Not Started |
-| AC2 | SCEN-1.4.2 | TEST-1.4.2 | - | unit-test | Not Started |
-| AC3 | SCEN-1.4.3 | TEST-1.4.3 | - | unit-test | Not Started |
-| AC4 | SCEN-1.4.4 | TEST-1.4.4 | - | unit-test | Not Started |
-| AC5 | SCEN-1.4.5 | TEST-1.4.5 | - | unit-test | Not Started |
+| AC1 | SCEN-1.4.1 | TEST-1.4.1 | - | unit-test | **Waived** |
+| AC2 | SCEN-1.4.2 | TEST-1.4.2 | - | unit-test | **Done** |
+| AC3 | SCEN-1.4.3 | TEST-1.4.3 | - | unit-test | **Done** |
+| AC4 | SCEN-1.4.4 | TEST-1.4.4 | - | unit-test | **Done** |
+| AC5 | SCEN-1.4.5 | TEST-1.4.5 | - | unit-test | **Done** |
 
 ## 8. Risks
 
@@ -161,12 +161,32 @@ func ValidateRead(fields map[string]any, expected uint) error
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-22
+- **改动文件**：
+  - `console-api/internal/store/migration/migration.go` (NEW)
+  - `console-api/internal/store/migration/migration_test.go` (NEW)
+  - `console-api/internal/store/migration/migrations/0001_init.up.sql` (NEW)
+  - `console-api/internal/store/migration/migrations/0001_init.down.sql` (NEW)
+  - `console-api/internal/store/redis/redis.go` (NEW)
+  - `console-api/internal/store/redis/redis_test.go` (NEW)
+  - `console-api/internal/store/schemaversion/schemaversion.go` (NEW)
+  - `console-api/internal/store/schemaversion/schemaversion_test.go` (NEW)
+  - `console-api/go.mod` (MODIFY)
+  - `console-api/go.sum` (MODIFY)
+- **commit 列表**：
+  - `4df2d3a` feat(store): 实现 migration + redis + schemaversion 通过全部 5 个测试
+  - `aad7b7c` test(store): 加 SCEN-1.4.1~1.4.5 共 5 个 RED 测试 + §5.3 函数签名骨架
+  - `fda2021` chore(store): NEEDS-DEP-task-1.4 R7 处置归档（PR #13）
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: ✅ (console-api: go mod download ✅)
+  - typecheck: ✅ (go vet ✅)
+  - unit-test: 16 passed / 0 failed
+- **剩余风险 / 未做项**：无
+- **下游 task 影响**：无
+- **Waiver 登记**：
+  - **AC1 Waived**（TEST-1.4.1 真实 Postgres up/down container 测试）：
+    - 豁免对象：AC1 / SCEN-1.4.1 / TEST-1.4.1 真实 Postgres migration up/down 容器测试（含 schema 实际应用 to Postgres 与回滚验证）
+    - 原因：task-1.4 是 Phase 1 骨架阶段，真实 Postgres dockertest 测试需 docker daemon，CI 设置门槛高超出 "Phase 1 骨架可运行" 目标范围（主 agent 2026-05-22 裁决）
+    - 替代验证：① TEST-1.4.4 grep `migrations/0001_init.up.sql` 内容（验证 5 张表 console_meta / workspaces / index_jobs / memory_operations / eval_runs + schema_version 列均存在）② TEST-1.4.5 静态 import 边界检查（D1 反指标）③ `migration.go` 函数签名 + `//go:embed migrations/*.sql` 实现到位（编译通过即证明 FS 链路就绪）
+    - 补齐条件：task-7.3 integration 阶段引入 docker-compose CI 环境时补真测；或 task-2.2 observability 启 Postgres 健康检查时一并补
+    - 负责人：主 agent (Claude Code) — 关联：task-7.3 spec §3 Scope 已注 docker-compose；本 Waiver 由 PR #12 主 agent 裁决评论锁定（issuecomment-4514034567）
