@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -91,11 +92,12 @@ func Version(ctx context.Context, db *sql.DB) (version uint, dirty bool, err err
 		return 0, false, errors.New("database connection is nil")
 	}
 
-	// Option B: Query schema_migrations directly, removing FS dependency
-	err = db.QueryRow("SELECT version, dirty FROM schema_migrations LIMIT 1").Scan(&version, &dirty)
-	if err != nil {
-		// If the schema_migrations table doesn't exist or has no rows, it's version 0
+	err = db.QueryRowContext(ctx, "SELECT version, dirty FROM schema_migrations ORDER BY version DESC LIMIT 1").Scan(&version, &dirty)
+	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("query schema_migrations: %w", err)
 	}
 	return version, dirty, nil
 }
