@@ -1,13 +1,12 @@
 # Task `2.2`: `observability`
 
-> ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
-
-**Status**: Draft
+**Status**: Ready
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
+> Ready Gate 通过日期：2026-05-22（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 由主 agent 与 owner 协商裁决落地）。
 
 **Priority**: P0
-**Owner**: `<TBD-by-user>`
+**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
 **Related Phase**: Phase 2 (`docs/specs/phases/phase-2-platform-baseline.md`)
 **Dependencies**: Phase 1（task-1.2 coreadapter / task-1.3 console-api）；task-2.1（安全收敛——SSE 端点受 token 约束）
 
@@ -17,19 +16,42 @@ D4 决策：v1.0 实时推送用 SSE。Phase 2 需建立 SSE 推送基础设施 
 
 ## 2. Goal
 
-`console-api/internal/observability` 提供 SSE 推送基础设施（连接建立 + 事件分发，可接收 mock event）+ Core 健康检查；前端 Core health 页能展示连接状态、最近成功连接时间、错误原因。
+`console-api/internal/observability` 提供 SSE 推送基础设施（连接建立 + 事件分发，可接收 mock event）+ Core 健康检查；BFF 侧端点 ready，前端 Core health 页 UI 后置到 task-3.2（与 workspace 页一起做）。
 
 ## 3. Scope
 
 ### In Scope
-- `<TBD-by-user>`（建议：`internal/observability` SSE hub + Core health 探测 + 前端 Core health 页骨架 + 单测）
+
+- `console-api/internal/observability/` 新建包，含 4 个职责模块（同包，不同文件）：
+
+  | 模块 | 文件 | 职责 |
+  |---|---|---|
+  | SSE Hub | `sse_hub.go` | broadcaster pattern：客户端订阅 / 取消订阅 / `Publish(evt)` 广播；慢客户端 drop（chan 满即丢，防 slow consumer 拖死 hub）；并发用 `sync.RWMutex` 保护 client set |
+  | SSE Handler | `sse_handler.go` | `GET /api/v1/events` Gin handler，Gin 原生 `c.Stream()` 长连接；订阅 Hub → 每收到 event JSON 编码写 SSE `data:` 行；客户端断开自动 Unsubscribe |
+  | Health Probe | `health_probe.go` | goroutine 每 10s（env 可调）调 `coreadapter.Health(ctx)`，更新 in-memory `HealthState`；3 次连续失败（30s）→ status="offline"；恢复成功 → status="online" |
+  | Health Handler | `health_handler.go` | `GET /api/v1/core-health` 返回当前 `HealthState` snapshot（status / last_success / last_error / updated_at） |
+
+- **Mock 事件源**（兑现 PRD AC1 "接收 mock event"）：Hub 启动后注册内部 `time.Ticker` 每 10s `Publish` 一条 `ObservabilityEvent{event_type:"mock-heartbeat", source:"observability", ...}`；真实 feature 事件源（jobs 进度 / search trace 等）由各 phase 自己接，本 task 不接。
+
+- **装配点**：`internal/httpapi/router.go` `NewRouter()` 加 `hub *observability.Hub, probe *observability.HealthProbe` 参数，注册 `/api/v1/events` `/api/v1/core-health`（在 task-2.1 AuthMiddleware 之后）；`main.go` 启动时 `NewHub` + `NewHealthProbe` + go routine 跑 `probe.Run(ctx)`。
+
+- Go 单测（`go test ./...`，经 `tools/s2v-unit-test.sh` 的 console-api 腿）覆盖 §6 AC1-AC5。
 
 ### Out Of Scope
-- `<TBD-by-user>`（建议排除：跨 5 链路聚合 + 回答下钻——见 Phase 7 task-7.2；具体 feature 事件源——见对应 phase）
+
+- 跨 5 链路（jobs/search/memory/eval/agent）状态/错误日志/指标聚合——见 task-7.2
+- 从 Agent 回答下钻 retrieval trace / citation / source chunk——见 task-7.2
+- 具体 feature 事件源（jobs 进度事件 / search trace 事件 / memory operation 事件 / eval status 事件）—— 由对应 phase task 实现 publish 端
+- **前端 console-web Core health 页 UI 实装**——后置到 task-3.2（跟 workspace 页一起做），phase-2 §6 注明 BFF 兑现 / UI task-3.2 兑现
+- Prometheus / OpenTelemetry metrics 端点（v1.x）
+- 持久化 health history / event log（v1.x；当前 in-memory snapshot 满足 PRD AC2/AC3 "最近成功连接时间" 语义）
+- SSE 客户端重连/断点续传协议（v1.x；v1.0 客户端断开重连即重新订阅，丢中间 event 可接受——非业务关键事件）
 
 ## 4. Users / Actors
 
-- `<TBD-by-user>`：`<TBD-by-user>`
+- **前端 console-web Core health 页**（task-3.2 实装）：长连接订阅 `GET /api/v1/events`、轮询或 SSE 推 `GET /api/v1/core-health` 渲染连接状态 / 最近成功连接时间 / 错误原因 / 重试按钮。
+- **后续 feature 模块**（jobs / search / memory / eval）：在业务关键点（job 状态变化 / search 完成 / memory 操作 / eval run 进度等）`hub.Publish(ObservabilityEvent)`，事件结构对齐 `contractv1.ObservabilityEvent` must-have 字段。
+- **本地开发者**（PRD 主要用户）：浏览器 Network 看 SSE event stream / Core health 页排查 Core 离线问题。
 
 ## 5. Behavior Contract
 
@@ -43,17 +65,145 @@ SSE 连接建立/断开/重连；事件分发契约（event_type/severity/source
 - 对应 BDD：`test/features/observability.feature`
 
 ### 5.2 Imports
-- `<TBD-by-user>`
+
+- **Go 标准库**：`context`、`encoding/json`、`net/http`、`sync`、`time`
+- **已有第三方**（task-1.3 R7 加入，本 task **不新增**）：`github.com/gin-gonic/gin`
+- **Console 内部**：
+  - `internal/coreadapter`（健康探针经 `adapter.Health(ctx)` 调 Core）
+  - `internal/coreadapter/contractv1`（`ObservabilityEvent` / `CoreHealth` struct）
+  - `internal/security`（SSE 与 health 端点挂在 `/api/v1/*` 受 `AuthMiddleware` 保护）
+- **不引入**：
+  - `r3labs/sse` / 类似 SSE 库（Gin 原生 `c.Stream()` 支持 SSE，已足够）
+  - 任何 pub/sub 库（`nats.go` / `redis pubsub` 等）—— 单进程内 broadcast 用 `sync.RWMutex` + chan 简单实现
+
+> 本 task 无新第三方依赖；如实施时发现需新增 → 写 `NEEDS-DEP-task-2.2.md` 走 R7。
 
 ### 5.3 函数签名
-- `<TBD-by-user>`
+
+**包内核心类型 + 8 个函数**（精确签名由实施 agent 在 RED 阶段按本骨架落地）：
+
+```go
+package observability
+
+import (
+    "context"
+    "sync"
+    "time"
+    "github.com/gin-gonic/gin"
+    "<module-path>/console-api/internal/coreadapter"
+    "<module-path>/console-api/internal/coreadapter/contractv1"
+)
+
+// ────────── SSE Hub ──────────
+
+// Hub SSE 连接管理 — broadcaster
+type Hub struct {
+    mu      sync.RWMutex
+    clients map[*Client]struct{}
+    closed  chan struct{}
+}
+
+// Client 单个 SSE 订阅者
+type Client struct {
+    Send chan contractv1.ObservabilityEvent
+    Done chan struct{}
+}
+
+// NewHub 建 hub，启动内部 mock-heartbeat ticker goroutine（10s 一次，AC1 兜底事件源）
+//   - ctx Done 时清理所有客户端 + 停 ticker
+func NewHub(ctx context.Context) *Hub
+
+// Subscribe 客户端订阅（SSE handler 调用），返回 Client（Send chan 容量 32）
+func (h *Hub) Subscribe() *Client
+
+// Unsubscribe 取消订阅（客户端断开时调用）
+func (h *Hub) Unsubscribe(c *Client)
+
+// Publish 业务模块 publish event 到所有订阅者
+//   - 非阻塞：满 channel 的客户端被 drop（防 slow client 拖死 hub）
+//   - drop 时记日志（不返 error，因为 Publish 是 best-effort 推送）
+func (h *Hub) Publish(evt contractv1.ObservabilityEvent)
+
+// SSEHandler Gin handler，长连接订阅
+//   - 客户端连上后接收所有后续 event（JSON 编码 SSE data: 行）
+//   - 客户端断开自动 Unsubscribe 清理
+//   - 写入失败/超时即关闭
+func SSEHandler(h *Hub) gin.HandlerFunc
+
+// ────────── Health Probe ──────────
+
+// HealthState Core 健康状态（in-memory）
+type HealthState struct {
+    mu          sync.RWMutex
+    Status      string    `json:"status"`        // "online" / "offline" / "unknown"
+    LastSuccess time.Time `json:"last_success"`  // 最近一次成功探测时间（持久于 offline 期）
+    LastError   string    `json:"last_error"`    // 最近一次探测失败原因（offline 时填）
+    UpdatedAt   time.Time `json:"updated_at"`    // snapshot 取值时间
+}
+
+// HealthProbe 定期探针
+type HealthProbe struct {
+    adapter          coreadapter.CoreAdapter
+    state            *HealthState
+    interval         time.Duration // 默认 10s；env CONSOLE_API_HEALTH_PROBE_INTERVAL
+    offlineThreshold int           // 默认 3 次连续失败 → offline；env CONSOLE_API_HEALTH_OFFLINE_THRESHOLD
+}
+
+// NewHealthProbe 建探针；adapter 由 main.go 注入（task-1.2 Mock 或 task-7.1 真实）
+func NewHealthProbe(adapter coreadapter.CoreAdapter, interval time.Duration, offlineThreshold int) *HealthProbe
+
+// Run 启动探针主循环（阻塞，由 main.go 在 goroutine 起；ctx Done 时退出）
+func (p *HealthProbe) Run(ctx context.Context)
+
+// Snapshot 取当前健康状态（深拷贝，不带 mutex）
+func (p *HealthProbe) Snapshot() HealthState
+
+// HealthHandler Gin handler，返回当前 snapshot JSON
+func HealthHandler(p *HealthProbe) gin.HandlerFunc
+```
+
+**装配点改动**（修改 task-1.3 + task-2.1 已挂载的 `internal/httpapi/router.go`）：
+
+```go
+// 在 task-2.1 改造基础上再加 hub + probe 参数：
+func NewRouter(
+    adapter coreadapter.CoreAdapter,
+    secCfg *security.Config,
+    token string,
+    hub *observability.Hub,
+    probe *observability.HealthProbe,
+) *gin.Engine {
+    // ...task-2.1 同款 middleware 链...
+
+    api := r.Group("/api/v1")
+    api.Use(security.AuthMiddleware(secCfg, token))
+    api.Use(security.ReadonlyMiddleware(secCfg))
+
+    api.GET("/events", observability.SSEHandler(hub))
+    api.GET("/core-health", observability.HealthHandler(probe))
+
+    return r
+}
+```
+
+`cmd/console-api/main.go`：
+```go
+ctx, cancel := context.WithCancel(context.Background())
+defer cancel()
+hub := observability.NewHub(ctx)
+probe := observability.NewHealthProbe(adapter, 10*time.Second, 3)
+go probe.Run(ctx)
+router := NewRouter(adapter, secCfg, token, hub, probe)
+```
+
+> **R5 边界注**：本节扩展 `NewRouter` 函数签名同 task-2.1 同款理由（task-1.3 §10 明确"Phase 2 在骨架上挂载"），合规。
 
 ## 6. Acceptance Criteria
 
 <!-- 模式 A：init 已基于 PRD 推导完整写出。用户 review 发现偏差直接改内容，无需删本注释。严禁混合写法。 -->
 
 - [ ] **AC1** (PRD §Decisions Log D4 / Phase 2 验收): SSE 连接可建立并接收 mock event（事件结构对齐 `ObservabilityEvent` must-have 字段）
-- [ ] **AC2** (PRD §Implementation Phases · Phase 2 验收 / §User Flow 异常流): Core health 页能展示连接状态、最近成功连接时间、错误原因
+- [ ] **AC2** (PRD §Implementation Phases · Phase 2 验收 / §User Flow 异常流): Core health 页能展示连接状态、最近成功连接时间、错误原因（**Phase 2 兑现 BFF 端点 `/api/v1/core-health` 数据；前端 UI 后置到 task-3.2**）
 - [ ] **AC3** (PRD §User Flow 异常流): Core 不可达时健康检查标记离线并保留最近成功连接时间 + 重试入口（已缓存只读数据仍可浏览）
 - [ ] **AC4** (PRD §Decisions Log D4): 实时通道为 SSE（单向服务端推送），非 WebSocket（v1.0 默认协议）
 - [ ] **AC5** (PRD §Decisions Log D1): 健康检查经 `internal/coreadapter` 探测 Core，不直连 Core 内部
@@ -71,7 +221,7 @@ SSE 连接建立/断开/重连；事件分发契约（event_type/severity/source
 ## 8. Risks
 
 - **R1 / R5**（Contract 漂移 / 任务状态一致性）：健康检查是 reconcile 与异常流的前置；事件结构贴 must-have 字段。
-- **R7**（Core 可视化字段不足）：`ObservabilityEvent` / `CoreHealth` 字段缺失须优雅降级 + 标注"Core 未提供"。
+- **R7**（Core 可视化字段不足）：`ObservabilityEvent` / `CoreHealth` 字段缺失须优雅降级 + 标注"Core 未提供"（task-1.2 `contractv1.FieldAvailability` 已留契约位）。
 
 ## 9. Verification Plan
 

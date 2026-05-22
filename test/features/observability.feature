@@ -4,8 +4,8 @@
 #   - docs/specs/tasks/task-7.2-observability.md
 
 Feature: observability
-  In order to <TBD-by-user>
-  As <TBD-by-user>
+  In order to 实时观测 Core 健康（R1/R5 异常流前置）+ 后续跨 5 链路事件聚合 + Agent 答错根因下钻（PRD §User Flow 主流程"1 分钟内下钻 retrieval trace/citation/source chunk"）
+  As 本地开发者 / 平台工程师 / 1-5 人小型 AI 应用团队成员（PRD §Users & Context 主要用户）
   I want 跨 5 链路状态/错误日志/指标聚合 + SSE 实时推送 + Core 健康检查 + 从回答下钻 trace/citation/chunk
 
   # ---

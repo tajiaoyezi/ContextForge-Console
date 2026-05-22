@@ -1,9 +1,9 @@
 # Phase 2: platform-baseline
 
-**Status**: Draft
+**Status**: Ready
 
 > Status 取值同 `docs/s2v/standard.md` §10.5.1 状态机：Draft / Ready / In Progress / Done / Blocked / Waived。
-> ⚠️ §6（阶段级 AC + 端到端 smoke）含 `<TBD-by-user>`：该 phase 最后一个 task 完工/合并前必须填实（team §4 Gate 3 `s2v_preflight_phase` 强制；C1 集成兜底）。
+> Ready Gate 通过日期：2026-05-22（主 agent 推 Draft→Ready；§6 端到端 smoke 已填实可执行命令，参照 phase-1 §6 同款 `set -euo pipefail` + 跨平台 stdout grep 方案；task-2.1 / 2.2 已同步 Ready）。
 
 **Related PRD**: `docs/prds/contextforge-console.prd.md` §Implementation Phases (Phase 2)
 **Depends on**: Phase 1
@@ -38,19 +38,73 @@
 
 ## 6. 阶段级验收标准 + 端到端 Smoke
 
-> ⚠️ `<TBD-by-user>`：用户在该 phase 最后一个 task 完工/合并前把"端到端 smoke"填实为可执行命令且全过。
+> ⚠️ task-2.2 merge 前主 agent 在主 repo 内手动跑全过；任一步失败 → BLOCK，不 merge。`s2v_preflight_phase` 通过条件 = §6 不含 `<TBD>` + Status ∈ {Ready, In Progress, Done}。
 
-**参考（来自 PRD §Implementation Phases > Phase 验收标准 · Phase 2）**：
-- Console API 默认绑定 `127.0.0.1`
-- local access token 生效
-- CORS 默认收敛
-- read-only mode 可配置
-- source/memory/log preview 开关可配置
-- SSE 连接可建立并接收 mock event
-- Core health 页面能展示连接状态、最近成功连接时间和错误原因
+**阶段级验收清单**（每项 unchecked = phase 未收尾；对应 PRD §Implementation Phases · Phase 2 验收标准）：
 
-**端到端 smoke（待填实，全过才允许该 phase 收尾）**：
-- [ ] `<TBD-by-user：可执行命令——如默认启动后未带 token 请求 401 + 带 token 200 + 非 127.0.0.1 绑定被拒 + SSE 端点收到 mock event + Core health 页渲染离线/在线两态>`
+- [ ] **AC-P2-1** Console API 默认绑定 `127.0.0.1`（task-2.1 / `main.go` 启动日志 grep "listening on 127.0.0.1"）
+- [ ] **AC-P2-2** local access token 生效（task-2.1 / `/api/v1/*` 未带 token 401，带 Bearer 200）
+- [ ] **AC-P2-3** CORS 默认收敛（task-2.1 / 跨源请求无 `Access-Control-Allow-Origin`，除非命中白名单）
+- [ ] **AC-P2-4** read-only mode 可配置（task-2.1 / `CONSOLE_API_READONLY=true` 拦 POST/PUT/PATCH/DELETE → 403）
+- [ ] **AC-P2-5** source/memory/log preview 开关可配置（task-2.1 / `CONSOLE_API_PREVIEW=false` 默认清空 preview 字段，redaction fail-closed — 单测覆盖）
+- [ ] **AC-P2-6** SSE 连接可建立并接收 mock event（task-2.2 / `GET /api/v1/events` 收到 ≥1 `mock-heartbeat` event 在 15s 内）
+- [ ] **AC-P2-7** Core health 页 BFF 端点就绪（task-2.2 / `GET /api/v1/core-health` 返回 status/last_success/last_error/updated_at；**UI 后置 task-3.2**，phase-2 兑现 BFF 数据契约）
+
+**端到端 smoke 可执行命令**（按序跑，set -euo pipefail，任一失败即 BLOCK）：
+
+```bash
+set -euo pipefail
+
+# Step 1: 全 phase 单测绿 — 覆盖 task-2.1/2.2 全部 deliverable（AC-P2-1..7 单测部分）
+bash tools/s2v-unit-test.sh
+
+# Step 2: console-api server 起得起来 + 验证绑定 127.0.0.1 + token 校验 + SSE 通道
+# ⚠️ 用 127.0.0.1 而非 localhost（phase-1 §6 同款理由：Windows + SOCKS 代理环境下绕代理）
+# ⚠️ 绑定地址检查走 stdout grep（跨平台）— main.go 启动时打印 "listening on <addr>"
+( cd console-api && CONSOLE_API_PREVIEW=false go run ./cmd/console-api 2>&1 | tee /tmp/console-api.log & )
+CONSOLE_API_PID=$!
+trap 'kill $CONSOLE_API_PID 2>/dev/null || true' EXIT INT TERM
+sleep 5
+
+# AC-P2-1: 绑定地址（grep stdout，跨平台无差异）
+grep -qE "listening on 127\.0\.0\.1:8080" /tmp/console-api.log \
+  || { echo "BLOCKED AC-P2-1: console-api 未绑定 127.0.0.1:8080（stdout 无 'listening on' 日志）"; exit 1; }
+
+# 拿首启 token（从 TokenPath 文件读，默认 $XDG_CONFIG_HOME/contextforge-console/token fallback ~/.contextforge-console/token）
+TOKEN_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/contextforge-console/token"
+[ -f "$TOKEN_PATH" ] || TOKEN_PATH="$HOME/.contextforge-console/token"
+[ -f "$TOKEN_PATH" ] || { echo "BLOCKED AC-P2-2: token 文件不存在于预期路径 $TOKEN_PATH"; exit 1; }
+TOKEN=$(cat "$TOKEN_PATH")
+
+# AC-P2-2: 未带 token /api/v1/* → 401
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/api/v1/core-health)
+[ "$HTTP_CODE" = "401" ] || { echo "BLOCKED AC-P2-2: 未带 token /api/v1/core-health 应返 401，实际 $HTTP_CODE"; exit 1; }
+
+# AC-P2-2 + AC-P2-7: 带 token → 200
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/v1/core-health)
+[ "$HTTP_CODE" = "200" ] || { echo "BLOCKED AC-P2-2/AC-P2-7: Bearer token /api/v1/core-health 应返 200，实际 $HTTP_CODE"; exit 1; }
+
+# /healthz 不需 token（task-1.3 行为保留 + AuthMiddleware 白名单兜底）
+curl -fsS http://127.0.0.1:8080/healthz | grep -qE '"(ok|healthy|status)"' \
+  || { echo "BLOCKED: /healthz 仍应不需 token 并返健康状态"; exit 1; }
+
+# AC-P2-6: SSE 端点 15s 内收到 ≥1 mock-heartbeat event
+curl -fsS -N -H "Authorization: Bearer $TOKEN" --max-time 15 http://127.0.0.1:8080/api/v1/events \
+  | head -40 | grep -q "mock-heartbeat" \
+  || { echo "BLOCKED AC-P2-6: SSE /api/v1/events 15s 内未收到 mock-heartbeat event"; exit 1; }
+
+kill $CONSOLE_API_PID 2>/dev/null || true
+trap - EXIT INT TERM
+
+echo "✅ Phase 2 端到端 smoke 全过"
+```
+
+> **说明**：
+> - AC-P2-3 / AC-P2-4 / AC-P2-5 由 task-2.1 单测覆盖（CORS / Readonly / Preview filter 单元层验更精确），smoke 不重复
+> - AC-P2-3 跨源 smoke 需要伪造 `Origin` header 跑两遍 + 校验响应 header，逻辑复杂且 v1.0 单用户场景误报多，单测层更稳
+> - "Core 不可达离线展示"（task-2.2 AC3）+ "redaction fail-closed"（task-2.1 AC4）由单测覆盖（Mock CoreAdapter 返 error + Mock redaction 抛 error），不进 smoke
+> - 前端 Core health 页 UI（task-2.2 AC2）后置到 task-3.2 跟 workspace 页一起做；phase-2 smoke 只验 BFF 端点 `/api/v1/core-health`
+> - `main.go` 必须在 `http.Server.ListenAndServe` 前打印 `listening on <bind addr>` 到 stdout（跨平台绑定检查依赖该日志）
 
 ## 7. 阶段级风险
 
