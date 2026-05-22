@@ -1,6 +1,6 @@
 # Task `1.4`: `store`
 
-**Status**: Ready
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
@@ -161,12 +161,25 @@ func ValidateRead(fields map[string]any, expected uint) error
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-22
+- **改动文件**：
+  - [migration.go](file:///D:/CodeWorkspace/code/ContextForge-Console-wt-task-1.4/console-api/internal/store/migration/migration.go) (NEW)
+  - [migration_test.go](file:///D:/CodeWorkspace/code/ContextForge-Console-wt-task-1.4/console-api/internal/store/migration/migration_test.go) (NEW)
+  - [0001_init.up.sql](file:///D:/CodeWorkspace/code/ContextForge-Console-wt-task-1.4/console-api/internal/store/migration/migrations/0001_init.up.sql) (NEW)
+  - [0001_init.down.sql](file:///D:/CodeWorkspace/code/ContextForge-Console-wt-task-1.4/console-api/internal/store/migration/migrations/0001_init.down.sql) (NEW)
+  - [redis.go](file:///D:/CodeWorkspace/code/ContextForge-Console-wt-task-1.4/console-api/internal/store/redis/redis.go) (NEW)
+  - [redis_test.go](file:///D:/CodeWorkspace/code/ContextForge-Console-wt-task-1.4/console-api/internal/store/redis/redis_test.go) (NEW)
+  - [schemaversion.go](file:///D:/CodeWorkspace/code/ContextForge-Console-wt-task-1.4/console-api/internal/store/schemaversion/schemaversion.go) (NEW)
+  - [schemaversion_test.go](file:///D:/CodeWorkspace/code/ContextForge-Console-wt-task-1.4/console-api/internal/store/schemaversion/schemaversion_test.go) (NEW)
+  - [go.mod](file:///D:/CodeWorkspace/code/ContextForge-Console-wt-task-1.4/console-api/go.mod) (MODIFY)
+  - [go.sum](file:///D:/CodeWorkspace/code/ContextForge-Console-wt-task-1.4/console-api/go.sum) (MODIFY)
+- **commit 列表**：
+  - `4df2d3a` feat(store): 实现 migration + redis + schemaversion 通过全部 5 个测试
+  - `aad7b7c` test(store): 加 SCEN-1.4.1~1.4.5 共 5 个 RED 测试 + §5.3 函数签名骨架
+  - `fda2021` chore(store): NEEDS-DEP-task-1.4 R7 处置归档（PR #13）
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: ✅ (console-api: go mod download ✅)
+  - typecheck: ✅ (go vet ✅)
+  - unit-test: 15 passed / 0 failed
+- **剩余风险 / 未做项**：无
+- **下游 task 影响**：无
