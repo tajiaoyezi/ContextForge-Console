@@ -401,7 +401,11 @@ THIS_TASK="<X.Y>"              # agent 替换为本 task id（如 2.3）
 PHASE_NO="${THIS_TASK%%.*}"
 # 本 phase 内、非本 task、Status≠Done 的 task 行数（adapter §Task 总索引：| Task | 模块 | Spec | Status | … |）
 PENDING="$(awk -F'|' -v p="${PHASE_NO}." -v self="$THIS_TASK" '
-  /^\| *[0-9]+\.[0-9]+ *\|/ {
+  # 限定到 §Task 总索引 子段 — 防 §BDD Feature 索引 / 其他 H2 段的 | N.N | 行被误算 pending
+  # （BDD 索引行只有 2 列，$5 空 != "Done" 会被错算入；本守卫确保只读 6 列的 Task 总索引表）
+  /^## Task 总索引/ { in_section=1; next }
+  /^## /            { if (in_section) in_section=0 }
+  in_section && /^\| *[0-9]+\.[0-9]+ *\|/ {
     id=$2; gsub(/[[:space:]]/,"",id);
     st=$5; gsub(/^[[:space:]]+|[[:space:]]+$/,"",st);
     if (index(id,p)==1 && id!=self && st!="Done") c++
@@ -533,8 +537,10 @@ esac
 # 第 3.5 道（13 轮 P2-2 修复）：§7 行级状态门 — 顶部 Done 时所有行只能 Done|Waived；
 # 防止"顶部状态推进了 / 行级仍 Not Started/Test Red 等" → 假完成 + 破坏 SDD/BDD/TDD 审计链
 if [ "$SPEC_STATUS" = "Done" ]; then
+  # markdown bold 兼容：`**Not Started**` / `**Test Red**` 等加粗变体也要识别为非终态
+  # （task-1.4 实战发现 worker 在 §7 Status 列写 `**Done**` / `**Waived**`，旧 regex 漏报）
   NON_TERMINAL_ROWS=$(awk '/^## 7\. /,/^## 8\./' "$TASK_SPEC" \
-    | grep -E "^\|.*\|[[:space:]]*(Not Started|Draft|Ready|Spec Ready|Scenario Ready|Test Red|In Progress|Verified|Blocked)[[:space:]]*\|?[[:space:]]*$" \
+    | grep -E "^\|.*\|[[:space:]]*\*{0,2}(Not Started|Draft|Ready|Spec Ready|Scenario Ready|Test Red|In Progress|Verified|Blocked)\*{0,2}[[:space:]]*\|?[[:space:]]*$" \
     || true)
   if [ -n "$NON_TERMINAL_ROWS" ]; then
     echo "BLOCKED: 顶部 Status=Done 但 §7 追踪表仍有非终态行（破坏 SDD/BDD/TDD 审计链）："
@@ -549,7 +555,8 @@ fi
 
 # 第 4 道：任意 Waived 必须按 §12.3 五项登记 + 每个 Waived 标识独立 block
 # P1-5：严格正则 — 只匹配 Status 列单独一格 = "Waived"（前后 | 包围 + 可选空格），避免备注列含字样误触发
-WAIVED_ROWS=$(awk '/^## 7\. /,/^## 8\./' "$TASK_SPEC" | grep -E "^\|.*\|[[:space:]]*Waived[[:space:]]*\|?[[:space:]]*$" || true)
+# markdown bold 兼容：`**Waived**` 加粗变体也识别（task-1.4 PR #12 实战发现，旧 regex 漏报 → Door 4 假阴性 → Waiver block 校验被静默跳过）
+WAIVED_ROWS=$(awk '/^## 7\. /,/^## 8\./' "$TASK_SPEC" | grep -E "^\|.*\|[[:space:]]*\*{0,2}Waived\*{0,2}[[:space:]]*\|?[[:space:]]*$" || true)
 WAIVED_ROW_COUNT=0
 [ -n "$WAIVED_ROWS" ] && WAIVED_ROW_COUNT=$(echo "$WAIVED_ROWS" | grep -c .)
 

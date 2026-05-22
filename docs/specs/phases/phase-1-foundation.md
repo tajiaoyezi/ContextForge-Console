@@ -67,12 +67,15 @@ set -euo pipefail
 bash tools/s2v-unit-test.sh
 
 # Step 2: console-api server 起得起来 + /healthz + /openapi.json（AC-P1-2 + AC-P1-4）
+# ⚠️ 用 127.0.0.1 而非 localhost — Windows + 系统 SOCKS 代理（如 all_proxy=socks5://127.0.0.1:7897）
+# 环境下 curl localhost 会经代理找不到本机 server (Empty reply from server)；IP 字面量绕过代理。
+# task-1.4 PR #12 Gate 3 phase smoke 实战发现，已在 issue tracker 留痕。
 ( cd console-api && go run ./cmd/console-api & )
 CONSOLE_API_PID=$!
 trap 'kill $CONSOLE_API_PID 2>/dev/null || true' EXIT INT TERM
-sleep 3
-curl -fsS http://localhost:8080/healthz | grep -E '"(ok|healthy|status)"'
-curl -fsS http://localhost:8080/openapi.json | grep -E '"openapi":[[:space:]]*"3\.'
+sleep 5
+curl -fsS http://127.0.0.1:8080/healthz | grep -E '"(ok|healthy|status)"'
+curl -fsS http://127.0.0.1:8080/openapi.json | grep -E '"openapi":[[:space:]]*"3\.'
 kill $CONSOLE_API_PID 2>/dev/null || true
 trap - EXIT INT TERM
 
