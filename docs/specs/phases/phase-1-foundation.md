@@ -1,9 +1,10 @@
 # Phase 1: foundation
 
-**Status**: In Progress
+**Status**: Done
 
 > Status 取值同 `docs/s2v/standard.md` §10.5.1 状态机：Draft / Ready / In Progress / Done / Blocked / Waived。
-> 当前进度：5 task 中 4 个 Done（1.1/1.2/1.3/1.5），task-1.4 store 进入实施（2026-05-22）。
+> 完成日期：2026-05-22。5 task 全 Done（1.1/1.2/1.3/1.4/1.5）+ §6 端到端 smoke 全 3 步过（unit-test + console-api healthz/openapi 3.0.3 + console-web build 8 routes）。解锁 Phase 2 platform-baseline。
+> Follow-up：issue #14 (DEFER-1 migration.Version 修复) 须在 task-3.1/3.2 实施前闭。
 
 **Related PRD**: `docs/prds/contextforge-console.prd.md` §Implementation Phases (Phase 1)
 **Depends on**: -（无前置，基础设施）
