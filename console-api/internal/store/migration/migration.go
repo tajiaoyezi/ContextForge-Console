@@ -3,7 +3,6 @@ package migration
 import (
 	"context"
 	"database/sql"
-	"embed"
 	"errors"
 	"io/fs"
 
@@ -11,9 +10,6 @@ import (
 	"github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
-
-//go:embed migrations/*.sql
-var defaultFS embed.FS
 
 // getMigrateInstance helper to create the migrate instance
 func getMigrateInstance(db *sql.DB, sources fs.FS) (*migrate.Migrate, error) {
@@ -91,19 +87,15 @@ func Down(ctx context.Context, db *sql.DB, sources fs.FS, steps int) error {
 
 // Version 返回当前 migration 版本号 + dirty 标志（true 表示上次 migration 中断）
 func Version(ctx context.Context, db *sql.DB) (version uint, dirty bool, err error) {
-	m, err := getMigrateInstance(db, defaultFS)
-	if err != nil {
-		// If it's a nil DB, return the expected error
-		return 0, false, err
+	if db == nil {
+		return 0, false, errors.New("database connection is nil")
 	}
-	defer m.Close()
 
-	v, d, err := m.Version()
+	// Option B: Query schema_migrations directly, removing FS dependency
+	err = db.QueryRow("SELECT version, dirty FROM schema_migrations LIMIT 1").Scan(&version, &dirty)
 	if err != nil {
-		if err == migrate.ErrNilVersion {
-			return 0, false, nil
-		}
-		return 0, false, err
+		// If the schema_migrations table doesn't exist or has no rows, it's version 0
+		return 0, false, nil
 	}
-	return uint(v), d, nil
+	return version, dirty, nil
 }
