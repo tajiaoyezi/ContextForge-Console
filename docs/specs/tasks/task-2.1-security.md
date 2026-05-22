@@ -26,7 +26,7 @@ D5 决策：安全默认收敛（secure-by-default）。Console 可视化读取 
 
   | 模块 | 文件 | 职责 |
   |---|---|---|
-  | bind | `bind.go` | 启动时绑定 `127.0.0.1`；非 localhost 地址需显式 `CONSOLE_API_BIND` env 覆盖 + stderr 警告日志 |
+  | bind | `bind.go` | 启动时绑定 `127.0.0.1`；非 localhost 地址需显式 `CONSOLE_API_ADDR` env 覆盖 + stderr 警告日志 |
   | token | `token.go` | 首启生成 32-byte random base64 token + stdout 一次性访问链接（`http://<bind>/?token=<token>`），写入 `TokenPath`；后续启动从 `TokenPath` 读已有 token |
   | auth | `auth_middleware.go` | Bearer token Gin middleware；白名单 `/healthz` `/openapi.json`；失败 401；首启 query `?token=...` 命中后 set cookie + 重定向去掉 query；比较用 `subtle.ConstantTimeCompare` 防 timing attack |
   | cors | `cors.go` | 默认 deny 跨源（不写 `Access-Control-Allow-Origin`）；env 可配 origin 白名单；命中白名单时回写白名单 origin（非通配） |
@@ -79,14 +79,16 @@ D5 决策：安全默认收敛（secure-by-default）。Console 可视化读取 
 
 ### 5.3 函数签名
 
-**包内核心类型 + 8 个函数**（精确签名由实施 agent 在 RED 阶段按本骨架落地）：
+**包内核心类型 + 8 个函数**（精确签名由实施 agent 在 RED 阶段按本骨架落地）。
+
+> **§3 7 模块 vs §5.3 8 函数 对应关系**（reviewer PR #17 FIX-3 明示）：bind 模块由 `main.go` 直接消费 `cfg.BindAddr` 调 `http.Server.ListenAndServe`，**无独立 middleware/函数签名**；其余 6 模块对应 7 函数 + 1 个 `LoadConfig`：token → `EnsureToken`；auth → `AuthMiddleware`；cors → `CORSMiddleware`；readonly → `ReadonlyMiddleware`；preview → `MaybeRedactPreview`；allowlist + confirm 合并对应 `WorkspaceAllowed` + `ConfirmMiddleware`；外加 `LoadConfig` 统一加载 Config（非独立模块）。共 8 函数。
 
 ```go
 package security
 
 // Config 安全配置 — 由 LoadConfig() 从 env 加载
 type Config struct {
-    BindAddr           string   // 默认 "127.0.0.1:8080"；env CONSOLE_API_BIND
+    BindAddr           string   // 默认 "127.0.0.1:8080"；env CONSOLE_API_ADDR
     TokenPath          string   // 默认 $XDG_CONFIG_HOME/contextforge-console/token fallback ~/.contextforge-console/token
     Readonly           bool     // 默认 false；env CONSOLE_API_READONLY=true
     PreviewEnabled     bool     // 默认 false（preview 默认关）；env CONSOLE_API_PREVIEW=true

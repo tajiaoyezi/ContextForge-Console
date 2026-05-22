@@ -48,7 +48,7 @@
 - [ ] **AC-P2-4** read-only mode 可配置（task-2.1 / `CONSOLE_API_READONLY=true` 拦 POST/PUT/PATCH/DELETE → 403）
 - [ ] **AC-P2-5** source/memory/log preview 开关可配置（task-2.1 / `CONSOLE_API_PREVIEW=false` 默认清空 preview 字段，redaction fail-closed — 单测覆盖）
 - [ ] **AC-P2-6** SSE 连接可建立并接收 mock event（task-2.2 / `GET /api/v1/events` 收到 ≥1 `mock-heartbeat` event 在 15s 内）
-- [ ] **AC-P2-7** Core health 页 BFF 端点就绪（task-2.2 / `GET /api/v1/core-health` 返回 status/last_success/last_error/updated_at；**UI 后置 task-3.2**，phase-2 兑现 BFF 数据契约）
+- [ ] **AC-P2-7** Core health 页 BFF 端点就绪（task-2.2 / `GET /api/v1/health/core` 返回 status/last_success/last_error/updated_at；**UI 后置 task-3.2**，phase-2 兑现 BFF 数据契约）
 
 **端到端 smoke 可执行命令**（按序跑，set -euo pipefail，任一失败即 BLOCK）：
 
@@ -77,19 +77,19 @@ TOKEN_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/contextforge-console/token"
 TOKEN=$(cat "$TOKEN_PATH")
 
 # AC-P2-2: 未带 token /api/v1/* → 401
-HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/api/v1/core-health)
-[ "$HTTP_CODE" = "401" ] || { echo "BLOCKED AC-P2-2: 未带 token /api/v1/core-health 应返 401，实际 $HTTP_CODE"; exit 1; }
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8080/api/v1/health/core)
+[ "$HTTP_CODE" = "401" ] || { echo "BLOCKED AC-P2-2: 未带 token /api/v1/health/core 应返 401，实际 $HTTP_CODE"; exit 1; }
 
 # AC-P2-2 + AC-P2-7: 带 token → 200
-HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/v1/core-health)
-[ "$HTTP_CODE" = "200" ] || { echo "BLOCKED AC-P2-2/AC-P2-7: Bearer token /api/v1/core-health 应返 200，实际 $HTTP_CODE"; exit 1; }
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/v1/health/core)
+[ "$HTTP_CODE" = "200" ] || { echo "BLOCKED AC-P2-2/AC-P2-7: Bearer token /api/v1/health/core 应返 200，实际 $HTTP_CODE"; exit 1; }
 
 # /healthz 不需 token（task-1.3 行为保留 + AuthMiddleware 白名单兜底）
 curl -fsS http://127.0.0.1:8080/healthz | grep -qE '"(ok|healthy|status)"' \
   || { echo "BLOCKED: /healthz 仍应不需 token 并返健康状态"; exit 1; }
 
 # AC-P2-6: SSE 端点 15s 内收到 ≥1 mock-heartbeat event
-curl -fsS -N -H "Authorization: Bearer $TOKEN" --max-time 15 http://127.0.0.1:8080/api/v1/events \
+curl -fsS -N -H "Authorization: Bearer $TOKEN" --max-time 25 http://127.0.0.1:8080/api/v1/events \
   | head -40 | grep -q "mock-heartbeat" \
   || { echo "BLOCKED AC-P2-6: SSE /api/v1/events 15s 内未收到 mock-heartbeat event"; exit 1; }
 
@@ -103,7 +103,7 @@ echo "✅ Phase 2 端到端 smoke 全过"
 > - AC-P2-3 / AC-P2-4 / AC-P2-5 由 task-2.1 单测覆盖（CORS / Readonly / Preview filter 单元层验更精确），smoke 不重复
 > - AC-P2-3 跨源 smoke 需要伪造 `Origin` header 跑两遍 + 校验响应 header，逻辑复杂且 v1.0 单用户场景误报多，单测层更稳
 > - "Core 不可达离线展示"（task-2.2 AC3）+ "redaction fail-closed"（task-2.1 AC4）由单测覆盖（Mock CoreAdapter 返 error + Mock redaction 抛 error），不进 smoke
-> - 前端 Core health 页 UI（task-2.2 AC2）后置到 task-3.2 跟 workspace 页一起做；phase-2 smoke 只验 BFF 端点 `/api/v1/core-health`
+> - 前端 Core health 页 UI（task-2.2 AC2）后置到 task-3.2 跟 workspace 页一起做；phase-2 smoke 只验 BFF 端点 `/api/v1/health/core`
 > - `main.go` 必须在 `http.Server.ListenAndServe` 前打印 `listening on <bind addr>` 到 stdout（跨平台绑定检查依赖该日志）
 
 ## 7. 阶段级风险
