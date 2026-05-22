@@ -2,7 +2,6 @@ package redis
 
 import (
 	"context"
-	"errors"
 
 	goredis "github.com/redis/go-redis/v9"
 )
@@ -16,7 +15,6 @@ type Config struct {
 
 // NewClient 构造 *goredis.Client（lazy 连接 — 真实连接发生在首次命令）
 func NewClient(cfg Config) *goredis.Client {
-	// Stub: return a client (or nil, but return client so it compiles and we can call Ping)
 	return goredis.NewClient(&goredis.Options{
 		Addr:     cfg.Addr,
 		Password: cfg.Password,
@@ -26,6 +24,8 @@ func NewClient(cfg Config) *goredis.Client {
 
 // Ping 健康检查（context deadline 控制超时）
 func Ping(ctx context.Context, client *goredis.Client) error {
-	// Stub: fail for RED test
-	return errors.New("stub: redis Ping not implemented")
+	if client == nil {
+		return goredis.ErrClosed
+	}
+	return client.Ping(ctx).Err()
 }

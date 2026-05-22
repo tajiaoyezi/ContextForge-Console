@@ -3,24 +3,107 @@ package migration
 import (
 	"context"
 	"database/sql"
+	"embed"
 	"errors"
 	"io/fs"
+
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database/postgres"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
+
+//go:embed migrations/*.sql
+var defaultFS embed.FS
+
+// getMigrateInstance helper to create the migrate instance
+func getMigrateInstance(db *sql.DB, sources fs.FS) (*migrate.Migrate, error) {
+	if db == nil {
+		return nil, errors.New("database connection is nil")
+	}
+	if sources == nil {
+		return nil, errors.New("migration sources FS is nil")
+	}
+
+	// Try "migrations" subdirectory first
+	sourceDriver, err := iofs.New(sources, "migrations")
+	if err != nil {
+		// Fallback to root
+		sourceDriver, err = iofs.New(sources, ".")
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	dbDriver, err := postgres.WithInstance(db, &postgres.Config{})
+	if err != nil {
+		return nil, err
+	}
+
+	m, err := migrate.NewWithInstance(
+		"iofs",
+		sourceDriver,
+		"postgres",
+		dbDriver,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return m, nil
+}
 
 // Up 应用所有未执行的 up migration（按文件名序号升序）
 func Up(ctx context.Context, db *sql.DB, sources fs.FS) error {
-	// Stub: fail for RED test
-	return errors.New("stub: migration Up not implemented")
+	m, err := getMigrateInstance(db, sources)
+	if err != nil {
+		return err
+	}
+	defer m.Close()
+
+	err = m.Up()
+	if err != nil && err != migrate.ErrNoChange {
+		return err
+	}
+	return nil
 }
 
 // Down 回滚 steps 个 migration（按文件名序号降序）；steps=-1 表示回滚到 0
 func Down(ctx context.Context, db *sql.DB, sources fs.FS, steps int) error {
-	// Stub: fail for RED test
-	return errors.New("stub: migration Down not implemented")
+	m, err := getMigrateInstance(db, sources)
+	if err != nil {
+		return err
+	}
+	defer m.Close()
+
+	if steps == -1 {
+		err = m.Down()
+	} else if steps > 0 {
+		err = m.Steps(-steps)
+	} else {
+		return errors.New("invalid steps: must be -1 or greater than 0")
+	}
+
+	if err != nil && err != migrate.ErrNoChange {
+		return err
+	}
+	return nil
 }
 
 // Version 返回当前 migration 版本号 + dirty 标志（true 表示上次 migration 中断）
 func Version(ctx context.Context, db *sql.DB) (version uint, dirty bool, err error) {
-	// Stub: fail for RED test
-	return 0, false, errors.New("stub: migration Version not implemented")
+	m, err := getMigrateInstance(db, defaultFS)
+	if err != nil {
+		// If it's a nil DB, return the expected error
+		return 0, false, err
+	}
+	defer m.Close()
+
+	v, d, err := m.Version()
+	if err != nil {
+		if err == migrate.ErrNilVersion {
+			return 0, false, nil
+		}
+		return 0, false, err
+	}
+	return uint(v), d, nil
 }

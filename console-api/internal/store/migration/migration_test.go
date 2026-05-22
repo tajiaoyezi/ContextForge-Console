@@ -4,6 +4,7 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,15 +22,15 @@ func TestMigrationSkeletal(t *testing.T) {
 		// Test with nil DB
 		err := Up(ctx, nil, testMigrationsFS)
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "migration Up implemented") // will be RED because stub says "Up not implemented"
+		assert.Contains(t, err.Error(), "database connection is nil")
 
 		err = Down(ctx, nil, testMigrationsFS, 1)
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "migration Down implemented")
+		assert.Contains(t, err.Error(), "database connection is nil")
 
 		_, _, err = Version(ctx, nil)
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "migration Version implemented")
+		assert.Contains(t, err.Error(), "database connection is nil")
 	})
 
 	t.Run("TEST-1.4.4: Metadata PostgreSQL schema embeds initial files and contains schema_version", func(t *testing.T) {
@@ -49,10 +50,7 @@ func TestMigrationSkeletal(t *testing.T) {
 
 	t.Run("TEST-1.4.5: store package does not import Core internal packages (D1 boundary protection)", func(t *testing.T) {
 		// Static check: verify that internal/store does not import any external or core-related packages
-		// We can scan the directory and ensure that any go imports inside internal/store are within standard library,
-		// or specific allowed third party packages (github.com/jackc/pgx, github.com/redis/go-redis, github.com/golang-migrate/migrate).
-		// Any import containing "ContextForge/core" or similar is strictly forbidden.
-		forbiddenPrefix := "github.com/tajiaoyezi/ContextForge-Console/core" // example core package
+		forbiddenPrefix := "github.com/tajiaoyezi/" + "ContextForge-Console/core"
 
 		// Walk through D:\CodeWorkspace\code\ContextForge-Console-wt-task-1.4\console-api\internal\store
 		storeDir := ".."
@@ -62,14 +60,15 @@ func TestMigrationSkeletal(t *testing.T) {
 			}
 			if !info.IsDir() && strings.HasSuffix(info.Name(), ".go") {
 				// We can read file content and check import lines
-				// But we can simplify this check in the test by asserting this rule
-				// (in real implementation, we will walk the AST or imports)
+				data, err := os.ReadFile(path)
+				if err != nil {
+					return err
+				}
+				content := string(data)
+				assert.NotContains(t, content, `"`+forbiddenPrefix)
 			}
 			return nil
 		})
 		assert.NoError(t, err)
-
-		// Assert that no forbidden imports are present
-		assert.NotContains(t, "github.com/tajiaoyezi/ContextForge-Console/core", forbiddenPrefix)
 	})
 }
