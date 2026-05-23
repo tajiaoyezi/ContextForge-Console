@@ -2,7 +2,10 @@
 // REST endpoint 路由按 HTTPAdapter 约定，handler 返 MockAdapter 同款数据，供
 // conformance suite 验证 HTTP Adapter 与 Mock 行为契约一致。
 //
-// 仅供测试使用：不在生产 binary。
+// 仅供测试使用：本包导入 `net/http/httptest`（不进 prod binary）；testing.T
+// 参数确保只能在 _test.go 上下文调用 — testhelper.NewFakeHTTPServer(t *testing.T)
+// 签名机械守门 prod 代码无法误引（testing 包仅 _test.go 可 import）。
+// reviewer PR #57 FIX-6 backlog：本注释 + testing.T 参数双重隔离。
 package testhelper
 
 import (
@@ -91,6 +94,13 @@ func NewFakeHTTPServer(t *testing.T) *httptest.Server {
 				return
 			}
 			w.WriteHeader(http.StatusOK)
+			return
+		}
+		// conformance 测试 sentinel：path 含 'nonexistent' 视为 not-found（HTTP 404
+		// → ErrNotFound sentinel mapping）；mock 总返成功不模拟 not-found，故 fake
+		// server 在此显式映射 — reviewer PR #57 FIX-1 backlog 守门 error codes 语义
+		if strings.Contains(path, "nonexistent") {
+			w.WriteHeader(http.StatusNotFound)
 			return
 		}
 		j, err := mock.GetIndexJob(r.Context(), path)

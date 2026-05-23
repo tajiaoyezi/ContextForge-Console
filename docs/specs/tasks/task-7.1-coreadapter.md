@@ -319,10 +319,12 @@ func conformIdempotency(t *testing.T, adapter CoreAdapter)        // 终态再 c
 - **commit 列表**：
   - a345f33 feat(coreadapter): HTTPAdapter + GRPCAdapter scaffold + factory + auth_client + conformance suite (AC1-AC5 全绿)
   - 1958f9c drift(coreadapter): 闭环 SPEC-DRIFT-task-7.1.md — GRPCAdapter scaffold-only 自决变通 B 已落地
+  - b7b051e docs(spec): 回填 task-7.1 §10 + Status → Done + adapter 索引同步
+  - <reviewer-fix-commit> fix(coreadapter): reviewer PR #57 backlog — 2 Blockers (conformance 4 dims + ctx 拆分) + 3 Majors (config fail-loud + mTLS fail-loud + 21 方法纠正)
 - **§9 Verification 结果**：
   - install: ✅（bash tools/s2v-install.sh — 无新第三方依赖；NEEDS-DEP-task-7.1.md 预批 grpc/protobuf v1.x 才消费）
   - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet 0 issue + tsc 0 error）
-  - unit-test: 83/83 vitest (20 files) + 全 Go test ./... ok（含 coreadapter 22 conformance sub-tests Mock+HTTP）
+  - unit-test: 83/83 vitest (20 files) + 全 Go test ./... ok（含 coreadapter 30+ conformance sub-tests Mock+HTTP，含 reviewer FIX-1 加的 error codes / idempotency / ctx propagation / deadline exceeded 4 维度；Mock/HTTP 按能力 t.Skip 不适用维度避免假阳性）
 - **剩余风险 / 未做项**：
   - SPEC-DRIFT 自决变通 B：GRPCAdapter v1.0 scaffold-only — 不引入 grpc/protobuf dep；docker compose 默认 http 路径不受影响；完整 gRPC + protobuf 定义 + buf 工具链 + bufconn fake server 留 v1.x（详 commit 1958f9c）
   - HTTPAdapter REST 约定基于 Console 侧推导（GET /v1/workspaces / POST /v1/search 等）— 真实 Core 上线时 Core 团队若 endpoint 路径不同，HTTPAdapter callJSON 路径调整即可；testhelper fake server 同步改

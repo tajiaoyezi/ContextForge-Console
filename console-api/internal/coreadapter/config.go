@@ -2,6 +2,8 @@
 package coreadapter
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -70,9 +72,11 @@ func LoadConfig() (*Config, error) {
 //   - ModeGRPC → NewGRPCAdapter(cfg)（v1.0 scaffold-only；所有方法 ErrNotImplemented —
 //     SPEC-DRIFT-task-7.1 自决变通 B 路径，详 commit message）
 //   - ModeCLI → 返 ErrNotImplemented（v1.x；spec §3 Out-of-Scope）
+//   - 未知 mode / nil cfg → fail-loud（reviewer PR #57 FIX-3：D5 secure-by-default
+//     拒绝静默 fallback 到 Mock）
 func NewCoreAdapter(cfg *Config) (CoreAdapter, error) {
 	if cfg == nil {
-		return nil, ErrNotImplemented
+		return nil, errors.New("NewCoreAdapter: nil config (caller bug)")
 	}
 	switch cfg.Mode {
 	case ModeMock:
@@ -84,5 +88,5 @@ func NewCoreAdapter(cfg *Config) (CoreAdapter, error) {
 	case ModeCLI:
 		return nil, ErrNotImplemented
 	}
-	return NewMockAdapter(), nil // 兜底默认 Mock
+	return nil, fmt.Errorf("NewCoreAdapter: unknown mode %q (合法值 mock / http / grpc / cli)", cfg.Mode)
 }

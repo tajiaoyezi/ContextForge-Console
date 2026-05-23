@@ -35,12 +35,17 @@ type HTTPAdapter struct {
 }
 
 // NewHTTPAdapter 建 HTTP Adapter（D5 secure-by-default：BaseURL 必填，缺则报错）。
+//   - reviewer PR #57 FIX-4：AuthMode=mtls 在本 task v1.0 未实现 → fail-loud 拒绝
+//     启动（不静默 fallback 到 noop；mTLS 实施留 v1.x）
 func NewHTTPAdapter(cfg *Config) (*HTTPAdapter, error) {
 	if cfg == nil {
 		return nil, errors.New("HTTPAdapter: nil config")
 	}
 	if strings.TrimSpace(cfg.HTTPBaseURL) == "" {
 		return nil, errors.New("HTTPAdapter: HTTPBaseURL 必填 (env CONSOLE_API_CORE_HTTP_BASE_URL)")
+	}
+	if cfg.AuthMode == "mtls" {
+		return nil, errors.New("HTTPAdapter: AuthMode=mtls 留 v1.x 未实现 — 请用 'trusted-network' (默认) 或 'token' (env CONSOLE_API_CORE_AUTH_MODE=token + CONSOLE_API_CORE_AUTH_TOKEN)")
 	}
 	timeout := cfg.HTTPTimeout
 	if timeout <= 0 {
