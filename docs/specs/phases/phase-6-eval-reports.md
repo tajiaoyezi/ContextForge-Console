@@ -38,7 +38,7 @@
 
 ## 6. 阶段级验收标准 + 端到端 Smoke
 
-> ⚠️ `<TBD-by-user>`：用户在该 phase 最后一个 task 完工/合并前把"端到端 smoke"填实为可执行命令且全过。
+> ✅ 2026-05-23 由 chore/draft-spec-batch PR #51 填实，task-6.1 worker 完工时跑过本节命令清单是 phase-6 Done 前置（`s2v_preflight_phase` C1 集成兜底）。
 
 **参考（来自 PRD §Implementation Phases > Phase 验收标准 · Phase 6）**：
 - 可触发 eval run
@@ -47,8 +47,41 @@
 - 默认可保留并对比最近 5 次 run
 - 可展示用例级 diff 和失败 query
 
-**端到端 smoke（待填实，全过才允许该 phase 收尾）**：
-- [ ] `<TBD-by-user：可执行命令——如对 Mock Adapter 触发 2 次 eval run → 均持久化带 schema_version → 并排对比指标变化 + 用例级 diff + 失败 query 列出>`
+**端到端 smoke（全过才允许该 phase 收尾）**：
+
+```bash
+TOKEN=$(cat ~/.contextforge-console/token 2>/dev/null || cat $XDG_CONFIG_HOME/contextforge-console/token)
+URL=http://127.0.0.1:8080/api/v1
+
+# AC1 触发 eval run + AC2 持久化 metadata 带 schema_version + AC3 metrics 字段（task-6.1 兑现）
+# 1) POST /eval-runs 触发 2 次（Mock Adapter 返不同 metrics 模拟调参对比）
+RUN1=$(curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"workspace_id":"ws-mock-1","config_snapshot":{"retrieval":"vector","top_k":10}}' \
+  $URL/eval-runs | jq -r '.eval_run_id')
+RUN2=$(curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"workspace_id":"ws-mock-1","config_snapshot":{"retrieval":"hybrid","top_k":10}}' \
+  $URL/eval-runs | jq -r '.eval_run_id')
+
+# 2) 等 Mock progress poll 完成（5s + 兜底） + 验证 GET /eval-runs/:id 带 schema_version="v1" + metrics + case_results
+sleep 8
+curl -fsS -H "Authorization: Bearer $TOKEN" $URL/eval-runs/$RUN1 | jq -e '.schema_version == "v1" and (.metrics | length > 0) and (.case_results | length > 0)'
+curl -fsS -H "Authorization: Bearer $TOKEN" $URL/eval-runs/$RUN2 | jq -e '.schema_version == "v1" and (.metrics | length > 0)'
+
+# AC4 默认最近 5 + N 可配
+# 3) GET /eval-runs?n=5 返按 started_at desc 最近 5 runs（本次 2 + Mock 兜底历史填到 ≥2）
+curl -fsS -H "Authorization: Bearer $TOKEN" "$URL/eval-runs?n=5" | jq -e 'length >= 2 and length <= 5'
+
+# AC5 用例级 diff + 失败 query 列
+# 4) GET /eval-runs/compare?run_ids=RUN1,RUN2 返 Comparison 含 metric_changes / regressions / fixes / stable_count
+curl -fsS -H "Authorization: Bearer $TOKEN" "$URL/eval-runs/compare?run_ids=$RUN1,$RUN2" | jq -e 'has("metric_changes") and has("regressions") and has("fixes") and has("stable_count")'
+
+# 5) GET /eval-runs/:id/cases?only_failed=true 返 passed=false 子集
+curl -fsS -H "Authorization: Bearer $TOKEN" "$URL/eval-runs/$RUN1/cases?only_failed=true" | jq -e 'all(.[]; .passed == false)'
+
+# AC6 经 adapter Contract v1（D1）— 由 task-7.1 conformance suite 在 phase-7 兜底验证（本 phase 经 unit test 已覆盖）
+```
+
+- [ ] 上述 5 条命令全过（curl 序列零非 0 退出码 + jq 断言全 true）
 
 ## 7. 阶段级风险
 
