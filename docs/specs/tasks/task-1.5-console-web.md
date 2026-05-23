@@ -138,6 +138,7 @@ D2 决策：前端 Next.js + React + TS + Tailwind + shadcn/ui + TanStack + Zust
 - **剩余风险 / 未做项**：
   - AC2 真连 console-api 待 task-1.3 merge 后 rebase 收尾：当前 TEST-1.5.2 用 global.fetch mock 通过，task-1.3 merge 后需替换为真实 /healthz 端点调用测试
   - shadcn/ui 组件库尚未初始化（仅 Tailwind CSS 骨架），待具体 feature 页实施时按需引入
+  - 已兑现：`chore/dep-rhf-zod` PR 安装 `react-hook-form` / `zod` / `@hookform/resolvers` — 2026-05-23 解 Phase 3 task-3.2 §5.2 前置
   - §5.2 Imports 声明的 `zustand` 状态管理库及 `tailwind-merge` / `clsx` 未在 console-web/package.json 安装（骨架期暂无状态共享/类名合并需求，仅 Tailwind CSS 基础骨架）；待具体 feature 页（task-3.2/4.x/5.1/6.1）首次需要跨组件状态或 cn() 工具时按需引入。§5.2 为业务契约字段不在本 task 修改范围 —— 该声明↔安装差异已记入 SPEC-DRIFT-task-1.5.md / NEEDS-DEP-task-1.5.md 交主 agent 裁决（与上条 shadcn/ui 说明同款延后引入处理）
 - **Waiver 登记**（standard §12.3 / AGENTS.md §4 第 4 道）：
   - **豁免对象**：AC2 — 前端经 TanStack Query 调 console-api 最小读路径并渲染返回数据，证明端到端空链路连通
