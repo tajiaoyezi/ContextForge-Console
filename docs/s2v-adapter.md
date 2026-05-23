@@ -234,7 +234,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 2 | platform-baseline | docs/specs/phases/phase-2-platform-baseline.md | Done | 2 | ContextForge-Console-wt-platform-baseline |
 | 3 | workspace-index | docs/specs/phases/phase-3-workspace-index.md | Done | 2 | ContextForge-Console-wt-workspace-index |
 | 4 | search-lab | docs/specs/phases/phase-4-search-lab.md | Draft | 2 | ContextForge-Console-wt-search-lab |
-| 5 | memory-ops | docs/specs/phases/phase-5-memory-ops.md | Draft | 1 | ContextForge-Console-wt-memory-ops |
+| 5 | memory-ops | docs/specs/phases/phase-5-memory-ops.md | Ready | 1 | ContextForge-Console-wt-memory-ops |
 | 6 | eval-reports | docs/specs/phases/phase-6-eval-reports.md | Draft | 1 | ContextForge-Console-wt-eval-reports |
 | 7 | integration | docs/specs/phases/phase-7-integration.md | Draft | 3 | ContextForge-Console-wt-integration |
 
@@ -259,7 +259,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 3.2 | workspace | docs/specs/tasks/task-3.2-workspace.md | Done | Phase3 #2 / 依赖 3.1,P2 | ContextForge-Console-wt-task-3.2 |
 | 4.1 | search-lab | docs/specs/tasks/task-4.1-search-lab.md | Draft | Phase4 #1 / 依赖 P2 | ContextForge-Console-wt-task-4.1 |
 | 4.2 | search-lab | docs/specs/tasks/task-4.2-search-lab.md | Draft | Phase4 #2 / 依赖 4.1 | ContextForge-Console-wt-task-4.2 |
-| 5.1 | memory | docs/specs/tasks/task-5.1-memory.md | Draft | Phase5 #1 / 依赖 P2 | ContextForge-Console-wt-task-5.1 |
+| 5.1 | memory | docs/specs/tasks/task-5.1-memory.md | Ready | Phase5 #1 / 依赖 P2 | ContextForge-Console-wt-task-5.1 |
 | 6.1 | eval | docs/specs/tasks/task-6.1-eval.md | Draft | Phase6 #1 / 依赖 P2 | ContextForge-Console-wt-task-6.1 |
 | 7.1 | coreadapter | docs/specs/tasks/task-7.1-coreadapter.md | Draft | Phase7 #1 / 依赖 P3-6,1.2 | ContextForge-Console-wt-task-7.1 |
 | 7.2 | observability | docs/specs/tasks/task-7.2-observability.md | Draft | Phase7 #2 / 依赖 7.1,2.2 | ContextForge-Console-wt-task-7.2 |
