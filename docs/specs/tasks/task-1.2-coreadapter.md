@@ -198,10 +198,10 @@ type WorkspaceCreate struct {
   - `console-api/internal/coreadapter/coreadapter_test.go`（加 TEST-1.2-v2.1~v2.5）
   - `docs/specs/tasks/task-1.2-coreadapter.md`（§3 / §5.3 / §7 / §10 v2 增量）
   - `SPEC-DRIFT-contractv1-phase-3-prereq.md`（**主 agent merge 后 git rm** — §8.5 闭环规范）
-- **commit 列表**:
-  - `560eaa7` test(coreadapter): TEST-1.2-v2.* RED
-  - `f0a80ca` feat(coreadapter): 5 方法 + WorkspaceCreate type + Mock
-  - `<short-hash-docs>` docs(spec): task-1.2 v2 §3/§5.3/§7/§10 增量
+- **commit 列表**（master rebase 后实际 hash；worker 原 worktree hash 在 PR #28 history 可查）:
+  - `5f43c0c` test(coreadapter): TEST-1.2-v2.* RED
+  - `b1708e1` feat(coreadapter): 5 方法 + WorkspaceCreate type + Mock
+  - `48ab7ca` docs(spec): task-1.2 v2 §3/§5.3/§7/§10 增量
 - **§9 Verification 结果**：
   - install: ✅
   - typecheck: ✅
