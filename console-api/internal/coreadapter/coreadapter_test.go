@@ -2,6 +2,7 @@ package coreadapter
 
 import (
 	"context"
+	"encoding/json"
 	"go/parser"
 	"go/token"
 	"os"
@@ -314,6 +315,177 @@ func TestContractExplicitVersion(t *testing.T) {
 		}
 		if h.ContractVersion != "v1" {
 			t.Errorf("CoreHealth.ContractVersion = %q，期望 \"v1\"", h.ContractVersion)
+		}
+	})
+}
+
+// ---- TEST-1.2-v2.1 / SCEN-1.2-v2.1: TriggerIndex 返回新 IndexJob status="queued" ----
+
+func TestTriggerIndex(t *testing.T) {
+	t.Run("TEST-1.2-v2.1: TriggerIndex 返回新 IndexJob (must-have 字段全 / status=queued)", func(t *testing.T) {
+		ctx := context.Background()
+		a := NewMockAdapter()
+		job, err := a.TriggerIndex(ctx, "ws-1")
+		if err != nil {
+			t.Fatalf("TriggerIndex 不应返回错误: %v", err)
+		}
+		if job.JobID == "" {
+			t.Errorf("TriggerIndex 返回空 job_id")
+		}
+		if job.WorkspaceID != "ws-1" {
+			t.Errorf("TriggerIndex workspace_id = %q，期望 \"ws-1\"", job.WorkspaceID)
+		}
+		if job.Status != "queued" {
+			t.Errorf("TriggerIndex status = %q，期望 \"queued\"", job.Status)
+		}
+		if job.TriggerSource == "" {
+			t.Errorf("TriggerIndex trigger_source 为空")
+		}
+		if job.StartedAt == nil {
+			t.Errorf("TriggerIndex started_at 为 nil")
+		}
+		if job.LastHeartbeatAt == nil {
+			t.Errorf("TriggerIndex last_heartbeat_at 为 nil")
+		}
+	})
+}
+
+// ---- TEST-1.2-v2.2 / SCEN-1.2-v2.2: CancelIndex 改 mock state ----
+
+func TestCancelIndex(t *testing.T) {
+	t.Run("TEST-1.2-v2.2: CancelIndex 后 job status 变 cancelled；重复 cancel 返 error", func(t *testing.T) {
+		ctx := context.Background()
+		a := NewMockAdapter()
+		job, err := a.TriggerIndex(ctx, "ws-1")
+		if err != nil {
+			t.Fatalf("TriggerIndex 失败: %v", err)
+		}
+		if err := a.CancelIndex(ctx, job.JobID); err != nil {
+			t.Fatalf("CancelIndex 不应返回错误: %v", err)
+		}
+		cancelled, err := a.GetIndexJob(ctx, job.JobID)
+		if err != nil {
+			t.Fatalf("GetIndexJob 失败: %v", err)
+		}
+		if cancelled.Status != "cancelled" {
+			t.Errorf("CancelIndex 后 status = %q，期望 \"cancelled\"", cancelled.Status)
+		}
+		if err := a.CancelIndex(ctx, job.JobID); err == nil {
+			t.Errorf("重复 cancel 已 cancelled 任务应返 error，但得到 nil")
+		}
+	})
+}
+
+// ---- TEST-1.2-v2.3 / SCEN-1.2-v2.3: ListActiveIndexJobs filter 终态 ----
+
+func TestListActiveIndexJobs(t *testing.T) {
+	t.Run("TEST-1.2-v2.3: ListActiveIndexJobs 只返回 queued/running，不含终态", func(t *testing.T) {
+		ctx := context.Background()
+		a := NewMockAdapter()
+		active, err := a.ListActiveIndexJobs(ctx)
+		if err != nil {
+			t.Fatalf("ListActiveIndexJobs 不应返回错误: %v", err)
+		}
+		if len(active) != 0 {
+			t.Errorf("初始 active 应为空，得到 %d 个", len(active))
+		}
+		j1, _ := a.TriggerIndex(ctx, "ws-1")
+		j2, _ := a.TriggerIndex(ctx, "ws-2")
+		active, _ = a.ListActiveIndexJobs(ctx)
+		if len(active) != 2 {
+			t.Errorf("Trigger 2 个后 active 应为 2，得到 %d 个", len(active))
+		}
+		a.CancelIndex(ctx, j1.JobID)
+		active, _ = a.ListActiveIndexJobs(ctx)
+		if len(active) != 1 {
+			t.Errorf("Cancel 1 个后 active 应为 1，得到 %d 个", len(active))
+		}
+		if active[0].JobID != j2.JobID {
+			t.Errorf("剩余 active job_id = %q，期望 %q", active[0].JobID, j2.JobID)
+		}
+	})
+}
+
+// ---- TEST-1.2-v2.4 / SCEN-1.2-v2.4: CreateWorkspace 返回完整 Workspace ----
+
+func TestCreateWorkspace(t *testing.T) {
+	t.Run("TEST-1.2-v2.4: CreateWorkspace 返回 must-have 7 字段全 + config_snapshot 含 allowlist/denylist", func(t *testing.T) {
+		ctx := context.Background()
+		a := NewMockAdapter()
+		ws, err := a.CreateWorkspace(ctx, contractv1.WorkspaceCreate{
+			Name:      "x",
+			RootPath:  "/tmp/x",
+			Allowlist: []string{"**/*.md"},
+			Denylist:  []string{"**/.git/**"},
+		})
+		if err != nil {
+			t.Fatalf("CreateWorkspace 不应返回错误: %v", err)
+		}
+		if ws.WorkspaceID == "" {
+			t.Errorf("CreateWorkspace 返回空 workspace_id")
+		}
+		if ws.Name != "x" {
+			t.Errorf("CreateWorkspace name = %q，期望 \"x\"", ws.Name)
+		}
+		if ws.RootPath != "/tmp/x" {
+			t.Errorf("CreateWorkspace root_path = %q，期望 \"/tmp/x\"", ws.RootPath)
+		}
+		if ws.Status != "ready" {
+			t.Errorf("CreateWorkspace status = %q，期望 \"ready\"", ws.Status)
+		}
+		var cfg struct {
+			Allowlist []string `json:"allowlist"`
+			Denylist  []string `json:"denylist"`
+		}
+		if err := json.Unmarshal(ws.ConfigSnapshot, &cfg); err != nil {
+			t.Fatalf("ConfigSnapshot 无法解析: %v", err)
+		}
+		if len(cfg.Allowlist) != 1 || cfg.Allowlist[0] != "**/*.md" {
+			t.Errorf("ConfigSnapshot allowlist = %v，期望 [\"**/*.md\"]", cfg.Allowlist)
+		}
+		if len(cfg.Denylist) != 1 || cfg.Denylist[0] != "**/.git/**" {
+			t.Errorf("ConfigSnapshot denylist = %v，期望 [\"**/.git/**\"]", cfg.Denylist)
+		}
+	})
+}
+
+// ---- TEST-1.2-v2.5 / SCEN-1.2-v2.5: UpdateConfigWorkspace 仅改 config_snapshot ----
+
+func TestUpdateConfigWorkspace(t *testing.T) {
+	t.Run("TEST-1.2-v2.5: UpdateConfigWorkspace 仅改 allowlist/denylist，不动 name/root_path/status", func(t *testing.T) {
+		ctx := context.Background()
+		a := NewMockAdapter()
+		ws, _ := a.CreateWorkspace(ctx, contractv1.WorkspaceCreate{
+			Name:      "x",
+			RootPath:  "/tmp/x",
+			Allowlist: []string{"**/*.md"},
+			Denylist:  []string{"**/.git/**"},
+		})
+		updated, err := a.UpdateConfigWorkspace(ctx, ws.WorkspaceID, []string{"new"}, []string{"new-deny"})
+		if err != nil {
+			t.Fatalf("UpdateConfigWorkspace 不应返回错误: %v", err)
+		}
+		if updated.Name != "x" {
+			t.Errorf("UpdateConfigWorkspace 不应改 name，得到 %q", updated.Name)
+		}
+		if updated.RootPath != "/tmp/x" {
+			t.Errorf("UpdateConfigWorkspace 不应改 root_path，得到 %q", updated.RootPath)
+		}
+		if updated.Status != "ready" {
+			t.Errorf("UpdateConfigWorkspace 不应改 status，得到 %q", updated.Status)
+		}
+		var cfg struct {
+			Allowlist []string `json:"allowlist"`
+			Denylist  []string `json:"denylist"`
+		}
+		if err := json.Unmarshal(updated.ConfigSnapshot, &cfg); err != nil {
+			t.Fatalf("ConfigSnapshot 无法解析: %v", err)
+		}
+		if len(cfg.Allowlist) != 1 || cfg.Allowlist[0] != "new" {
+			t.Errorf("ConfigSnapshot allowlist = %v，期望 [\"new\"]", cfg.Allowlist)
+		}
+		if len(cfg.Denylist) != 1 || cfg.Denylist[0] != "new-deny" {
+			t.Errorf("ConfigSnapshot denylist = %v，期望 [\"new-deny\"]", cfg.Denylist)
 		}
 	})
 }

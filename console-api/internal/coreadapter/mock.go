@@ -3,6 +3,8 @@ package coreadapter
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"sync"
 	"time"
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter/contractv1"
@@ -16,10 +18,20 @@ var _ CoreAdapter = (*MockAdapter)(nil)
 // schema 的**确定性**假数据（同输入恒等输出），供 Phase 3-6 在无真实 Core 时
 // 并行开发，并作 task-7.1 conformance 的金标准对照。提供完整 must-have 字段，
 // 故每个对象 FieldAvailability 均 Complete（无缺失）。
-type MockAdapter struct{}
+type MockAdapter struct {
+	mu         sync.RWMutex
+	nextID     int64
+	jobs       map[string]contractv1.IndexJob
+	workspaces map[string]contractv1.Workspace
+}
 
 // NewMockAdapter 构造 Mock Adapter。
-func NewMockAdapter() *MockAdapter { return &MockAdapter{} }
+func NewMockAdapter() *MockAdapter {
+	return &MockAdapter{
+		jobs:       map[string]contractv1.IndexJob{},
+		workspaces: map[string]contractv1.Workspace{},
+	}
+}
 
 // mockTime 是固定基准时间，保证假数据跨调用确定（AC2）。
 var mockTime = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -56,6 +68,12 @@ func (m *MockAdapter) ListWorkspaces(ctx context.Context) ([]contractv1.Workspac
 }
 
 func (m *MockAdapter) GetIndexJob(ctx context.Context, id string) (contractv1.IndexJob, error) {
+	m.mu.RLock()
+	if job, ok := m.jobs[id]; ok {
+		m.mu.RUnlock()
+		return job, nil
+	}
+	m.mu.RUnlock()
 	return contractv1.IndexJob{
 		JobID:           id,
 		WorkspaceID:     "ws-mock-1",
@@ -189,6 +207,104 @@ func (m *MockAdapter) StreamObservability(ctx context.Context) (<-chan contractv
 	}
 	close(ch)
 	return ch, nil
+}
+
+// Phase 3 prereq v2 — 5 方法实现（GREEN commit）
+
+func (m *MockAdapter) TriggerIndex(ctx context.Context, workspaceID string) (contractv1.IndexJob, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.nextID++
+	jobID := fmt.Sprintf("job-mock-%d", m.nextID)
+	now := time.Now()
+	job := contractv1.IndexJob{
+		JobID:           jobID,
+		WorkspaceID:     workspaceID,
+		TriggerSource:   "console-ui",
+		Status:          "queued",
+		Stage:           "",
+		ProcessedFiles:  0,
+		TotalFiles:      0,
+		FailedFiles:     0,
+		SkippedFiles:    0,
+		ErrorMessage:    nil,
+		StartedAt:       &now,
+		FinishedAt:      nil,
+		LastHeartbeatAt: &now,
+		Availability:    complete("IndexJob"),
+	}
+	m.jobs[jobID] = job
+	return job, nil
+}
+
+func (m *MockAdapter) CancelIndex(ctx context.Context, jobID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	job, ok := m.jobs[jobID]
+	if !ok {
+		return fmt.Errorf("job %s not found", jobID)
+	}
+	if job.Status == "cancelled" || job.Status == "succeeded" || job.Status == "failed" {
+		return fmt.Errorf("job %s already in terminal state %s", jobID, job.Status)
+	}
+	now := time.Now()
+	job.Status = "cancelled"
+	job.FinishedAt = &now
+	m.jobs[jobID] = job
+	return nil
+}
+
+func (m *MockAdapter) ListActiveIndexJobs(ctx context.Context) ([]contractv1.IndexJob, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	active := make([]contractv1.IndexJob, 0, len(m.jobs))
+	for _, job := range m.jobs {
+		if job.Status == "queued" || job.Status == "running" {
+			active = append(active, job)
+		}
+	}
+	return active, nil
+}
+
+func (m *MockAdapter) CreateWorkspace(ctx context.Context, req contractv1.WorkspaceCreate) (contractv1.Workspace, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.nextID++
+	wsID := fmt.Sprintf("ws-mock-%d", m.nextID)
+	now := time.Now()
+	cfg, _ := json.Marshal(map[string]any{
+		"allowlist": req.Allowlist,
+		"denylist":  req.Denylist,
+	})
+	ws := contractv1.Workspace{
+		WorkspaceID:    wsID,
+		Name:           req.Name,
+		RootPath:       req.RootPath,
+		Status:         "ready",
+		ConfigSnapshot: cfg,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+		Availability:   complete("Workspace"),
+	}
+	m.workspaces[wsID] = ws
+	return ws, nil
+}
+
+func (m *MockAdapter) UpdateConfigWorkspace(ctx context.Context, id string, allowlist, denylist []string) (contractv1.Workspace, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ws, ok := m.workspaces[id]
+	if !ok {
+		return contractv1.Workspace{}, fmt.Errorf("workspace %s not found", id)
+	}
+	cfg, _ := json.Marshal(map[string]any{
+		"allowlist": allowlist,
+		"denylist":  denylist,
+	})
+	ws.ConfigSnapshot = cfg
+	ws.UpdatedAt = time.Now()
+	m.workspaces[id] = ws
+	return ws, nil
 }
 
 func (m *MockAdapter) Health(ctx context.Context) (contractv1.CoreHealth, error) {
