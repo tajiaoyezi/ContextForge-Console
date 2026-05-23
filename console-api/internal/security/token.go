@@ -31,6 +31,11 @@ func EnsureToken(cfg *Config) (token string, firstRun bool, err error) {
 	if data, readErr := os.ReadFile(path); readErr == nil {
 		t := strings.TrimSpace(string(data))
 		if t == "" {
+			// n-4 follow-up: 0 byte / 仅空白的 token 文件视为损坏 — stderr 警告 + regenerate
+			// 防 "文件存在但内容空" 导致所有请求 401 的隐性退化。
+			fmt.Fprintf(os.Stderr,
+				"[security] WARNING: TokenPath %q is empty or whitespace-only — regenerating a new token.\n",
+				path)
 			return generateAndPersist(cfg, path)
 		}
 		return t, false, nil

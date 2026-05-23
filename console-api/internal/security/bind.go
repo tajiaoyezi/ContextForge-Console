@@ -28,8 +28,8 @@ type Config struct {
 	TokenPath          string   // 默认 $XDG_CONFIG_HOME/contextforge-console/token fallback ~/.contextforge-console/token
 	Readonly           bool     // 默认 false；env CONSOLE_API_READONLY=true
 	PreviewEnabled     bool     // 默认 false（preview 默认关）；env CONSOLE_API_PREVIEW=true
-	CORSOrigins        []string // 默认 []（CORS deny all）；env CONSOLE_API_CORS_ORIGINS（`:` 分隔多值）
-	WorkspaceAllowlist []string // workspace root path 白名单；env CONSOLE_API_WORKSPACE_ALLOWLIST（`:` 分隔）
+	CORSOrigins        []string // 默认 []（CORS deny all）；env CONSOLE_API_CORS_ORIGINS（`;` 或 `\n` 分隔多值；无则退化 `:`）
+	WorkspaceAllowlist []string // workspace root path 白名单；env CONSOLE_API_WORKSPACE_ALLOWLIST（`;` 或 `\n` 分隔；无则退化 `:`）
 	BasicAuthUser      string   // v1.0 留接口位不实装；空则不启用
 	BasicAuthPass      string   // 同上
 }
@@ -62,8 +62,8 @@ func LoadConfig() (*Config, error) {
 		TokenPath:          os.Getenv(envTokenPath),
 		Readonly:           parseBoolEnv(envReadonly),
 		PreviewEnabled:     parseBoolEnv(envPreview),
-		CORSOrigins:        splitColonList(os.Getenv(envCORSOrigins)),
-		WorkspaceAllowlist: splitColonList(os.Getenv(envWorkspaceAllowlist)),
+		CORSOrigins:        splitListEnv(os.Getenv(envCORSOrigins)),
+		WorkspaceAllowlist: splitListEnv(os.Getenv(envWorkspaceAllowlist)),
 		BasicAuthUser:      os.Getenv(envBasicAuthUser),
 		BasicAuthPass:      os.Getenv(envBasicAuthPass),
 	}
@@ -109,14 +109,23 @@ func parseBoolEnv(key string) bool {
 	return v == "true" || v == "1" || v == "yes" || v == "on"
 }
 
-// splitColonList 按 ':' 分隔 env 字符串为切片，空串返 nil。
-// 注：spec §5.3 注 Windows path 含冒号场景 — 用户使用此 env 时推荐用正斜杠路径
-// 或换 separator（v1.x 可换更稳的分隔符）。
-func splitColonList(s string) []string {
+// splitListEnv 按 ';' / '\n' 优先分隔 env 字符串，无则退化按 ':' 分隔（Unix 旧行为兼容）。
+// 推荐用 ';' — 兼容 Windows 路径含冒号（如 C:\workspace）+ shell 友好。
+// 多行 '\n' 兼容 .env 文件多行场景。空串返 nil（n-1 follow-up）。
+func splitListEnv(s string) []string {
 	if s == "" {
 		return nil
 	}
-	parts := strings.Split(s, ":")
+	var sep string
+	switch {
+	case strings.ContainsRune(s, ';'):
+		sep = ";"
+	case strings.ContainsRune(s, '\n'):
+		sep = "\n"
+	default:
+		sep = ":"
+	}
+	parts := strings.Split(s, sep)
 	out := make([]string, 0, len(parts))
 	for _, p := range parts {
 		if p = strings.TrimSpace(p); p != "" {

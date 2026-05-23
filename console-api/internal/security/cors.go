@@ -18,13 +18,19 @@ func CORSMiddleware(cfg *Config) gin.HandlerFunc {
 	for _, o := range cfg.CORSOrigins {
 		allowed[o] = struct{}{}
 	}
+	// n-2 follow-up: Readonly=true 时 preflight Allow-Methods 只 advertise 安全方法，
+	// 与 ReadonlyMiddleware 在 server 端拦截写方法一致 — 让前端早期看到方法被禁。
+	allowMethods := "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+	if cfg.Readonly {
+		allowMethods = "GET, HEAD, OPTIONS"
+	}
 	return func(c *gin.Context) {
 		origin := c.GetHeader("Origin")
 		if origin != "" {
 			if _, ok := allowed[origin]; ok {
 				c.Header("Access-Control-Allow-Origin", origin)
 				c.Header("Vary", "Origin")
-				c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+				c.Header("Access-Control-Allow-Methods", allowMethods)
 				c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Confirm")
 				c.Header("Access-Control-Allow-Credentials", "true")
 				if c.Request.Method == http.MethodOptions {
