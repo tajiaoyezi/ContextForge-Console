@@ -8,8 +8,7 @@ const navItems = [
   { href: "/workspaces", label: "Workspaces" },
   { href: "/jobs", label: "Index Jobs" }, // task-3.2: 改 /index-jobs → /jobs（spec §3 + §5.3 路由约定）
   { href: "/search-lab", label: "Search Lab" },
-  { href: "/memory", label: "Memory" }, // task-5.1: 新增 memory 治理入口（/memory-ops legacy 路径 redirect → /memory/ops-history）
-  { href: "/memory-ops", label: "MemoryOps" },
+  { href: "/memory", label: "Memory" }, // task-5.1: memory 治理入口（/memory-ops legacy 路径已 redirect → /memory/ops-history；reviewer PR #47 n-2: 删除 /memory-ops 冗余 sidebar 项）
   { href: "/eval-reports", label: "Eval Reports" },
   { href: "/observability", label: "Observability" },
   { href: "/settings", label: "Settings" },

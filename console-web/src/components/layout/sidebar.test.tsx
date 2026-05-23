@@ -6,19 +6,18 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/",
 }));
 
-// SCEN-1.5.5 / AC5 — task-5.1 加 Memory 链接（9 项；MemoryOps 旧路径保留为兼容 link）。
-describe("TEST-1.5.5: Sidebar contains 9 navigation entries (含 task-5.1 Memory)", () => {
-  it("renders all 9 page links", () => {
+// SCEN-1.5.5 / AC5 — task-5.1 加 Memory 链接（8 项；reviewer PR #47 n-2: 删除冗余 /memory-ops legacy 入口，已 redirect 至 /memory/ops-history）。
+describe("TEST-1.5.5: Sidebar contains 8 navigation entries (含 task-5.1 Memory，删除 /memory-ops legacy)", () => {
+  it("renders all 8 page links", () => {
     render(<Sidebar />);
     const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(9);
+    expect(links).toHaveLength(8);
     expect(links.map((l) => l.textContent)).toEqual([
       "Dashboard",
       "Workspaces",
       "Index Jobs",
       "Search Lab",
       "Memory",
-      "MemoryOps",
       "Eval Reports",
       "Observability",
       "Settings",

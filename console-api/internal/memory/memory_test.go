@@ -419,6 +419,16 @@ func TestHandlerListAndGet(t *testing.T) {
 			t.Fatalf("code=%d body=%s", w.Code, w.Body.String())
 		}
 	})
+
+	// SCEN-5.1.2c / reviewer PR #47 m-1 fix — getHandler not-found → 404
+	t.Run("TEST-5.1.2c: GET /memory/mem-not-exist → 404 not 502 (reviewer m-1)", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/memory/mem-not-exist", nil)
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("code=%d want 404 (not-found memory 应映射 404 而非 502); body=%s", w.Code, w.Body.String())
+		}
+	})
 }
 
 // ────────── TEST-5.1.5 (AC5) operation history schema_version + history endpoint ──────────
@@ -510,24 +520,44 @@ func TestListOperationHistory(t *testing.T) {
 			}
 		}
 	})
+
+	// SCEN-5.1.5g / reviewer PR #47 n-6 fix — history query parse 失败 → 400 而非静默 swallow
+	t.Run("TEST-5.1.5g: GET /memory-ops/history?since=invalid-date → 400 (reviewer n-6)", func(t *testing.T) {
+		r := setupRouterForHandler(t, svc)
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/memory-ops/history?since=invalid-date", nil)
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("code=%d want 400 (since 解析失败应返 400 而非静默 swallow); body=%s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("TEST-5.1.5g-until: GET /memory-ops/history?until=bad → 400", func(t *testing.T) {
+		r := setupRouterForHandler(t, svc)
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/memory-ops/history?until=bad", nil)
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("code=%d want 400 (until 解析失败应返 400)", w.Code)
+		}
+	})
+
+	t.Run("TEST-5.1.5g-limit: GET /memory-ops/history?limit=NaN → 400", func(t *testing.T) {
+		r := setupRouterForHandler(t, svc)
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/memory-ops/history?limit=NaN", nil)
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("code=%d want 400 (limit 解析失败应返 400)", w.Code)
+		}
+	})
 }
 
-// ────────── TEST-5.1.5-schema-version migration 文件含 schema_version 列 ──────────
-
-// 此测试通过文件系统加载 0003_memory_ops.up.sql 验证 schema_version 列定义（AC5）。
-
-// 注：migration up.sql 是项目 source-of-truth；测试只读不改。
-// 文件检查在 store/migration_test.go 的 embed FS 已覆盖；这里加 string 检查
-// 强化 AC5。
-func TestMigration0003ContainsSchemaVersion(t *testing.T) {
-	// 经 //go:embed 包嵌入；本测试不重新嵌入，改用 os.ReadFile + 相对路径会
-	// 在 worktree 内可读。但 go test 工作目录是包目录，所以路径相对
-	// console-api/internal/memory → 上两级 + store/migration/migrations。
-	// 为避免 fragile path，我们直接断言 migration 的 schema 内容由 migration
-	// 包测试覆盖；本测试改为间接：MemoryOpRecord.SchemaVersion 字段类型为
-	// string + service 显式注入 "v1"，已在 TEST-5.1.5a 覆盖。
-	t.Skip("由 TEST-5.1.5a 覆盖 SchemaVersion 字段 + migration up.sql 静态检查（手工 review）")
-}
+// 注：migration 0003_memory_ops.up.sql 含 schema_version 列定义（DEFAULT 'v1' NOT NULL）
+// 已由 TEST-5.1.5a (service 层 SchemaVersion="v1" 注入) + store/migration_test.go embed FS
+// 静态文件检查 + n-8 fix TEST-store-memory_ops.4 (Record 防御兜底) 三层覆盖；
+// reviewer PR #47 n-4 fix: 删除原 TestMigration0003ContainsSchemaVersion skip 占位（避免 -v
+// 输出像未实施 noise）。
 
 // ────────── TEST-5.1.6 (AC6) content_preview 受 PreviewMiddleware 约束 ──────────
 
