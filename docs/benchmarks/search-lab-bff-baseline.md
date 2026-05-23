@@ -1,6 +1,6 @@
 # Search Lab BFF Baseline — 2026-05-24
 
-- **Commit**: 76aaf6b
+- **Commit**: 2aaa313
 - **Iterations**: 50
 - **Mode**: Mock Adapter (0ms Core 耗时基线)
 - **Endpoint**: POST /api/v1/search （body: hybrid + top_k=10）
@@ -9,12 +9,12 @@
 
 | Metric | Value (ms) |
 |---|---|
-| mean | 1.5 |
+| mean | 1.1 |
 | P50  | 0.8 |
 | P95  | 1.0 |
-| P99  | 13.0 |
-| max  | 21.9 |
-| min  | 0.7 |
+| P99  | 1.1 |
+| max  | 16.6 |
+| min  | 0.6 |
 
 ## 阈值与上下文 (PRD §Constraints / R2)
 
