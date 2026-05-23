@@ -19,6 +19,7 @@ import (
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/jobs"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/memory"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/observability"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/search"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/security"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/workspace"
 )
@@ -119,6 +120,13 @@ func NewRouter(
 	// pin / list / get / history 不挂（pin 非破坏 / 后三只读）。
 	// 详见 internal/memory/handler.go:RegisterRoutes。
 	memory.RegisterRoutes(api, memSvc, secCfg)
+
+	// task-4.1 AC1-AC5：search-lab BFF（POST /search 极薄 handler 直接代理
+	// adapter.Search；序列化前调 security.MaybeRedactPreview 清 ChunkTextPreview；
+	// publish search_completed 给 SSE Hub。本路由注册仅扩 router.go 函数体，
+	// NewRouter 签名不扩 — 复用现有 adapter + secCfg + hub 注入；不挂
+	// ConfirmMiddleware（search 非破坏性）。详见 internal/search/handler.go。
+	search.RegisterRoutes(api, adapter, secCfg, hub)
 
 	return r
 }
