@@ -3,7 +3,7 @@ package coreadapter
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -68,6 +68,12 @@ func (m *MockAdapter) ListWorkspaces(ctx context.Context) ([]contractv1.Workspac
 }
 
 func (m *MockAdapter) GetIndexJob(ctx context.Context, id string) (contractv1.IndexJob, error) {
+	m.mu.RLock()
+	if job, ok := m.jobs[id]; ok {
+		m.mu.RUnlock()
+		return job, nil
+	}
+	m.mu.RUnlock()
 	return contractv1.IndexJob{
 		JobID:           id,
 		WorkspaceID:     "ws-mock-1",
@@ -203,26 +209,102 @@ func (m *MockAdapter) StreamObservability(ctx context.Context) (<-chan contractv
 	return ch, nil
 }
 
-// Phase 3 prereq v2 — 5 方法 stub（RED commit：返回 error，等 GREEN commit 填实现）
+// Phase 3 prereq v2 — 5 方法实现（GREEN commit）
 
 func (m *MockAdapter) TriggerIndex(ctx context.Context, workspaceID string) (contractv1.IndexJob, error) {
-	return contractv1.IndexJob{}, errors.New("stub: TriggerIndex not implemented")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.nextID++
+	jobID := fmt.Sprintf("job-mock-%d", m.nextID)
+	now := time.Now()
+	job := contractv1.IndexJob{
+		JobID:           jobID,
+		WorkspaceID:     workspaceID,
+		TriggerSource:   "console-ui",
+		Status:          "queued",
+		Stage:           "",
+		ProcessedFiles:  0,
+		TotalFiles:      0,
+		FailedFiles:     0,
+		SkippedFiles:    0,
+		ErrorMessage:    nil,
+		StartedAt:       &now,
+		FinishedAt:      nil,
+		LastHeartbeatAt: &now,
+		Availability:    complete("IndexJob"),
+	}
+	m.jobs[jobID] = job
+	return job, nil
 }
 
 func (m *MockAdapter) CancelIndex(ctx context.Context, jobID string) error {
-	return errors.New("stub: CancelIndex not implemented")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	job, ok := m.jobs[jobID]
+	if !ok {
+		return fmt.Errorf("job %s not found", jobID)
+	}
+	if job.Status == "cancelled" || job.Status == "succeeded" || job.Status == "failed" {
+		return fmt.Errorf("job %s already in terminal state %s", jobID, job.Status)
+	}
+	now := time.Now()
+	job.Status = "cancelled"
+	job.FinishedAt = &now
+	m.jobs[jobID] = job
+	return nil
 }
 
 func (m *MockAdapter) ListActiveIndexJobs(ctx context.Context) ([]contractv1.IndexJob, error) {
-	return nil, errors.New("stub: ListActiveIndexJobs not implemented")
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	active := make([]contractv1.IndexJob, 0, len(m.jobs))
+	for _, job := range m.jobs {
+		if job.Status == "queued" || job.Status == "running" {
+			active = append(active, job)
+		}
+	}
+	return active, nil
 }
 
 func (m *MockAdapter) CreateWorkspace(ctx context.Context, req contractv1.WorkspaceCreate) (contractv1.Workspace, error) {
-	return contractv1.Workspace{}, errors.New("stub: CreateWorkspace not implemented")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.nextID++
+	wsID := fmt.Sprintf("ws-mock-%d", m.nextID)
+	now := time.Now()
+	cfg, _ := json.Marshal(map[string]any{
+		"allowlist": req.Allowlist,
+		"denylist":  req.Denylist,
+	})
+	ws := contractv1.Workspace{
+		WorkspaceID:    wsID,
+		Name:           req.Name,
+		RootPath:       req.RootPath,
+		Status:         "ready",
+		ConfigSnapshot: cfg,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+		Availability:   complete("Workspace"),
+	}
+	m.workspaces[wsID] = ws
+	return ws, nil
 }
 
 func (m *MockAdapter) UpdateConfigWorkspace(ctx context.Context, id string, allowlist, denylist []string) (contractv1.Workspace, error) {
-	return contractv1.Workspace{}, errors.New("stub: UpdateConfigWorkspace not implemented")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ws, ok := m.workspaces[id]
+	if !ok {
+		return contractv1.Workspace{}, fmt.Errorf("workspace %s not found", id)
+	}
+	cfg, _ := json.Marshal(map[string]any{
+		"allowlist": allowlist,
+		"denylist":  denylist,
+	})
+	ws.ConfigSnapshot = cfg
+	ws.UpdatedAt = time.Now()
+	m.workspaces[id] = ws
+	return ws, nil
 }
 
 func (m *MockAdapter) Health(ctx context.Context) (contractv1.CoreHealth, error) {
