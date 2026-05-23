@@ -8,15 +8,17 @@
 **Priority**: P0
 **Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
 **Related Phase**: Phase 3 (`docs/specs/phases/phase-3-workspace-index.md`)
-**Dependencies**: task-3.1（jobs——Workspaces 页索引状态/最近任务 + Index Jobs 页全量数据源）；Phase 2（task-2.1 workspace allowlist 同步生效 + ConfirmMiddleware 双因子；task-2.2 SSE 通道 + Core health BFF 端点）；task-1.5（console-web Next.js / pnpm / TanStack Query / RHF+Zod 已装配）
+**Dependencies**: task-3.1（jobs——Workspaces 页索引状态/最近任务 + Index Jobs 页全量数据源）；Phase 2（task-2.1 服务端 root_path 白名单 `CONSOLE_API_WORKSPACE_ALLOWLIST`——CreateWorkspace 时校验 root_path 在白名单内才允许；task-2.1 ConfirmMiddleware 双因子——本 task PATCH config 挂；task-2.2 SSE 通道 + Core health BFF 端点）；task-1.5（console-web Next.js / pnpm / TanStack Query / RHF+Zod 已装配）
+
+> **D5 安全语义辨明**（PR #23 reviewer M-2 解）：本 task "workspace 内文件 allow/deny glob"（索引规则，落 `Workspace.config_snapshot`，决定 IndexJob 索引哪些文件）与 task-2.1 "服务端 root_path 白名单"（env `CONSOLE_API_WORKSPACE_ALLOWLIST` + `security.WorkspaceAllowed(rootPath)`，决定哪些 root_path 可被注册为 workspace）是**两个完全独立概念**，不复用同一变量、不共享同一字段、不共享同一 enforce 点。本 spec 内出现"allowlist/denylist"统指"workspace 内文件 glob"（即 `Workspace.config_snapshot.allowlist/denylist`）；task-2.1 那个统称"服务端 root_path 白名单"，避免混淆。
 
 ## 1. Background
 
-v1.0 Workspace 限定本地单用户。本 task 实现 `console-web/features/workspace`——可视化创建/连接本地 workspace、配置 allowlist/denylist、查看索引状态与最近索引任务，是索引排障与召回调试的入口。
+v1.0 Workspace 限定本地单用户。本 task 实现 `console-web/features/workspace`——可视化创建/连接本地 workspace、配置 workspace 内**文件索引规则 glob**（allow/deny；属 `Workspace.config_snapshot` 字段，非 task-2.1 服务端 root_path 白名单）、查看索引状态与最近索引任务，是索引排障与召回调试的入口。
 
 ## 2. Goal
 
-`console-web/features/workspace` 提供 Workspaces 页：列表/连接/配置/allowlist-denylist/索引状态/最近索引任务，经 `console-api` + `coreadapter` Contract v1（可先用 Mock/CLI Adapter）。
+`console-web/features/workspace` 提供 Workspaces 页：列表/连接/配置/**文件索引规则 glob**/索引状态/最近索引任务，经 `console-api` + `coreadapter` Contract v1（可先用 Mock/CLI Adapter）。
 
 ## 3. Scope
 
@@ -27,7 +29,7 @@ v1.0 Workspace 限定本地单用户。本 task 实现 `console-web/features/wor
   | 模块 | 路径 | 职责 |
   |---|---|---|
   | Workspaces 页 | `app/workspaces/page.tsx` + `features/workspace/WorkspacesPage.tsx` | workspace 列表 + "创建/连接"表单（RHF + Zod 校验 root_path / name）+ 列表行索引状态 badge + 最近索引任务摘要 + 链到详情/Index Jobs 页 |
-  | Workspace 详情页 | `app/workspaces/[id]/page.tsx` + `features/workspace/WorkspaceDetailPage.tsx` | 单 workspace 配置展示 + allowlist / denylist 编辑（path glob list，对齐 task-2.1 `WorkspaceAllowed` 语义）+ 索引历史（最近 N 条 IndexJob，复用 task-3.1 `ListIndexJobs(filter)` 数据）|
+  | Workspace 详情页 | `app/workspaces/[id]/page.tsx` + `features/workspace/WorkspaceDetailPage.tsx` | 单 workspace 配置展示 + **workspace 内文件 allow/deny glob 编辑**（path glob list，属 `Workspace.config_snapshot` 索引规则；**不**等同 task-2.1 服务端 `CONSOLE_API_WORKSPACE_ALLOWLIST` — 后者限定 root_path 可否注册，前者限定索引哪些文件）+ 索引历史（最近 N 条 IndexJob，复用 task-3.1 `ListIndexJobs(filter)` 数据）|
   | Index Jobs 页 | `app/jobs/page.tsx` + `features/workspace/IndexJobsPage.tsx` | 任务列表（含 trigger_source / status badge / 阶段进度条）+ 详情面板（parse/chunk/embed/index 阶段进度 + 失败文件列表 + 错误明细 + 重试/取消按钮 + 二次确认 dialog 走 task-2.1 双因子 X-Confirm header + ?confirm=true query）|
   | 共享组件 | `features/workspace/components/` | `<JobStatusBadge>` / `<JobStageProgress>` / `<FailedFilesList>` / `<ConfirmDialog>`（复用 task-2.1 双因子语义）/ `<CoreHealthPanel>`（消费 task-2.2 `GET /api/v1/health/core` 渲染 status / last_success / last_error / updated_at + "重试" 按钮触发 manual probe — R5 异常流） |
   | API 客户端 | `lib/api/workspace.ts` + `lib/api/jobs.ts` + `lib/api/sse.ts` | fetch wrapper（带 token + JSON 序列化）+ Zod schema 校验响应（fail-closed：schema 不匹配 → throw，避免 Core 字段漂移污染 UI）+ SSE EventSource 客户端（reconnect-on-error，过滤 event_type 派分给订阅者）|
@@ -50,7 +52,7 @@ v1.0 Workspace 限定本地单用户。本 task 实现 `console-web/features/wor
 ## 4. Users / Actors
 
 - **本地开发者 / 平台工程师**（PRD 主要用户）：
-  1. 打开 Workspaces 页 → 点"创建/连接"→ 表单（name + root_path + allowlist/denylist）→ POST `/api/v1/workspaces`（**BFF endpoint 由本 task 同期补**，经 `console-api/internal/coreadapter` → Mock Adapter）
+  1. 打开 Workspaces 页 → 点"创建/连接"→ 表单（name + root_path + 文件 allow/deny glob）→ POST `/api/v1/workspaces`（**BFF endpoint 由本 task 同期补**，经 `console-api/internal/coreadapter` → Mock Adapter；handler 内**先**用 `security.WorkspaceAllowed(rootPath)` 校验 root_path 在 task-2.1 服务端白名单内 — 不在则 403）
   2. 跳详情页或回列表 → 点"开始索引"→ POST `/api/v1/jobs`（task-3.1） → 跳 Index Jobs 页 → SSE 实时阶段进度
   3. 任务失败 → 详情面板看失败文件 + 错误明细 → 点"重试"（一键）或"取消"（二次确认 dialog 自动注入 `X-Confirm: yes` + `?confirm=true`）
   4. Core 离线 → `<CoreHealthPanel>` 显示 "offline + 最近成功时间 + 错误原因 + 重试" → 缓存的 workspace 列表 + jobs 历史仍可只读浏览（R5 异常流）
@@ -58,11 +60,11 @@ v1.0 Workspace 限定本地单用户。本 task 实现 `console-web/features/wor
 
 ## 5. Behavior Contract
 
-workspace 创建/连接/配置的请求-响应契约（对齐 `Workspace` must-have 字段）；allowlist/denylist 编辑生效（与 task-2.1 `WorkspaceAllowed` 同 path glob 语义）；索引状态/最近任务展示（数据源 task-3.1 `/api/v1/jobs?workspace_id=...`）；Core health 页 UI 兑现 task-2.2 BFF 端点（R5 异常流）。
+workspace 创建/连接/配置的请求-响应契约（对齐 `Workspace` must-have 字段）；**workspace 内文件 allow/deny glob** 编辑生效（属 `Workspace.config_snapshot` 索引规则；与 task-2.1 服务端 `CONSOLE_API_WORKSPACE_ALLOWLIST`（root_path 注册前置约束）是两个独立概念 — 顶部 Dependencies 段 D5 安全语义辨明）；CreateWorkspace handler 在落 store 前**先**调 `security.WorkspaceAllowed(rootPath)` 校验 root_path 在 task-2.1 服务端白名单内（不在则 403）；索引状态/最近任务展示（数据源 task-3.1 `/api/v1/jobs?workspace_id=...`）；Core health 页 UI 兑现 task-2.2 BFF 端点（R5 异常流）。
 
 ### 5.1 Required Reading
 - `docs/prds/contextforge-console.prd.md` §Implementation Phases Phase 3 验收 + §Technical Approach（页面 IA: Workspaces / Index Jobs / `Workspace` + `IndexJob` must-have 字段）+ §Core Capabilities（v1.0 限本地单用户）+ §User Flow 异常流 R5
-- `docs/decisions/adr-001-coreadapter-single-boundary.md`（D1）+ `docs/decisions/adr-002-frontend-go-stack.md`（D2 前端栈）+ `docs/decisions/adr-005-secure-by-default.md`（D5：workspace allowlist + 二次确认）
+- `docs/decisions/adr-001-coreadapter-single-boundary.md`（D1）+ `docs/decisions/adr-002-frontend-go-stack.md`（D2 前端栈）+ `docs/decisions/adr-005-secure-by-default.md`（D5：**服务端 root_path 白名单** + 破坏性操作二次确认；与本 task workspace 内文件索引规则 glob 不同概念）
 - 上游 spec：`docs/specs/tasks/task-1.5-console-web.md`（Next.js / TanStack Query / RHF+Zod 装配点）+ `docs/specs/tasks/task-2.1-security.md`（ConfirmMiddleware 双因子）+ `docs/specs/tasks/task-2.2-observability.md`（SSE Hub + `/api/v1/health/core` BFF）+ `docs/specs/tasks/task-3.1-jobs.md`（jobs handler `/api/v1/jobs/*`）
 - 对应 BDD：`test/features/workspace.feature`
 
@@ -243,11 +245,13 @@ export function CoreHealthPanel(): JSX.Element;  // 自管 query + retry
 - `console-api/internal/httpapi/router.go` — 在 task-3.1 改造基础上**额外注册** workspace 路由分组（task-3.2 BFF endpoint 本 task 一并补；adapter Mock 落地）：
   ```go
   api.GET("/workspaces", workspace.ListHandler(adapter))
-  api.POST("/workspaces", workspace.CreateHandler(adapter))      // Readonly 拦写操作（task-2.1）
+  api.POST("/workspaces", workspace.CreateHandler(adapter, secCfg))  // Readonly 拦写（task-2.1）；handler 内先 security.WorkspaceAllowed(rootPath) 校验
   api.GET("/workspaces/:id", workspace.GetHandler(adapter))
-  api.PATCH("/workspaces/:id/config", workspace.UpdateConfigHandler(adapter, secCfg))  // 改 allowlist/denylist
+  // PATCH config 改文件索引规则 glob — 视为破坏性操作（影响后续 IndexJob 索引范围），挂 ConfirmMiddleware 双因子（D5 / PR #23 reviewer m-1）
+  patchGroup := api.Group("", security.ConfirmMiddleware(secCfg))
+  patchGroup.PATCH("/workspaces/:id/config", workspace.UpdateConfigHandler(adapter))
   ```
-  workspace handler 在 `console-api/internal/workspace/` 新建（极薄 — 直接代理到 `adapter.{List,Create,Get,UpdateConfig}Workspace`，对齐 D1 不绕过 adapter）
+  workspace handler 在 `console-api/internal/workspace/` 新建（极薄 — 直接代理到 `adapter.{List,Create,Get,UpdateConfig}Workspace`，对齐 D1 不绕过 adapter；CreateHandler 内先调 `security.WorkspaceAllowed(rootPath)` 校验 root_path 在 task-2.1 服务端白名单内，不在返 403）
 - `console-web/app/` — 注册 `/workspaces` `/workspaces/[id]` `/jobs` 路由
 - `console-web/app/layout.tsx` — Sidebar 加 "Workspaces" / "Index Jobs" / "Core Health" 链接（已 task-1.5 占位则填实）
 
@@ -258,7 +262,7 @@ export function CoreHealthPanel(): JSX.Element;  // 自管 query + retry
 <!-- 模式 A：init 已基于 PRD 推导完整写出。用户 review 发现偏差直接改内容，无需删本注释。严禁混合写法。 -->
 
 - [ ] **AC1** (PRD §Implementation Phases · Phase 3 验收): UI 可创建/连接本地（单用户）workspace
-- [ ] **AC2** (PRD §Technical Approach 页面 IA · Workspaces): 可配置 workspace allowlist/denylist；与 Phase 2 安全收敛 workspace allowlist 一致生效
+- [ ] **AC2** (PRD §Technical Approach 页面 IA · Workspaces): 可配置 **workspace 内文件索引规则 glob** (`Workspace.config_snapshot.allowlist/denylist`)；与 task-2.1 **服务端 root_path 白名单** (`CONSOLE_API_WORKSPACE_ALLOWLIST`) **正交两概念**：前者是 workspace 内索引规则（决定 IndexJob 索引哪些文件，落 `Workspace.config_snapshot`），后者是 root_path 注册前置约束（CreateWorkspace handler 内先 `security.WorkspaceAllowed(rootPath)` 校验，不在白名单返 403）；PATCH `/workspaces/:id/config` 挂 ConfirmMiddleware 双因子（D5）
 - [ ] **AC3** (PRD §Technical Approach 页面 IA · Workspaces): 可展示 workspace 索引状态与最近索引任务（数据源 task-3.1 jobs）
 - [ ] **AC4** (PRD §Core Capabilities / Out of Scope): v1.0 仅本地单用户 workspace；不实现团队级/多用户/权限隔离（v1.x）
 - [ ] **AC5** (PRD §Decisions Log D1): workspace 数据经 `console-api` + `coreadapter` Contract v1，前端不直连 Core
