@@ -1,6 +1,6 @@
 # Task `5.1`: `memory`
 
-**Status**: Ready
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Technical Approach `MemoryItem` must-have 字段 + §Implementation Phases · Phase 5 验收 + §Open Questions（Memory 治理数据策略 已收口 v1.0 仅 soft delete）推导落地，与 owner 协商裁决）。
