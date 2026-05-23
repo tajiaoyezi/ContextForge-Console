@@ -1,6 +1,8 @@
 package observability
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -9,6 +11,6 @@ import (
 // 状态在 body —— PRD R5 异常流"已缓存只读数据仍可浏览"语义）。
 func HealthHandler(p *HealthProbe) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// RED 占位：GREEN 阶段填 c.JSON(http.StatusOK, p.Snapshot())
+		c.JSON(http.StatusOK, p.Snapshot())
 	}
 }

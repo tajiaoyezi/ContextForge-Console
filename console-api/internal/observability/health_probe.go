@@ -54,19 +54,53 @@ func NewHealthProbe(adapter coreadapter.CoreAdapter, interval time.Duration, off
 // Run 启动探针主循环（阻塞，由 main.go 在 goroutine 起；ctx Done 时退出）。
 // 内部循环 ticker.C 触发 Step。
 func (p *HealthProbe) Run(ctx context.Context) {
-	// RED 占位：GREEN 阶段填 ticker + select { case <-ticker.C: p.Step(ctx);
-	// case <-ctx.Done(): return }
+	ticker := time.NewTicker(p.interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ticker.C:
+			p.Step(ctx)
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // Step 单步执行一次健康探测（公开供单测逐步推进，避 ticker timing flaky；
 // 生产 Run 内部循环也调）。
+//
+// 状态机：
+//   - err == nil：consecutiveFails=0；Status="online"；LastSuccess=now；LastError=""
+//   - err != nil：consecutiveFails++；LastError=err.Error()；若 ≥ offlineThreshold
+//     则 Status="offline"；LastSuccess 不被覆盖（持久 — 保留最近成功时间）
+//
+// 未达 threshold 的失败不立即标 offline，是 PRD R5 异常流"短暂闪断不应触发离线
+// 告警"的反 false-alarm 设计；累积达到 offlineThreshold 才标 offline。
 func (p *HealthProbe) Step(ctx context.Context) {
-	// RED 占位：GREEN 阶段填 adapter.Health(ctx) + offlineThreshold 状态机
+	_, err := p.adapter.Health(ctx)
+	now := time.Now()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err != nil {
+		p.consecutiveFails++
+		p.state.LastError = err.Error()
+		if p.consecutiveFails >= p.offlineThreshold {
+			p.state.Status = "offline"
+		}
+		// LastSuccess 不更新（持久于 offline 期）
+	} else {
+		p.consecutiveFails = 0
+		p.state.Status = "online"
+		p.state.LastSuccess = now
+		p.state.LastError = ""
+	}
+	p.state.UpdatedAt = now
 }
 
 // Snapshot 取当前健康状态（值拷贝，不带 mutex；HealthState 不含 mu，调用方拿到
 // 是数据快照，无法越过 mutex 改 probe 内部状态）。
 func (p *HealthProbe) Snapshot() HealthState {
-	// RED 占位：GREEN 阶段填 RLock + 值拷贝
-	return HealthState{}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.state
 }

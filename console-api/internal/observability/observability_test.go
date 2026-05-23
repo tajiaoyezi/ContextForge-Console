@@ -268,6 +268,34 @@ func TestHealthProbeOfflineRecovery(t *testing.T) {
 // ────────── SCEN-2.2.4 / TEST-2.2.4 (AC4): SSEHandler Content-Type + data: 行
 //              + 单向推送 ──────────
 
+// sseRecorder 包装 *httptest.ResponseRecorder + 实现 http.CloseNotifier。
+// Gin v1.12 c.Stream 内部强 type-assert w.(http.CloseNotifier).CloseNotify()
+// （context.go:125），原生 httptest.ResponseRecorder 不实现该接口会触发
+// panic。生产环境 net/http 的 ResponseWriter 实现 CloseNotifier，故仅在
+// httptest 单测层需要包装。
+type sseRecorder struct {
+	*httptest.ResponseRecorder
+	closed chan bool
+}
+
+func newSSERecorder() *sseRecorder {
+	return &sseRecorder{
+		ResponseRecorder: httptest.NewRecorder(),
+		closed:           make(chan bool, 1),
+	}
+}
+
+func (s *sseRecorder) CloseNotify() <-chan bool { return s.closed }
+
+func (s *sseRecorder) closeClient() {
+	select {
+	case <-s.closed:
+		// already closed
+	default:
+		close(s.closed)
+	}
+}
+
 func TestSSEHandlerStream(t *testing.T) {
 	t.Run("TEST-2.2.4: SSEHandler 设 Content-Type=text/event-stream + 输出 SSE data: 行含 mock-heartbeat（单向 server push，非 WebSocket）", func(t *testing.T) {
 		hubCtx, hubCancel := context.WithCancel(context.Background())
@@ -280,7 +308,7 @@ func TestSSEHandlerStream(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/events", nil)
 		reqCtx, reqCancel := context.WithCancel(req.Context())
 		req = req.WithContext(reqCtx)
-		rec := httptest.NewRecorder()
+		rec := newSSERecorder()
 
 		done := make(chan struct{})
 		go func() {
@@ -288,14 +316,16 @@ func TestSSEHandlerStream(t *testing.T) {
 			close(done)
 		}()
 
-		// 等够 ≥1 tick + 一些缓冲
+		// 等够 ≥1 tick + 一些缓冲让 mock-heartbeat 进入 client.Send + SSE 写出
 		time.Sleep(150 * time.Millisecond)
+		// 双信号关流：CloseNotify 触发 c.Stream 外层退出 + reqCancel 触发 step 内 select 退出
+		rec.closeClient()
 		reqCancel()
 
 		select {
 		case <-done:
 		case <-time.After(1 * time.Second):
-			t.Fatal("SSEHandler 在 reqCancel 后 1s 内未退出（客户端断开未清理）")
+			t.Fatal("SSEHandler 在 client close + reqCancel 后 1s 内未退出")
 		}
 
 		ct := rec.Header().Get("Content-Type")

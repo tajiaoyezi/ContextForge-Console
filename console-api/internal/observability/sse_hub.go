@@ -8,6 +8,8 @@ package observability
 
 import (
 	"context"
+	"fmt"
+	"log"
 	"sync"
 	"time"
 
@@ -23,6 +25,11 @@ const defaultTickerInterval = 10 * time.Second
 
 // Hub 是 SSE broadcaster：管理订阅者集 + Publish 广播 + 内部 mock-heartbeat
 // ticker goroutine（AC1 兜底事件源）。
+//
+// 锁规则：hub.mu 守护 clients map 的读写以及 Client.Done 的 close。Publish
+// 用 RLock（broadcast 是读 map）；Subscribe / Unsubscribe / ctx.Done 清理用
+// Lock。Client.Done 一律在 hub.mu 守护下 close + delete map，保证不 double
+// close（Unsubscribe 与 ctx.Done 路径若已 delete 则跳过 close）。
 type Hub struct {
 	mu             sync.RWMutex
 	clients        map[*Client]struct{}
@@ -54,7 +61,6 @@ type Client struct {
 // leak）。opts 可选（生产 main.go 不传，默认 10s ticker；单测可传
 // WithTickerInterval 加速）。
 func NewHub(ctx context.Context, opts ...HubOption) *Hub {
-	// RED 占位：GREEN 阶段填 ticker goroutine + ctx Done 清理逻辑
 	h := &Hub{
 		clients:        make(map[*Client]struct{}),
 		tickerInterval: defaultTickerInterval,
@@ -62,27 +68,77 @@ func NewHub(ctx context.Context, opts ...HubOption) *Hub {
 	for _, opt := range opts {
 		opt(h)
 	}
+	go h.runMockHeartbeat(ctx)
 	return h
+}
+
+// runMockHeartbeat 是内部 ticker goroutine：每 tickerInterval Publish 一条
+// mock-heartbeat 事件（AC1 兜底事件源 — 真实 feature 事件源由各 phase task 自
+// 接，本 task 不接）；ctx Done 时停 ticker + 清理所有 client.Done。
+func (h *Hub) runMockHeartbeat(ctx context.Context) {
+	ticker := time.NewTicker(h.tickerInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case t := <-ticker.C:
+			h.Publish(contractv1.ObservabilityEvent{
+				EventID:      fmt.Sprintf("evt-mock-heartbeat-%d", t.UnixNano()),
+				EventType:    "mock-heartbeat",
+				Severity:     "info",
+				Source:       "observability",
+				Message:      "mock heartbeat from observability hub",
+				Timestamp:    t,
+				Availability: contractv1.FieldAvailability{Object: "ObservabilityEvent"},
+			})
+		case <-ctx.Done():
+			h.mu.Lock()
+			for c := range h.clients {
+				close(c.Done)
+				delete(h.clients, c)
+			}
+			h.mu.Unlock()
+			return
+		}
+	}
 }
 
 // Subscribe 客户端订阅；返回 Client（SSEHandler 从 Client.Send 读 event 转
 // SSE data: 行）。
 func (h *Hub) Subscribe() *Client {
-	// RED 占位：GREEN 阶段填 hub.clients 注册
-	return &Client{
+	c := &Client{
 		Send: make(chan contractv1.ObservabilityEvent, defaultClientChanBuffer),
 		Done: make(chan struct{}),
 	}
+	h.mu.Lock()
+	h.clients[c] = struct{}{}
+	h.mu.Unlock()
+	return c
 }
 
 // Unsubscribe 取消订阅（客户端断开 / SSEHandler defer 调）。幂等：未注册的
-// client 无副作用。
+// client（已被 ctx.Done 路径清理）跳过 close，避免 double close panic。
 func (h *Hub) Unsubscribe(c *Client) {
-	// RED 占位：GREEN 阶段填 hub.clients 移除 + close(c.Done)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.clients[c]; ok {
+		delete(h.clients, c)
+		close(c.Done)
+	}
 }
 
 // Publish 业务模块 publish event 到所有订阅者；非阻塞（chan 满即 drop +
-// 日志），不返 error（best-effort 推送）。
+// 日志），不返 error（best-effort 推送）。Publish 用 RLock 允许多个 Publish
+// 并发，与 Subscribe/Unsubscribe（写锁）互斥。
 func (h *Hub) Publish(evt contractv1.ObservabilityEvent) {
-	// RED 占位：GREEN 阶段填 broadcast loop + chan 满 drop
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	for c := range h.clients {
+		select {
+		case c.Send <- evt:
+			// 投递成功
+		default:
+			// chan 满 → drop + 日志（防 slow client 拖死 hub）
+			log.Printf("observability: dropped event %q for slow client (chan full)", evt.EventID)
+		}
+	}
 }
