@@ -19,17 +19,21 @@ var _ CoreAdapter = (*MockAdapter)(nil)
 // 并行开发，并作 task-7.1 conformance 的金标准对照。提供完整 must-have 字段，
 // 故每个对象 FieldAvailability 均 Complete（无缺失）。
 type MockAdapter struct {
-	mu         sync.RWMutex
-	nextID     int64
-	jobs       map[string]contractv1.IndexJob
-	workspaces map[string]contractv1.Workspace
+	mu             sync.RWMutex
+	nextID         int64
+	jobs           map[string]contractv1.IndexJob
+	workspaces     map[string]contractv1.Workspace
+	memories       map[string]contractv1.MemoryItem
+	pinnedMemories map[string]bool
 }
 
 // NewMockAdapter 构造 Mock Adapter。
 func NewMockAdapter() *MockAdapter {
 	return &MockAdapter{
-		jobs:       map[string]contractv1.IndexJob{},
-		workspaces: map[string]contractv1.Workspace{},
+		jobs:           map[string]contractv1.IndexJob{},
+		workspaces:     map[string]contractv1.Workspace{},
+		memories:       map[string]contractv1.MemoryItem{},
+		pinnedMemories: map[string]bool{},
 	}
 }
 
@@ -150,6 +154,20 @@ func (m *MockAdapter) GetSourceChunk(ctx context.Context, id string) (contractv1
 }
 
 func (m *MockAdapter) ListMemory(ctx context.Context, scope contractv1.AgentScope) ([]contractv1.MemoryItem, error) {
+	m.mu.Lock()
+	m.ensureMemoryStateLocked()
+	// 确定性返：按 mem-mock-1 / mem-mock-2 顺序（与 v2 行为一致；TEST-1.2.2 兼容）
+	out := []contractv1.MemoryItem{m.memories["mem-mock-1"], m.memories["mem-mock-2"]}
+	m.mu.Unlock()
+	return out, nil
+}
+
+// ensureMemoryStateLocked 在 m.memories 为空时初始化 2 个固定 mock memory；
+// 必须由调用方持有 m.mu.Lock（写锁）。
+func (m *MockAdapter) ensureMemoryStateLocked() {
+	if len(m.memories) > 0 {
+		return
+	}
 	mk := func(id string, hits int) contractv1.MemoryItem {
 		return contractv1.MemoryItem{
 			MemoryID:       id,
@@ -164,7 +182,8 @@ func (m *MockAdapter) ListMemory(ctx context.Context, scope contractv1.AgentScop
 			Availability:   complete("MemoryItem"),
 		}
 	}
-	return []contractv1.MemoryItem{mk("mem-mock-1", 5), mk("mem-mock-2", 2)}, nil
+	m.memories["mem-mock-1"] = mk("mem-mock-1", 5)
+	m.memories["mem-mock-2"] = mk("mem-mock-2", 2)
 }
 
 func (m *MockAdapter) GetEvalRun(ctx context.Context, id string) (contractv1.EvalRun, error) {
@@ -314,4 +333,64 @@ func (m *MockAdapter) Health(ctx context.Context) (contractv1.CoreHealth, error)
 		ErrorReason:           nil, // 健康：R7 显式 nil
 		MissingMustHaveFields: nil, // Mock 提供完整 must-have
 	}, nil
+}
+
+// Phase 5 prereq v3 — 4 memory 方法实现（GREEN commit）
+
+func (m *MockAdapter) GetMemory(ctx context.Context, memoryID string) (contractv1.MemoryItem, error) {
+	m.mu.Lock()
+	m.ensureMemoryStateLocked()
+	mem, ok := m.memories[memoryID]
+	m.mu.Unlock()
+	if !ok {
+		return contractv1.MemoryItem{}, fmt.Errorf("memory %s not found", memoryID)
+	}
+	return mem, nil
+}
+
+func (m *MockAdapter) PinMemory(ctx context.Context, memoryID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.ensureMemoryStateLocked()
+	if _, ok := m.memories[memoryID]; !ok {
+		return fmt.Errorf("memory %s not found", memoryID)
+	}
+	// 非破坏性：不改 status / 不改 updated_at；仅在 mock 内部跟踪 pinned
+	m.pinnedMemories[memoryID] = true
+	return nil
+}
+
+func (m *MockAdapter) DeprecateMemory(ctx context.Context, memoryID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.ensureMemoryStateLocked()
+	mem, ok := m.memories[memoryID]
+	if !ok {
+		return fmt.Errorf("memory %s not found", memoryID)
+	}
+	if mem.Status == "deprecated" {
+		return fmt.Errorf("memory %s already deprecated", memoryID)
+	}
+	mem.Status = "deprecated"
+	mem.UpdatedAt = mockTime.Add(time.Minute)
+	m.memories[memoryID] = mem
+	return nil
+}
+
+func (m *MockAdapter) SoftDeleteMemory(ctx context.Context, memoryID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.ensureMemoryStateLocked()
+	mem, ok := m.memories[memoryID]
+	if !ok {
+		return fmt.Errorf("memory %s not found", memoryID)
+	}
+	if mem.Status == "soft_deleted" {
+		return fmt.Errorf("memory %s already soft_deleted", memoryID)
+	}
+	mem.Status = "soft_deleted"
+	mem.UpdatedAt = mockTime.Add(time.Minute)
+	m.memories[memoryID] = mem
+	// 不调 hard delete（spec §3 Out-of-Scope）— 记录仍存在
+	return nil
 }

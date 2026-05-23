@@ -42,6 +42,17 @@ In Scope 追加：
 - `MockAdapter` 对应 5 方法实现 + state 扩展
 - 单测 TEST-1.2-v2.1~v2.5 覆盖 5 方法 Mock 行为
 
+#### v3 (2026-05-23) — Phase 5 prereq 增量
+
+> 触发：task-5.1 (memory-ops) spec 推 Ready（PR #45 merged）；spec §5.2 / §5.3 引用 adapter 4 memory 方法不存在 master coreadapter — 同 task-3.1 时 task-1.2 v2 PR #28 模式，独立 chore PR 落地 adapter 扩，task-5.1 feat PR 仅聚焦 memory feature。
+
+In Scope 追加：
+
+- `CoreAdapter` interface 4 memory 方法（GetMemory / PinMemory / DeprecateMemory / SoftDeleteMemory）
+- `contractv1.MemoryOperation` 新独立 struct（API 层 memory operation record 表达；schema_version 字段对齐 D3 ADR）
+- `MockAdapter` 对应 4 方法实现 + memory state map 扩展
+- 单测 TEST-1.2-v3.1~v3.4 覆盖 4 方法 Mock 行为
+
 ### Out Of Scope
 - 真实 HTTP / gRPC / CLI Adapter 实现（见 task-7.1）
 - console-api Gin 路由 / OpenAPI（见 task-1.3）；store / migration（见 task-1.4）；任何 feature 业务逻辑
@@ -119,6 +130,41 @@ type WorkspaceCreate struct {
 }
 ```
 
+#### v3 (2026-05-23) — Phase 5 prereq 4 memory 方法签名 + MemoryOperation
+
+```go
+// Memory 操作（Phase 5 task-5.1 memory 调；v3 prereq）
+//
+// GetMemory 拿单 memory 详情（含 source_type/source_ref/content_preview/availability）
+GetMemory(ctx context.Context, memoryID string) (contractv1.MemoryItem, error)
+
+// PinMemory 标记重要（Core 落 metadata.pinned=true）— 非破坏性
+PinMemory(ctx context.Context, memoryID string) error
+
+// DeprecateMemory 标记过期/污染（Core 落 status="deprecated"）— 破坏性
+DeprecateMemory(ctx context.Context, memoryID string) error
+
+// SoftDeleteMemory 软删除（Core 落 status="soft_deleted" + 30 天 TTL）— 破坏性，不调 hard delete
+SoftDeleteMemory(ctx context.Context, memoryID string) error
+```
+
+新增 contractv1 类型：
+
+```go
+// MemoryOperation —— task-5.1 §5.3 MemoryOpsStore 落库 API 层表达；
+// schema_version 字段对齐 D3 ADR 同款 schema 演进约定（PRD §Implementation Phases · Phase 5 验收 AC5 落 schema_version）。
+type MemoryOperation struct {
+	ID            string            `json:"id"`
+	MemoryID      string            `json:"memory_id"`
+	OpType        string            `json:"op_type"` // pin / deprecate / soft_delete
+	Actor         string            `json:"actor"`
+	CreatedAt     time.Time         `json:"created_at"`
+	SchemaVersion string            `json:"schema_version"`
+	Metadata      map[string]any    `json:"metadata,omitempty"`
+	Availability  FieldAvailability `json:"field_availability"`
+}
+```
+
 ## 6. Acceptance Criteria
 
 <!-- 渲染规则（模式 A：完整给值 + PRD 引用标注）：init 已基于 PRD 推导完整写出。用户 review 发现偏差直接改内容，无需删本注释。严禁混合写法。 -->
@@ -143,6 +189,12 @@ type WorkspaceCreate struct {
 | AC1 (v2-prereq) | SCEN-1.2-v2.3 | TEST-1.2-v2.3 | - | unit-test | Done |
 | AC1 (v2-prereq) | SCEN-1.2-v2.4 | TEST-1.2-v2.4 | - | unit-test | Done |
 | AC1 (v2-prereq) | SCEN-1.2-v2.5 | TEST-1.2-v2.5 | - | unit-test | Done |
+| AC1 (v3-prereq) | SCEN-1.2-v3.1 | TEST-1.2-v3.1 | - | unit-test | Done |
+| AC1 (v3-prereq) | SCEN-1.2-v3.2 | TEST-1.2-v3.2 | - | unit-test | Done |
+| AC1 (v3-prereq) | SCEN-1.2-v3.3 | TEST-1.2-v3.3 | - | unit-test | Done |
+| AC1 (v3-prereq) | SCEN-1.2-v3.4 | TEST-1.2-v3.4 | - | unit-test | Done |
+
+> AC1 仍是 PRD §Technical Approach Contract v1 must-have 字段覆盖；v3 增量 4 方法继续在 AC1 语义内（更全面覆盖 MemoryItem 字段交互），不新加 AC。
 
 ## 8. Risks
 
@@ -207,3 +259,22 @@ type WorkspaceCreate struct {
   - typecheck: ✅
   - unit-test: 10 passed / 0 failed（5 原 TEST-1.2.* + 5 新 TEST-1.2-v2.*）
 - **下游影响**：Phase 3 spec 推 Ready 解封；主 agent 重启 chore/phase-3-ready 分支（PR #23 已关闭，新 chore PR 复用 spec 草稿）
+
+## v3 (2026-05-23) — Phase 5 prereq
+
+- **触发**: task-5.1 (memory-ops) spec 推 Ready (PR #45 merged)；spec §5.2/§5.3 引用 4 memory 方法不存在 master coreadapter；与主 agent / owner 协商采独立 chore PR 模式（同 task-3.1 时 task-1.2 v2 PR #28 路径）
+- **改动文件**:
+  - `console-api/internal/coreadapter/coreadapter.go`（interface 加 4 memory 方法）
+  - `console-api/internal/coreadapter/mock.go`（加 4 Mock 实现 + memories state map）
+  - `console-api/internal/coreadapter/contractv1/contractv1.go`（加 MemoryOperation type）
+  - `console-api/internal/coreadapter/coreadapter_test.go`（加 TEST-1.2-v3.1~v3.4）
+  - `docs/specs/tasks/task-1.2-coreadapter.md`（§3 / §5.3 / §7 / §10 v3 增量）
+- **commit 列表**:
+  - `55b6a89` test(coreadapter): TEST-1.2-v3.* RED
+  - `28b5219` feat(coreadapter): 4 memory 方法 + MemoryOperation type + Mock
+  - `<short-hash-docs>` docs(spec): task-1.2 v3 §3/§5.3/§7/§10 增量（自引用提交不可自填 hash —— 主 agent merge 后回填，同 v2 模式）
+- **§9 Verification 结果**：
+  - install: ✅
+  - typecheck: ✅
+  - unit-test: 14 passed / 0 failed（10 历史累计 TEST-1.2.* + TEST-1.2-v2.* + 4 新 TEST-1.2-v3.*）
+- **下游影响**：task-5.1 (memory-ops) feat PR 可启动；worker 经 adapter 4 新方法直接调 Core（v3 prereq 已落实）

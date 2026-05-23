@@ -489,3 +489,137 @@ func TestUpdateConfigWorkspace(t *testing.T) {
 		}
 	})
 }
+
+// ---- TEST-1.2-v3.1 / SCEN-1.2-v3.1: GetMemory 返回完整 MemoryItem 且确定性 ----
+
+func TestGetMemory(t *testing.T) {
+	t.Run("TEST-1.2-v3.1: GetMemory 返 MemoryItem must-have 9 字段全 + 两次调用确定性", func(t *testing.T) {
+		ctx := context.Background()
+		a := NewMockAdapter()
+		mem1, err := a.GetMemory(ctx, "mem-mock-1")
+		if err != nil {
+			t.Fatalf("GetMemory 不应返回错误: %v", err)
+		}
+		mem2, err := a.GetMemory(ctx, "mem-mock-1")
+		if err != nil {
+			t.Fatalf("GetMemory 第二次不应返回错误: %v", err)
+		}
+		if !reflect.DeepEqual(mem1, mem2) {
+			t.Errorf("GetMemory 非确定性：两次结果不一致")
+		}
+		// must-have 9 字段全非零
+		if mem1.MemoryID == "" {
+			t.Errorf("GetMemory 返回空 memory_id")
+		}
+		if mem1.AgentScope == "" {
+			t.Errorf("GetMemory 返回空 agent_scope")
+		}
+		if mem1.SourceType == "" {
+			t.Errorf("GetMemory 返回空 source_type")
+		}
+		if mem1.SourceRef == "" {
+			t.Errorf("GetMemory 返回空 source_ref")
+		}
+		if mem1.Status == "" {
+			t.Errorf("GetMemory 返回空 status")
+		}
+		if mem1.CreatedAt.IsZero() {
+			t.Errorf("GetMemory 返回零值 created_at")
+		}
+		if mem1.UpdatedAt.IsZero() {
+			t.Errorf("GetMemory 返回零值 updated_at")
+		}
+		if mem1.ContentPreview == "" {
+			t.Errorf("GetMemory 返回空 content_preview")
+		}
+		// hit_count 是 int（含 0 也合法 — 仅校验类型与读取不 panic）
+		_ = mem1.HitCount
+		// 不存在的 memory 返 error
+		if _, err := a.GetMemory(ctx, "mem-not-exists"); err == nil {
+			t.Errorf("GetMemory 不存在的 memory 应返 error，但得到 nil")
+		}
+	})
+}
+
+// ---- TEST-1.2-v3.2 / SCEN-1.2-v3.2: PinMemory 非破坏性，status 不变 ----
+
+func TestPinMemory(t *testing.T) {
+	t.Run("TEST-1.2-v3.2: PinMemory 返 nil + 之后 GetMemory status 不变", func(t *testing.T) {
+		ctx := context.Background()
+		a := NewMockAdapter()
+		before, err := a.GetMemory(ctx, "mem-mock-1")
+		if err != nil {
+			t.Fatalf("GetMemory 前置失败: %v", err)
+		}
+		if err := a.PinMemory(ctx, "mem-mock-1"); err != nil {
+			t.Fatalf("PinMemory 不应返回错误: %v", err)
+		}
+		after, err := a.GetMemory(ctx, "mem-mock-1")
+		if err != nil {
+			t.Fatalf("GetMemory 后置失败: %v", err)
+		}
+		if after.Status != before.Status {
+			t.Errorf("PinMemory 不应改 status，前 %q 后 %q（应非破坏性）", before.Status, after.Status)
+		}
+		// 不存在的 memory 返 error
+		if err := a.PinMemory(ctx, "mem-not-exists"); err == nil {
+			t.Errorf("PinMemory 不存在的 memory 应返 error，但得到 nil")
+		}
+	})
+}
+
+// ---- TEST-1.2-v3.3 / SCEN-1.2-v3.3: DeprecateMemory 改 status + 重复 error ----
+
+func TestDeprecateMemory(t *testing.T) {
+	t.Run("TEST-1.2-v3.3: DeprecateMemory 后 status=deprecated；重复 deprecate 返 error", func(t *testing.T) {
+		ctx := context.Background()
+		a := NewMockAdapter()
+		if err := a.DeprecateMemory(ctx, "mem-mock-1"); err != nil {
+			t.Fatalf("DeprecateMemory 不应返回错误: %v", err)
+		}
+		mem, err := a.GetMemory(ctx, "mem-mock-1")
+		if err != nil {
+			t.Fatalf("GetMemory 失败: %v", err)
+		}
+		if mem.Status != "deprecated" {
+			t.Errorf("DeprecateMemory 后 status = %q，期望 \"deprecated\"", mem.Status)
+		}
+		if err := a.DeprecateMemory(ctx, "mem-mock-1"); err == nil {
+			t.Errorf("重复 deprecate 已 deprecated 的 memory 应返 error，但得到 nil")
+		}
+		// 不存在的 memory 返 error
+		if err := a.DeprecateMemory(ctx, "mem-not-exists"); err == nil {
+			t.Errorf("DeprecateMemory 不存在的 memory 应返 error，但得到 nil")
+		}
+	})
+}
+
+// ---- TEST-1.2-v3.4 / SCEN-1.2-v3.4: SoftDeleteMemory 改 status + 重复 error，不 hard delete ----
+
+func TestSoftDeleteMemory(t *testing.T) {
+	t.Run("TEST-1.2-v3.4: SoftDeleteMemory 后 status=soft_deleted；重复 soft-delete 返 error；不 hard delete", func(t *testing.T) {
+		ctx := context.Background()
+		a := NewMockAdapter()
+		if err := a.SoftDeleteMemory(ctx, "mem-mock-1"); err != nil {
+			t.Fatalf("SoftDeleteMemory 不应返回错误: %v", err)
+		}
+		mem, err := a.GetMemory(ctx, "mem-mock-1")
+		if err != nil {
+			t.Fatalf("GetMemory 失败（不应 hard delete）: %v", err)
+		}
+		if mem.Status != "soft_deleted" {
+			t.Errorf("SoftDeleteMemory 后 status = %q，期望 \"soft_deleted\"", mem.Status)
+		}
+		// 记录仍存在（非 hard delete）— GetMemory 不报 not found
+		if mem.MemoryID == "" {
+			t.Errorf("SoftDeleteMemory 后 memory_id 应仍存在（非 hard delete）")
+		}
+		if err := a.SoftDeleteMemory(ctx, "mem-mock-1"); err == nil {
+			t.Errorf("重复 soft-delete 已 soft_deleted 的 memory 应返 error，但得到 nil")
+		}
+		// 不存在的 memory 返 error
+		if err := a.SoftDeleteMemory(ctx, "mem-not-exists"); err == nil {
+			t.Errorf("SoftDeleteMemory 不存在的 memory 应返 error，但得到 nil")
+		}
+	})
+}

@@ -67,6 +67,20 @@ type CoreAdapter interface {
 	// ListMemory —— AgentScope 入参；MemoryItem must-have 字段（AC1）。
 	ListMemory(ctx context.Context, scope contractv1.AgentScope) ([]contractv1.MemoryItem, error)
 
+	// Memory 操作（Phase 5 task-5.1 memory 调；v3 prereq）
+	//
+	// GetMemory 拿单 memory 详情（含 source_type/source_ref/content_preview/availability）
+	GetMemory(ctx context.Context, memoryID string) (contractv1.MemoryItem, error)
+
+	// PinMemory 标记重要（Core 落 metadata.pinned=true）— 非破坏性
+	PinMemory(ctx context.Context, memoryID string) error
+
+	// DeprecateMemory 标记过期/污染（Core 落 status="deprecated"）— 破坏性
+	DeprecateMemory(ctx context.Context, memoryID string) error
+
+	// SoftDeleteMemory 软删除（Core 落 status="soft_deleted" + 30 天 TTL）— 破坏性，不调 hard delete
+	SoftDeleteMemory(ctx context.Context, memoryID string) error
+
 	// GetEvalRun —— EvalRun must-have 字段（AC1）。
 	GetEvalRun(ctx context.Context, id string) (contractv1.EvalRun, error)
 
