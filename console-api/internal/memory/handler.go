@@ -30,18 +30,23 @@ const defaultActor = "console-local"
 
 // RegisterRoutes 路由注册（router.go 在 /api/v1 group 调用）。
 //
-// 进 group 时已挂 AuthMiddleware + ReadonlyMiddleware + PreviewMiddleware
-// （task-2.1）；本函数额外在 deprecate / soft-delete 路由分组挂 ConfirmMiddleware
-// （双因子 X-Confirm:yes header + ?confirm=true query；412 if 任一缺）。
-// pin / list / get / history **不**挂 ConfirmMiddleware（pin 非破坏性；后三个只读）。
+// 进 group 时已挂 AuthMiddleware + ReadonlyMiddleware（task-2.1）；本函数额外在
+// deprecate / soft-delete 路由分组挂 ConfirmMiddleware（双因子 X-Confirm:yes
+// header + ?confirm=true query；412 if 任一缺）。pin / list / get / history
+// **不**挂 ConfirmMiddleware（pin 非破坏性；后三个只读）。
 //
-// Error → HTTP code 映射（mapErrorStatus 内）：
+// AC6 / D5 preview 收敛：list / get handler 在返响应前调
+// security.MaybeRedactPreview(secCfg, body) 经 PreviewEnabled=false 默认清空
+// content_preview 字段（fail-closed — 未识别类型/nil cfg 返 error 拒返数据）。
+//
+// Error → HTTP code 映射：
 //   - 参数错（agent_id 缺）→ 400
 //   - adapter Core 不可达 / 操作失败 → 502 Bad Gateway
 //   - store 内部错 → 500
+//   - preview 清空失败 fail-closed → 500
 func RegisterRoutes(rg *gin.RouterGroup, svc *Service, secCfg *security.Config) {
-	rg.GET("/memory", listHandler(svc))
-	rg.GET("/memory/:id", getHandler(svc))
+	rg.GET("/memory", listHandler(svc, secCfg))
+	rg.GET("/memory/:id", getHandler(svc, secCfg))
 	rg.POST("/memory/:id/pin", pinHandler(svc))
 	rg.GET("/memory-ops/history", historyHandler(svc))
 
@@ -52,7 +57,7 @@ func RegisterRoutes(rg *gin.RouterGroup, svc *Service, secCfg *security.Config) 
 	confirmGroup.POST("/memory/:id/soft-delete", softDeleteHandler(svc))
 }
 
-func listHandler(svc *Service) gin.HandlerFunc {
+func listHandler(svc *Service, secCfg *security.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		scope, err := ParseScope(c)
 		if err != nil {
@@ -65,11 +70,18 @@ func listHandler(svc *Service) gin.HandlerFunc {
 			c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, items)
+		// AC6 D5 preview 收敛：MaybeRedactPreview off → 清空 ContentPreview；
+		// fail-closed 内部错返 500 拒返数据（不降级返原文）。
+		redacted, err := security.MaybeRedactPreview(secCfg, items)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "preview redaction failed: " + err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, redacted)
 	}
 }
 
-func getHandler(svc *Service) gin.HandlerFunc {
+func getHandler(svc *Service, secCfg *security.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id := c.Param("id")
 		mem, err := svc.GetMemory(c.Request.Context(), id)
@@ -77,7 +89,13 @@ func getHandler(svc *Service) gin.HandlerFunc {
 			c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, mem)
+		// AC6 D5 preview 收敛：单对象 MemoryItem 路径同款。
+		redacted, err := security.MaybeRedactPreview(secCfg, mem)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "preview redaction failed: " + err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, redacted)
 	}
 }
 
