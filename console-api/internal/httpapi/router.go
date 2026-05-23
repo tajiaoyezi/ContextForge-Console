@@ -3,7 +3,8 @@
 // D1（ADR-001）：BFF 仅编排不重处理 —— 所有 Core 访问只经
 // coreadapter.CoreAdapter 唯一边界（依赖注入 NewRouter，便于单测注入替身），
 // 不在本层重实现 Core 算法、不绕过 adapter 直连 Core 内部。
-// D4（ADR-004）：对前端用 REST + OpenAPI 契约（OpenAPI 文档经端点暴露）。
+// D4（ADR-004）：对前端用 REST + OpenAPI 契约（OpenAPI 文档经端点暴露）；
+// v1.0 实时通道用 SSE（task-2.2 §5.3 `/api/v1/events`）。
 // D5（ADR-005，task-2.1）：安全默认收敛 — 全局 CORS deny-all / /api/v1/*
 // 走 AuthMiddleware（Bearer token + ?token= query + cookie 三路径，subtle 防
 // timing）+ ReadonlyMiddleware；/healthz /openapi.json 不走 token。
@@ -15,24 +16,36 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/observability"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/security"
 )
 
-// NewRouter 装配 console-api BFF 的 gin engine（task-1.3 §5.3 + task-2.1 §5.3）：
-// 依赖注入 coreadapter.CoreAdapter + security.Config + token。中间件挂载顺序：
+// NewRouter 装配 console-api BFF 的 gin engine（task-1.3 §5.3 + task-2.1
+// §5.3 + task-2.2 §5.3）：依赖注入 coreadapter.CoreAdapter + security.Config
+// + token + observability.Hub + observability.HealthProbe。中间件挂载顺序：
 //
 //   - gin.Recovery 全局兜底 panic
 //   - CORSMiddleware 全局（默认 deny-all，命中白名单回写 origin）
 //   - /healthz /openapi.json 公开端点（不走 token）
 //   - /api/v1/* 路由组：AuthMiddleware（Bearer/?token=query/cookie）+ ReadonlyMiddleware
+//   - /api/v1/events SSE 长连接（task-2.2 AC4 单向 server push）
+//   - /api/v1/health/core probe-based 健康检查（task-2.2 AC2，替换 task-1.3
+//     直读 adapter.Health 为 probe.Snapshot；路径不变避免破坏 caller）
 //
 // 后续 feature route 挂在 `api := r.Group("/api/v1")` 之下，自动继承 Auth +
 // Readonly；破坏性路由额外挂 security.ConfirmMiddleware 实现双因子确认。
 //
-// R5 边界注（task-2.1 §5.3）：NewRouter 签名扩展自 task-1.3，由 task-2.1 §3
-// "装配点修改"明示授权，task-1.3 §10 下游 task 影响已注明「Phase 2 task-2.1
-// 在本 BFF 骨架上挂载，不重写骨架」。
-func NewRouter(adapter coreadapter.CoreAdapter, secCfg *security.Config, token string) *gin.Engine {
+// R5 边界注（task-2.2 §5.3）：NewRouter 签名再次扩展自 task-2.1（hub/probe
+// 注入；/api/v1/events 新增 + /api/v1/health/core handler 替换为 probe-based），
+// 由 task-2.2 §3 "装配点修改"明示授权；task-1.3 §10 下游影响已注明"Phase 2 在
+// 本 BFF 骨架上挂载，不重写骨架"。
+func NewRouter(
+	adapter coreadapter.CoreAdapter,
+	secCfg *security.Config,
+	token string,
+	hub *observability.Hub,
+	probe *observability.HealthProbe,
+) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
 	r.Use(security.CORSMiddleware(secCfg))
@@ -58,15 +71,19 @@ func NewRouter(adapter coreadapter.CoreAdapter, secCfg *security.Config, token s
 	api.Use(security.AuthMiddleware(secCfg, token))
 	api.Use(security.ReadonlyMiddleware(secCfg))
 
-	// AC3/AC5 (task-1.3)：最小只读路径——经 coreadapter 唯一边界取 Core 健康。
-	api.GET("/health/core", func(c *gin.Context) {
-		health, err := adapter.Health(c.Request.Context())
-		if err != nil {
-			c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
-			return
-		}
-		c.JSON(http.StatusOK, health)
-	})
+	// task-2.2 AC4：SSE 长连接（v1.0 实时通道，单向 server push）。
+	api.GET("/events", observability.SSEHandler(hub))
+
+	// task-2.2 AC2/AC5 + task-1.3 AC3/AC5（替换为 probe-based）：经 probe 缓存
+	// 返 HealthState snapshot；probe 内部周期性经 coreadapter.CoreAdapter.Health
+	// 探 Core（D1 唯一边界仍兑现，handler 不直调 adapter，避免每次请求都打 Core）。
+	api.GET("/health/core", observability.HealthHandler(probe))
+
+	// 编译期断言：adapter 参数在 NewRouter 内不直接用（task-2.2 后 health 路由
+	// 经 probe-based，adapter 已由 main.go 注入 probe 内部）；保留参数是为后续
+	// feature route（jobs / search / memory / eval）直接经 adapter 取数所需，
+	// 不破坏 caller 期望。
+	_ = adapter
 
 	return r
 }
