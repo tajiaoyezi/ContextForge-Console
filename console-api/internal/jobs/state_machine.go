@@ -24,6 +24,14 @@ const (
 //   - running → succeeded / failed / cancelled
 //   - 终态 (succeeded / failed / cancelled) 任意 to 都返 false
 func CanTransition(from, to IndexJobState) bool {
-	// RED 占位：GREEN 阶段填 5 状态转移规则
+	switch from {
+	case StateQueued:
+		return to == StateRunning || to == StateCancelled
+	case StateRunning:
+		return to == StateSucceeded || to == StateFailed || to == StateCancelled
+	case StateSucceeded, StateFailed, StateCancelled:
+		// 终态不可再转
+		return false
+	}
 	return false
 }
