@@ -236,7 +236,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 1 | foundation | docs/specs/phases/phase-1-foundation.md | Done | 5 |
 | 2 | platform-baseline | docs/specs/phases/phase-2-platform-baseline.md | Done | 2 |
 | 3 | workspace-index | docs/specs/phases/phase-3-workspace-index.md | Done | 2 |
-| 4 | search-lab | docs/specs/phases/phase-4-search-lab.md | Draft | 2 |
+| 4 | search-lab | docs/specs/phases/phase-4-search-lab.md | Done | 2 |
 | 5 | memory-ops | docs/specs/phases/phase-5-memory-ops.md | Done | 1 |
 | 6 | eval-reports | docs/specs/phases/phase-6-eval-reports.md | Draft | 1 |
 | 7 | integration | docs/specs/phases/phase-7-integration.md | Draft | 3 |

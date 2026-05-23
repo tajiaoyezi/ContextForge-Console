@@ -218,7 +218,8 @@ func TestSearchHandlerRejectsInvalidTopK(t *testing.T) {
 	hub := observability.NewHub(context.Background(), observability.WithTickerInterval(time.Hour))
 	r := newSearchRouter(adapter, secCfg, hub)
 
-	for _, k := range []int{0, -1, 51} {
+	// phase-4-done chore: 上限从 50 → 2000（对齐 task-4.2 VirtualResultList 演示需求）
+	for _, k := range []int{0, -1, 2001, 10000} {
 		t.Run("top_k="+strconv.Itoa(k), func(t *testing.T) {
 			rec := postSearch(t, r, map[string]any{
 				"query":            "h",
