@@ -43,14 +43,37 @@ type searchRequestBody struct {
 	ConfigSnapshot  map[string]any `json:"config_snapshot"`
 }
 
-// RegisterRoutes 注册 POST /api/v1/search（task-4.1 §5.3）。
+// RegisterRoutes 注册 POST /api/v1/search（task-4.1 §5.3）+ GET
+// /api/v1/search/:query_id/trace（task-4.2 §5.3 trace viewer）。
 //
 // 中间件链：rg 已挂 AuthMiddleware + ReadonlyMiddleware（router.go）；
 // ReadonlyMiddleware 在 cfg.Readonly=true 时拦 POST → 403。
 //
-// 不挂 ConfirmMiddleware（search 非破坏性）。
+// 不挂 ConfirmMiddleware（search / trace 均非破坏性）。
 func RegisterRoutes(rg *gin.RouterGroup, adapter coreadapter.CoreAdapter, secCfg *security.Config, hub *observability.Hub) {
 	rg.POST("/search", searchHandler(adapter, secCfg, hub))
+	rg.GET("/search/:query_id/trace", retrievalTraceHandler(adapter))
+}
+
+// retrievalTraceHandler GET /api/v1/search/:query_id/trace (task-4.2 §5.3)。
+//   - 经 adapter.GetRetrievalTrace(ctx, queryID) 拿 RetrievalTrace
+//   - trace 不含 chunk_text_preview / 敏感正文字段（PRD §Technical Approach
+//     RetrievalTrace must-have 字段全集仅含 query/expanded_query/candidate steps/
+//     rerank steps/scope_filter_result/final_context_count）→ 无需 MaybeRedactPreview
+//   - error mapping：v1.0 mock 总成功；真实 Core (task-7.1) ErrTraceNotFound → 404 /
+//     ErrCoreUnavailable → 502 / context.DeadlineExceeded → 504
+func retrievalTraceHandler(adapter coreadapter.CoreAdapter) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		queryID := c.Param("query_id")
+		trace, err := adapter.GetRetrievalTrace(c.Request.Context(), queryID)
+		if err != nil {
+			// v1.0：未细化 sentinel；任何 error 透传为 502 + detail（task-7.1 实施
+			// sentinel errors 时改细化映射）
+			c.JSON(http.StatusBadGateway, gin.H{"error": "core trace failed", "detail": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, trace)
+	}
 }
 
 func searchHandler(adapter coreadapter.CoreAdapter, secCfg *security.Config, hub *observability.Hub) gin.HandlerFunc {

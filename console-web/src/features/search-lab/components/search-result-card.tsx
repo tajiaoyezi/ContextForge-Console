@@ -1,9 +1,12 @@
 // task-4.1 §5.3 <SearchResultCard>：单条 SearchResult 渲染（score badge / source
 // file 高亮 / chunk preview / citation 链 / reason）。
+// task-4.2 §5.3 扩展：加 <RerankRankBadge> 视觉 + "查看 trace" 链接。
+import Link from "next/link";
 import type { SearchResult } from "@/lib/api/search";
 import { ScoreBadge } from "./score-badge";
 import { SourceChunkPreview } from "./source-chunk-preview";
 import { CitationLink } from "./citation-link";
+import { RerankRankBadge } from "./rerank-rank-badge";
 
 export interface SearchResultCardProps {
   result: SearchResult;
@@ -24,18 +27,20 @@ export function SearchResultCard({ result }: SearchResultCardProps) {
           {result.source_file_type}
         </span>
       </header>
-      <div className="flex items-center gap-3 text-xs text-gray-600">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600">
         <ScoreBadge score={result.score} />
-        <span>
-          rank {result.rank_before_rerank}
-          {result.rank_after_rerank !== null && result.rank_after_rerank !== result.rank_before_rerank ? (
-            <> → {result.rank_after_rerank}</>
-          ) : null}
-        </span>
+        <RerankRankBadge before={result.rank_before_rerank} after={result.rank_after_rerank} />
         <span>method: {result.retrieval_method}</span>
         <span>
           lines {result.line_start}-{result.line_end}
         </span>
+        <Link
+          href={`/search-lab/trace/${encodeURIComponent(result.query_id)}`}
+          className="ml-auto text-blue-600 underline hover:text-blue-800"
+          data-testid="trace-link"
+        >
+          查看 retrieval trace →
+        </Link>
       </div>
       <SourceChunkPreview
         chunkText={result.chunk_text_preview}

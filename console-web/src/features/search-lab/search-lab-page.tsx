@@ -19,6 +19,10 @@ import {
 import { SchemaValidationError } from "@/lib/api/_fetch";
 import { SearchQueryInput } from "./components/search-query-input";
 import { SearchResultCard } from "./components/search-result-card";
+import { VirtualResultList } from "./components/virtual-result-list";
+
+// task-4.2 §3 In Scope：top_k > 50 时启用虚拟滚动（R6 内存压力缓解）。
+const VIRTUAL_SCROLL_THRESHOLD = 50;
 
 export default function SearchLabPage() {
   const {
@@ -72,14 +76,21 @@ export default function SearchLabPage() {
         <section data-testid="search-results">
           <h2 className="mb-2 text-sm font-medium text-gray-700">
             返 {sortedResults.length} 条结果（按 score 降序）
+            {sortedResults.length > VIRTUAL_SCROLL_THRESHOLD ? (
+              <span className="ml-2 text-xs text-gray-500">— 虚拟滚动（R6 内存缓解）</span>
+            ) : null}
           </h2>
-          <ol className="space-y-3">
-            {sortedResults.map((r) => (
-              <li key={r.result_id}>
-                <SearchResultCard result={r} />
-              </li>
-            ))}
-          </ol>
+          {sortedResults.length > VIRTUAL_SCROLL_THRESHOLD ? (
+            <VirtualResultList results={sortedResults} />
+          ) : (
+            <ol className="space-y-3">
+              {sortedResults.map((r) => (
+                <li key={r.result_id}>
+                  <SearchResultCard result={r} />
+                </li>
+              ))}
+            </ol>
+          )}
         </section>
       ) : null}
     </main>

@@ -57,3 +57,23 @@ export async function searchQuery(req: SearchRequest): Promise<SearchResult[]> {
     body: req,
   });
 }
+
+// task-4.2 §5.3 RetrievalTraceSchema 镜像 contractv1.RetrievalTrace must-have 字段。
+// scope_filter_result Core v1.0 提供 string 表达（contractv1）；v1.x 切 struct 时改 union → object。
+export const RetrievalTraceSchema = z.object({
+  trace_id: z.string(),
+  query: z.string(),
+  expanded_query: z.string().nullable(),
+  candidate_generation_steps: z.array(z.string()),
+  lexical_candidates_count: z.number().int().nonnegative(),
+  vector_candidates_count: z.number().int().nonnegative(),
+  rerank_steps: z.array(z.string()),
+  scope_filter_result: z.union([z.string(), z.record(z.unknown())]),
+  final_context_count: z.number().int().nonnegative(),
+});
+export type RetrievalTrace = z.infer<typeof RetrievalTraceSchema>;
+
+/** GET /api/v1/search/:query_id/trace — 单 query 完整 trace（task-4.2 §5.3）。 */
+export async function getRetrievalTrace(queryID: string): Promise<RetrievalTrace> {
+  return apiFetch(`/search/${encodeURIComponent(queryID)}/trace`, RetrievalTraceSchema);
+}
