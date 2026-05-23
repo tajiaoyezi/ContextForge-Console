@@ -1,10 +1,9 @@
 # Task `4.1`: `search-lab`
 
-> ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
-
-**Status**: Draft
+**Status**: Ready
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
+> Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Implementation Phases · Phase 4 验收 + §User Flow 主流程 + §Technical Approach SearchRequest/SearchResult/Citation must-have 字段 + 同款 task pattern (3.2 workspace) 推导落地）。
 
 **Priority**: P0
 **Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）

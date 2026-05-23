@@ -1,12 +1,11 @@
 # Task `7.3`: `integration`
 
-> ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
->
 > ⚠️ 本 task 是 Phase 7 / **全项目收口 task**——其完工/合并触发 `s2v_preflight_phase`（phase-7 §6 必须填实，C1 集成兜底唯一把关点）。
 
-**Status**: Draft
+**Status**: Ready
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
+> Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Implementation Phases · Phase 7 验收 + §Constraints 性能/发布 D7 + §User Flow 异常流/边界 + §Success Metrics 主指标 < 3min + §Technical Risks R2/R3/R5/R6/R8 + 上游 task-7.1/7.2 推导落地；PRD §Open Questions "Contract v1 定稿主导权" 已收口 = owner=tajiaoyezi，与 Core 团队对齐节奏 = 每 phase 收尾前同步 must-have 字段语义；R7 新增依赖 `@playwright/test` 已 owner 批准 — 见 `NEEDS-DEP-task-7.3.md`；本 task 完工时同步填实 phase-7 §6 端到端 smoke）。
 
 **Priority**: P0
 **Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）

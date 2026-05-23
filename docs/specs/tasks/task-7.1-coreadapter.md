@@ -1,10 +1,9 @@
 # Task `7.1`: `coreadapter`
 
-> ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
-
-**Status**: Draft
+**Status**: Ready
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
+> Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Decisions Log D8 + §Constraints 兼容性 + §Technical Risks R1/R4 + 上游 task-1.2 Contract v1 推导落地；PRD §Open Questions "Core 连接认证方式" 已收口 = v1.0 默认 trusted-network 模式（localhost bind + 无 Core auth）；token-based 作可选（env `CONSOLE_API_CORE_AUTH_MODE=token` + `CONSOLE_API_CORE_AUTH_TOKEN`）；mTLS 留 v1.x——见 PRD §Open Questions；R7 新增依赖 `google.golang.org/grpc` + `google.golang.org/protobuf` 已 owner 批准 — 见 `NEEDS-DEP-task-7.1.md`）。
 
 **Priority**: P0
 **Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）

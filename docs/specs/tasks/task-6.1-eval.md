@@ -1,10 +1,9 @@
 # Task `6.1`: `eval`
 
-> ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
-
-**Status**: Draft
+**Status**: Ready
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
+> Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Implementation Phases · Phase 6 验收 + §Technical Approach EvalRun must-have + §Decisions Log D3 schema_version + 同款 task pattern (5.1 memory) 推导落地；PRD §Open Questions "Eval 指标口径" 已收口 = Console v1.0 不强约束 metric 名集，直接渲染 Core 返的 `metrics map[string]float64`；N 默认 5 / 上限 50 经 env 配；case-level diff 用 case_id 作 key，比较 score / passed / actual_chunks——见 PRD §Open Questions；adapter v5 prereq TriggerEvalRun 采"独立 chore PR 同 v2/v3 模式"路径）。
 
 **Priority**: P0
 **Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）

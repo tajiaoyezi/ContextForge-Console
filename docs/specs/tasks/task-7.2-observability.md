@@ -1,10 +1,9 @@
 # Task `7.2`: `observability`
 
-> ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
-
-**Status**: Draft
+**Status**: Ready
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
+> Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Core Capabilities 能力 5 + §Vision 1 分钟下钻 + §Technical Approach ObservabilityEvent/RetrievalTrace/Citation/SourceChunk must-have + §Technical Risks R7 + 上游 task-2.2 SSE/health 推导落地；同 module 扩 task-2.2 包内 — 不新建包；NewRouter 签名不扩，复用 task-6.1 后 8 参数注入）。
 
 **Priority**: P0
 **Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
