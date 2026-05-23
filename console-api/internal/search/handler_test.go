@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -65,7 +66,7 @@ func postSearch(t *testing.T, r *gin.Engine, body map[string]any) *httptest.Resp
 func TestSearchHandlerTriggersAdapterSearch(t *testing.T) {
 	adapter := &callCounterAdapter{MockAdapter: coreadapter.NewMockAdapter()}
 	secCfg := &security.Config{PreviewEnabled: true}
-	hub := observability.NewHub()
+	hub := observability.NewHub(context.Background(), observability.WithTickerInterval(time.Hour))
 	r := newSearchRouter(adapter, secCfg, hub)
 
 	rec := postSearch(t, r, map[string]any{
@@ -91,7 +92,7 @@ func TestSearchHandlerSupportsThreeRetrievalMethods(t *testing.T) {
 		t.Run("TEST-4.1.2: method="+method, func(t *testing.T) {
 			adapter := &callCounterAdapter{MockAdapter: coreadapter.NewMockAdapter()}
 			secCfg := &security.Config{PreviewEnabled: true}
-			hub := observability.NewHub()
+			hub := observability.NewHub(context.Background(), observability.WithTickerInterval(time.Hour))
 			r := newSearchRouter(adapter, secCfg, hub)
 
 			rec := postSearch(t, r, map[string]any{
@@ -114,7 +115,7 @@ func TestSearchHandlerSupportsThreeRetrievalMethods(t *testing.T) {
 func TestSearchHandlerReturnsTopKWithMustHaveFields(t *testing.T) {
 	adapter := &callCounterAdapter{MockAdapter: coreadapter.NewMockAdapter()}
 	secCfg := &security.Config{PreviewEnabled: true}
-	hub := observability.NewHub()
+	hub := observability.NewHub(context.Background(), observability.WithTickerInterval(time.Hour))
 	r := newSearchRouter(adapter, secCfg, hub)
 
 	rec := postSearch(t, r, map[string]any{
@@ -165,7 +166,7 @@ func TestSearchHandlerRedactsPreviewWhenDisabled(t *testing.T) {
 	adapter := &callCounterAdapter{MockAdapter: coreadapter.NewMockAdapter()}
 	// PreviewEnabled=false（默认 secure-by-default）— MaybeRedactPreview 清字段
 	secCfg := &security.Config{PreviewEnabled: false}
-	hub := observability.NewHub()
+	hub := observability.NewHub(context.Background(), observability.WithTickerInterval(time.Hour))
 	r := newSearchRouter(adapter, secCfg, hub)
 
 	rec := postSearch(t, r, map[string]any{
@@ -191,7 +192,7 @@ func TestSearchHandlerRedactsPreviewWhenDisabled(t *testing.T) {
 func TestSearchHandlerOnlyViaCoreAdapter(t *testing.T) {
 	adapter := &callCounterAdapter{MockAdapter: coreadapter.NewMockAdapter()}
 	secCfg := &security.Config{PreviewEnabled: true}
-	hub := observability.NewHub()
+	hub := observability.NewHub(context.Background(), observability.WithTickerInterval(time.Hour))
 	r := newSearchRouter(adapter, secCfg, hub)
 
 	// 连发 5 次 → 应 5 次都经 adapter.Search
@@ -212,7 +213,7 @@ func TestSearchHandlerOnlyViaCoreAdapter(t *testing.T) {
 func TestSearchHandlerRejectsInvalidTopK(t *testing.T) {
 	adapter := &callCounterAdapter{MockAdapter: coreadapter.NewMockAdapter()}
 	secCfg := &security.Config{PreviewEnabled: true}
-	hub := observability.NewHub()
+	hub := observability.NewHub(context.Background(), observability.WithTickerInterval(time.Hour))
 	r := newSearchRouter(adapter, secCfg, hub)
 
 	for _, k := range []int{0, -1, 51} {

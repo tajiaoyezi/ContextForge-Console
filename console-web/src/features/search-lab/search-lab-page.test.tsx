@@ -100,13 +100,20 @@ describe("TEST-4.1: SearchLabPage (AC1 / AC2 / AC3 / AC4)", () => {
     fireEvent.change(screen.getByLabelText(/workspace/i), { target: { value: "ws-1" } });
     fireEvent.click(screen.getByRole("button", { name: /搜索|search/i }));
 
+    // 等结果卡片渲染（mock 返 3 条）
     await waitFor(() => {
-      expect(screen.getByText("src/file-0.go")).toBeInTheDocument();
-      expect(screen.getByText("src/file-1.go")).toBeInTheDocument();
-      expect(screen.getByText("src/file-2.go")).toBeInTheDocument();
+      expect(screen.getAllByTestId("search-result-card")).toHaveLength(3);
     });
+    // file path 在 h3 + citation 中各出现一次，故 getAllByText
+    expect(screen.getAllByText("src/file-0.go").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("src/file-1.go").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("src/file-2.go").length).toBeGreaterThan(0);
     // chunk_text_preview 内容可见（PreviewEnabled=true 路径）
     expect(screen.getByText(/func foo0/)).toBeInTheDocument();
+    // 按 score 降序：第 1 张卡片应是 score 最高的 file-0（score=0.9）
+    const cards = screen.getAllByTestId("search-result-card");
+    expect(cards[0].textContent).toContain("src/file-0.go");
+    expect(cards[2].textContent).toContain("src/file-2.go");
   });
 
   it("TEST-4.1.4 / AC4: preview disabled 时 SourceChunkPreview 显占位 '已禁用'", async () => {
