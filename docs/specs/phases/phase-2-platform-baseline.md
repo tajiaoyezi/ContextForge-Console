@@ -1,9 +1,10 @@
 # Phase 2: platform-baseline
 
-**Status**: Ready
+**Status**: Done
 
 > Status 取值同 `docs/s2v/standard.md` §10.5.1 状态机：Draft / Ready / In Progress / Done / Blocked / Waived。
 > Ready Gate 通过日期：2026-05-22（主 agent 推 Draft→Ready；§6 端到端 smoke 已填实可执行命令，参照 phase-1 §6 同款 `set -euo pipefail` + 跨平台 stdout grep 方案；task-2.1 / 2.2 已同步 Ready）。
+> 完成日期：2026-05-23。task-2.1 (PR #22, merge 8d8aa8d) + task-2.2 (PR #27, merge <TBD-Gate5>) 全 Done；§6 端到端 smoke 主 agent 在主 repo Gate 3 跑全过（AC-P2-1 / -2 / -6 / -7 实测验；AC-P2-3 / -4 / -5 单测覆盖）；3 chore PR 闭环（#25 RHF+Zod / #24 CI workflow / #26 task-2.1 nit follow-up）。解锁 Phase 3-6 并行。
 
 **Related PRD**: `docs/prds/contextforge-console.prd.md` §Implementation Phases (Phase 2)
 **Depends on**: Phase 1
@@ -42,13 +43,13 @@
 
 **阶段级验收清单**（每项 unchecked = phase 未收尾；对应 PRD §Implementation Phases · Phase 2 验收标准）：
 
-- [ ] **AC-P2-1** Console API 默认绑定 `127.0.0.1`（task-2.1 / `main.go` 启动日志 grep "listening on 127.0.0.1"）
-- [ ] **AC-P2-2** local access token 生效（task-2.1 / `/api/v1/*` 未带 token 401，带 Bearer 200）
-- [ ] **AC-P2-3** CORS 默认收敛（task-2.1 / 跨源请求无 `Access-Control-Allow-Origin`，除非命中白名单）
-- [ ] **AC-P2-4** read-only mode 可配置（task-2.1 / `CONSOLE_API_READONLY=true` 拦 POST/PUT/PATCH/DELETE → 403）
-- [ ] **AC-P2-5** source/memory/log preview 开关可配置（task-2.1 / `CONSOLE_API_PREVIEW=false` 默认清空 preview 字段，redaction fail-closed — 单测覆盖）
-- [ ] **AC-P2-6** SSE 连接可建立并接收 mock event（task-2.2 / `GET /api/v1/events` 收到 ≥1 `mock-heartbeat` event 在 15s 内）
-- [ ] **AC-P2-7** Core health 页 BFF 端点就绪（task-2.2 / `GET /api/v1/health/core` 返回 status/last_success/last_error/updated_at；**UI 后置 task-3.2**，phase-2 兑现 BFF 数据契约）
+- [x] **AC-P2-1** Console API 默认绑定 `127.0.0.1`（task-2.1 / `main.go` 启动日志 grep "listening on 127.0.0.1"）— 主 agent Gate 3 smoke 实测 `listening on 127.0.0.1:8080` stdout grep OK
+- [x] **AC-P2-2** local access token 生效（task-2.1 / `/api/v1/*` 未带 token 401，带 Bearer 200）— 实测 `GET /api/v1/health/core` 无 token 401 / Bearer 200
+- [x] **AC-P2-3** CORS 默认收敛（task-2.1 / 跨源请求无 `Access-Control-Allow-Origin`，除非命中白名单）— task-2.1 TEST-2.1.3 单测覆盖 (`security/cors_test.go` 3 子用例 全 PASS)
+- [x] **AC-P2-4** read-only mode 可配置（task-2.1 / `CONSOLE_API_READONLY=true` 拦 POST/PUT/PATCH/DELETE → 403）— task-2.1 TEST-2.1.3 readonly 子用例覆盖
+- [x] **AC-P2-5** source/memory/log preview 开关可配置（task-2.1 / `CONSOLE_API_PREVIEW=false` 默认清空 preview 字段，redaction fail-closed — 单测覆盖）— task-2.1 TEST-2.1.4 `preview_toggle_test.go` 8 子用例覆盖
+- [x] **AC-P2-6** SSE 连接可建立并接收 mock event（task-2.2 / `GET /api/v1/events` 收到 ≥1 `mock-heartbeat` event 在 15s 内）— 实测 SSE 抓到 2 个 mock-heartbeat event 10s ticker 间隔
+- [x] **AC-P2-7** Core health 页 BFF 端点就绪（task-2.2 / `GET /api/v1/health/core` 返回 status/last_success/last_error/updated_at；**UI 后置 task-3.2**，phase-2 兑现 BFF 数据契约）— 实测 Bearer token GET 200
 
 **端到端 smoke 可执行命令**（按序跑，set -euo pipefail，任一失败即 BLOCK）：
 
