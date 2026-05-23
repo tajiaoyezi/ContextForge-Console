@@ -33,6 +33,13 @@ func AuthMiddleware(cfg *Config, token string) gin.HandlerFunc {
 			return
 		}
 
+		// m-2 follow-up 纵深防御：expected token 空（理论由 EnsureToken 保证非空，但 fail-closed）
+		// → 直接 401，不进任何 ConstantTimeCompare（防 ("","")==1 + 空 cfg 配置漏过）。
+		if len(expected) == 0 {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+			return
+		}
+
 		// 1. ?token=<...> query 首次访问路径：命中 → set cookie + 302 去 query 重定向
 		if q := c.Query("token"); q != "" {
 			if subtle.ConstantTimeCompare([]byte(q), expected) == 1 {
