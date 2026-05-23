@@ -142,7 +142,7 @@ echo "✅ Phase 3 端到端 smoke 全过"
 
 - [x] 本 phase 所有 task spec Status = Done（或按 §12.3 规范 Waived）— task-3.1 / 3.2 全 Done
 - [x] §6 阶段级 AC + 端到端 smoke 已由用户填实且全过（`s2v_preflight_phase` 通过）— Gate 3 跑 6/7 AC 实测过 + AC-P3-5 单测兜底 + issue #43 跟 v1.x（mock 行为 mismatch，非实施缺陷）
-- [x] 涉及模块 §9 Verification 全绿（unit-test 强制）— console-api 34 top-level passed + console-web 23 vitest passed + tooling 10 / 0 failed
-- [x] `IndexJob.trigger_source` 埋点已落库且可统计 Console 触发占比 — store schema 0002_jobs.up.sql 含 trigger_source 列；smoke 实测 POST /jobs 响应 `trigger_source="console"`
+- [x] 涉及模块 §9 Verification 全绿（unit-test 强制）— console-api 44 top-level passed / 142 sub-runs / 10 包 + console-web 23 vitest passed / 9 文件 + tooling self-test 10 passed / 0 failed（reviewer PR #44 临时克隆 chore commit 97d07d8 实测核对）
+- [x] `IndexJob.trigger_source` 埋点已落库且可统计 Console 触发占比 — store schema migration `0002_jobs.up.sql` 含 trigger_source 列（schema ready）；v1.0 运行时由 `store.InMemoryJobsStore` 进程内单例兜底（task-3.1 §10 自报 + issue #41 v1.x 切 pgxJobsStore 跟踪），字段语义+落库路径完整；smoke 实测 POST /jobs 响应 `trigger_source="console"`
 - [x] feature 模块只经 `coreadapter` 调 Core（无绕过 adapter 直连，符合 D1）— jobs.Service / workspace.handler 全经 adapter；task-3.1 TEST-3.1.6 spy call counter 校验
 - [x] PR 已按 team R6 PR-only 合入主干 — PR #40 (task-3.1) + PR #42 (task-3.2) + 本 chore PR 推 Phase 3 Status: Done
