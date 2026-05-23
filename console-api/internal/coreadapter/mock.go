@@ -3,6 +3,8 @@ package coreadapter
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"sync"
 	"time"
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter/contractv1"
@@ -16,10 +18,20 @@ var _ CoreAdapter = (*MockAdapter)(nil)
 // schema 的**确定性**假数据（同输入恒等输出），供 Phase 3-6 在无真实 Core 时
 // 并行开发，并作 task-7.1 conformance 的金标准对照。提供完整 must-have 字段，
 // 故每个对象 FieldAvailability 均 Complete（无缺失）。
-type MockAdapter struct{}
+type MockAdapter struct {
+	mu         sync.RWMutex
+	nextID     int64
+	jobs       map[string]contractv1.IndexJob
+	workspaces map[string]contractv1.Workspace
+}
 
 // NewMockAdapter 构造 Mock Adapter。
-func NewMockAdapter() *MockAdapter { return &MockAdapter{} }
+func NewMockAdapter() *MockAdapter {
+	return &MockAdapter{
+		jobs:       map[string]contractv1.IndexJob{},
+		workspaces: map[string]contractv1.Workspace{},
+	}
+}
 
 // mockTime 是固定基准时间，保证假数据跨调用确定（AC2）。
 var mockTime = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -189,6 +201,28 @@ func (m *MockAdapter) StreamObservability(ctx context.Context) (<-chan contractv
 	}
 	close(ch)
 	return ch, nil
+}
+
+// Phase 3 prereq v2 — 5 方法 stub（RED commit：返回 error，等 GREEN commit 填实现）
+
+func (m *MockAdapter) TriggerIndex(ctx context.Context, workspaceID string) (contractv1.IndexJob, error) {
+	return contractv1.IndexJob{}, errors.New("stub: TriggerIndex not implemented")
+}
+
+func (m *MockAdapter) CancelIndex(ctx context.Context, jobID string) error {
+	return errors.New("stub: CancelIndex not implemented")
+}
+
+func (m *MockAdapter) ListActiveIndexJobs(ctx context.Context) ([]contractv1.IndexJob, error) {
+	return nil, errors.New("stub: ListActiveIndexJobs not implemented")
+}
+
+func (m *MockAdapter) CreateWorkspace(ctx context.Context, req contractv1.WorkspaceCreate) (contractv1.Workspace, error) {
+	return contractv1.Workspace{}, errors.New("stub: CreateWorkspace not implemented")
+}
+
+func (m *MockAdapter) UpdateConfigWorkspace(ctx context.Context, id string, allowlist, denylist []string) (contractv1.Workspace, error) {
+	return contractv1.Workspace{}, errors.New("stub: UpdateConfigWorkspace not implemented")
 }
 
 func (m *MockAdapter) Health(ctx context.Context) (contractv1.CoreHealth, error) {

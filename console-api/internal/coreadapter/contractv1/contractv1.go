@@ -49,6 +49,15 @@ func (fa FieldAvailability) IsMissing(field string) bool {
 //      「Contract v1 must-have 字段」单一事实源；config_snapshot / case_results
 //      用 json.RawMessage 不绑死 Core 内部 schema，D1）。----
 
+// WorkspaceCreate —— CreateWorkspace 入参（Phase 3 prereq v2 / SPEC-DRIFT D2）。
+// 避免 Workspace 同时承担 "输出" 与 "输入" 语义。
+type WorkspaceCreate struct {
+	Name      string   `json:"name"`
+	RootPath  string   `json:"root_path"`
+	Allowlist []string `json:"allowlist,omitempty"`
+	Denylist  []string `json:"denylist,omitempty"`
+}
+
 // Workspace —— PRD must-have：workspace_id/name/root_path/status/config_snapshot/
 // created_at/updated_at。
 type Workspace struct {

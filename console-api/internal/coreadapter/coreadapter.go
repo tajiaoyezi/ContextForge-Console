@@ -30,6 +30,30 @@ type CoreAdapter interface {
 	// GetIndexJob —— IndexJob must-have 字段（AC1）。
 	GetIndexJob(ctx context.Context, id string) (contractv1.IndexJob, error)
 
+	// IndexJob 操作（Phase 3 task-3.1 jobs 调；v2 prereq）
+	//
+	// TriggerIndex 触发新索引任务（trigger_source 由 Console handler 注入）
+	// 返回新建的 IndexJob 完整对象 (must-have 字段全；status="queued")
+	TriggerIndex(ctx context.Context, workspaceID string) (contractv1.IndexJob, error)
+
+	// CancelIndex 取消任务（异步：Core 接受后返回，实际状态变 cancelled 经 reconcile 同步）
+	// jobID 不存在 / 已终态 → 返 error（caller 解码 error 决定 412 / 404）
+	CancelIndex(ctx context.Context, jobID string) error
+
+	// ListActiveIndexJobs 列所有 active 任务（queued / running 状态；不含终态）
+	// reconciler 周期调用对账 store 与 Core 差异
+	ListActiveIndexJobs(ctx context.Context) ([]contractv1.IndexJob, error)
+
+	// Workspace 操作（Phase 3 task-3.2 workspace 调；v2 prereq）
+	//
+	// CreateWorkspace 创建新 workspace（name + root_path + 可选 config）
+	// 返回新建的 Workspace 完整对象（must-have 字段全）
+	CreateWorkspace(ctx context.Context, req contractv1.WorkspaceCreate) (contractv1.Workspace, error)
+
+	// UpdateConfigWorkspace 更新 workspace 配置（allowlist / denylist，对应 PRD 索引规则 glob）
+	// 仅改 config_snapshot 内 allowlist/denylist 字段，不动 name / root_path / status
+	UpdateConfigWorkspace(ctx context.Context, id string, allowlist, denylist []string) (contractv1.Workspace, error)
+
 	// Search —— SearchRequest 入参；SearchResult（含嵌套 Citation must-have）+
 	// RetrievalTrace 出参，均覆盖各自 must-have 字段（AC1）。
 	Search(ctx context.Context, req contractv1.SearchRequest) (contractv1.SearchResult, contractv1.RetrievalTrace, error)
