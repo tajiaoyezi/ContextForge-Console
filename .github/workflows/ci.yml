@@ -1,0 +1,37 @@
+name: CI
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+jobs:
+  install-typecheck-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: console-api/go.mod
+          cache: true
+          cache-dependency-path: console-api/go.sum
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: console-web/pnpm-lock.yaml
+
+      - name: s2v-install
+        run: bash tools/s2v-install.sh
+
+      - name: s2v-typecheck
+        run: bash tools/s2v-typecheck.sh
+
+      - name: s2v-unit-test
+        run: bash tools/s2v-unit-test.sh
