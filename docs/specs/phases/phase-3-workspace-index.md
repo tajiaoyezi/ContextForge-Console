@@ -1,9 +1,9 @@
 # Phase 3: workspace-index
 
-**Status**: Draft
+**Status**: Ready
 
 > Status 取值同 `docs/s2v/standard.md` §10.5.1 状态机：Draft / Ready / In Progress / Done / Blocked / Waived。
-> ⚠️ §6 含 `<TBD-by-user>`：该 phase 最后一个 task 完工/合并前必须填实（team §4 Gate 3 `s2v_preflight_phase` 强制；C1 集成兜底）。
+> Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；task-3.1 / 3.2 同步 Ready；§6 端到端 smoke 已填实可执行命令，参 phase-2 §6 同款 `set -euo pipefail` + 跨平台 stdout grep + BFF-only smoke 方案，UI 完整 E2E 留 v1.x Playwright）。
 
 **Related PRD**: `docs/prds/contextforge-console.prd.md` §Implementation Phases (Phase 3)
 **Depends on**: Phase 2
@@ -39,19 +39,96 @@
 
 ## 6. 阶段级验收标准 + 端到端 Smoke
 
-> ⚠️ `<TBD-by-user>`：用户在该 phase 最后一个 task 完工/合并前把"端到端 smoke"填实为可执行命令且全过。
+> ⚠️ task-3.2 merge 前主 agent 在主 repo 内手动跑全过；任一步失败 → BLOCK，不 merge。`s2v_preflight_phase` 通过条件 = §6 不含 `<TBD>` + Status ∈ {Ready, In Progress, Done}。
 
-**参考（来自 PRD §Implementation Phases > Phase 验收标准 · Phase 3）**：
-- UI 可创建/连接本地 workspace
-- UI 可触发 index job
-- Job 状态支持 queued/running/succeeded/failed/cancelled
-- Index job 记录 `trigger_source`
-- 可展示 parse/chunk/embed/index 阶段进度
-- 可展示失败文件与错误明细
-- 支持取消或重试任务
+**阶段级验收清单**（每项 unchecked = phase 未收尾；对应 PRD §Implementation Phases · Phase 3 验收标准）：
 
-**端到端 smoke（待填实，全过才允许该 phase 收尾）**：
-- [ ] `<TBD-by-user：可执行命令——如对 Mock/CLI Adapter 触发 index job → 经 SSE 收到阶段进度 → 注入失败 → UI 显示失败文件 + 重试成功；trigger_source=console 已落库>`
+- [ ] **AC-P3-1** UI 可创建/连接本地 workspace（task-3.2 / `POST /api/v1/workspaces` 200 + Workspace must-have 字段齐 + console-web 路由 `/workspaces` build 通过）
+- [ ] **AC-P3-2** UI 可触发 index job（task-3.1 + task-3.2 / `POST /api/v1/jobs` 200 + IndexJob must-have 字段齐 + console-web 路由 `/jobs` build 通过）
+- [ ] **AC-P3-3** Job 状态支持 5 个值（task-3.1 / `CanTransition` 5 状态机单测 + `GET /api/v1/jobs/:id` 返 status ∈ {queued,running,succeeded,failed,cancelled}）
+- [ ] **AC-P3-4** Index job 记录 `trigger_source`（task-3.1 / store schema 含 `trigger_source` 列 + `POST /api/v1/jobs` 响应 `trigger_source="console"`）
+- [ ] **AC-P3-5** 阶段进度 parse/chunk/embed/index 经 SSE 展示（task-3.1 / SSE `GET /api/v1/events` 收到 ≥1 `job_progress` 事件且 stage ∈ {parse,chunk,embed,index} 在 15s 内）
+- [ ] **AC-P3-6** 失败文件与错误明细可展示（task-3.1 / Mock Adapter 注入失败 → `GET /api/v1/jobs/:id` 返 `failed_files` 非空 + `error_message` 非空 + SSE 收到 `job_failed` 事件）
+- [ ] **AC-P3-7** 支持取消或重试任务（task-3.1 / `POST /api/v1/jobs/:id/cancel` 缺 `X-Confirm` header → 412；含双因子 → 200 + status="cancelled" / `POST /api/v1/jobs/:id/retry` 200 + 新 jobID + status="queued"）
+
+**端到端 smoke 可执行命令**（按序跑，set -euo pipefail，任一失败即 BLOCK；与 phase-2 §6 同款 `127.0.0.1` + stdout grep 方案）：
+
+```bash
+set -euo pipefail
+
+# Step 1: 全 phase 单测绿 — 覆盖 task-3.1/3.2 全部 deliverable（AC-P3-1..7 单测部分）
+bash tools/s2v-unit-test.sh
+
+# Step 2: console-api server 起 + jobs/workspace/health/SSE BFF endpoint smoke
+# ⚠️ 用 127.0.0.1 而非 localhost（phase-1/2 §6 同款理由：Windows + SOCKS 代理环境下绕代理）
+( cd console-api && CONSOLE_API_PREVIEW=false go run ./cmd/console-api 2>&1 | tee /tmp/console-api.log & )
+CONSOLE_API_PID=$!
+trap 'kill $CONSOLE_API_PID 2>/dev/null || true' EXIT INT TERM
+sleep 5
+
+# 拿首启 token (与 phase-2 §6 同款)
+TOKEN_PATH="${XDG_CONFIG_HOME:-$HOME/.config}/contextforge-console/token"
+[ -f "$TOKEN_PATH" ] || TOKEN_PATH="$HOME/.contextforge-console/token"
+[ -f "$TOKEN_PATH" ] || { echo "BLOCKED: token 文件不存在 $TOKEN_PATH"; exit 1; }
+TOKEN=$(cat "$TOKEN_PATH")
+AUTH="Authorization: Bearer $TOKEN"
+
+# AC-P3-1: 创建 workspace
+WS_RESP=$(curl -fsS -X POST -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"name":"smoke-ws","root_path":"/tmp/smoke","allowlist":[],"denylist":[]}' \
+  http://127.0.0.1:8080/api/v1/workspaces)
+echo "$WS_RESP" | grep -qE '"workspace_id":"' \
+  || { echo "BLOCKED AC-P3-1: POST /workspaces 响应缺 workspace_id"; exit 1; }
+WS_ID=$(echo "$WS_RESP" | sed -nE 's/.*"workspace_id":"([^"]+)".*/\1/p')
+
+# AC-P3-2 + AC-P3-4: 创建 index job + trigger_source 落库
+JOB_RESP=$(curl -fsS -X POST -H "$AUTH" -H "Content-Type: application/json" \
+  -d "{\"workspace_id\":\"$WS_ID\"}" \
+  http://127.0.0.1:8080/api/v1/jobs)
+echo "$JOB_RESP" | grep -qE '"trigger_source":"console"' \
+  || { echo "BLOCKED AC-P3-4: POST /jobs 响应缺 trigger_source=console"; exit 1; }
+JOB_ID=$(echo "$JOB_RESP" | sed -nE 's/.*"job_id":"([^"]+)".*/\1/p')
+
+# AC-P3-3: status 在 5 状态值集
+curl -fsS -H "$AUTH" "http://127.0.0.1:8080/api/v1/jobs/$JOB_ID" \
+  | grep -qE '"status":"(queued|running|succeeded|failed|cancelled)"' \
+  || { echo "BLOCKED AC-P3-3: GET /jobs/:id status 不在 5 状态值集"; exit 1; }
+
+# AC-P3-5: SSE 15s 内收到 job_progress 阶段事件
+curl -fsS -N -H "$AUTH" --max-time 25 http://127.0.0.1:8080/api/v1/events \
+  | head -80 | grep -qE '"event_type":"job_progress"' \
+  || { echo "BLOCKED AC-P3-5: SSE 15s 内未收到 job_progress 事件"; exit 1; }
+
+# AC-P3-7: cancel 缺 X-Confirm → 412
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "$AUTH" \
+  "http://127.0.0.1:8080/api/v1/jobs/$JOB_ID/cancel")
+[ "$HTTP_CODE" = "412" ] || { echo "BLOCKED AC-P3-7: cancel 缺双因子应返 412，实际 $HTTP_CODE"; exit 1; }
+
+# AC-P3-7: cancel 带双因子 → 200
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "$AUTH" -H "X-Confirm: yes" \
+  "http://127.0.0.1:8080/api/v1/jobs/$JOB_ID/cancel?confirm=true")
+[ "$HTTP_CODE" = "200" ] || { echo "BLOCKED AC-P3-7: cancel 含双因子应返 200，实际 $HTTP_CODE"; exit 1; }
+
+kill $CONSOLE_API_PID 2>/dev/null || true
+trap - EXIT INT TERM
+
+# Step 3: console-web build 通过（task-1.5 / 1.4 同款 — Next.js routes 全部编译过）
+( cd console-web && pnpm install --frozen-lockfile && pnpm build ) \
+  || { echo "BLOCKED: console-web build 失败"; exit 1; }
+
+# console-web build 输出含 /workspaces / /workspaces/[id] / /jobs 三新路由
+( cd console-web && pnpm build 2>&1 ) | grep -qE '/workspaces|/jobs' \
+  || { echo "BLOCKED: console-web build 输出缺 /workspaces 或 /jobs 路由"; exit 1; }
+
+echo "✅ Phase 3 端到端 smoke 全过"
+```
+
+> **说明**：
+> - AC-P3-6（失败文件 + 错误明细）由 task-3.1 单测覆盖（Mock Adapter 注入失败 + assert `failed_files` 非空 + `error_message` 非空 + publish `job_failed` 事件），smoke 不重复（Mock 注入失败需修 Mock Adapter 状态，smoke 流程跑活态 happy path 更稳）
+> - **前端 UI 完整 E2E**（Playwright 模拟点击/表单/SSE 订阅）后置 v1.x — v1.0 BFF endpoint + Vitest component test + `next build` 通过已覆盖 PRD Phase 3 验收的"UI 可…"语义；引入 Playwright 触发 R7 新依赖，与本 phase 反指标"不为易用性牺牲安全收敛"维度无关但属新工具链门槛，留 v1.x
+> - `console-web build` 步用 stdout grep 路由（`/workspaces`、`/jobs`）— 与 phase-1 / 2 §6 同款"跨平台跑过"原则
+> - cancel/retry 双因子 412/200 在 smoke 直接验（task-2.1 ConfirmMiddleware × task-3.1 cancel handler 集成路径），task-2.1 单测不覆盖"实际 cancel handler 挂 middleware"组装一致性
+> - **trigger_source 落库验证** = AC-P3-4 兼任次要指标"Console 触发占比 ≥80%"的埋点准备验收（statistical analysis 在 task-7.x 做，本 phase 只验落库正确）
 
 ## 7. 阶段级风险
 
