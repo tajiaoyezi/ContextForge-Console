@@ -239,7 +239,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 4 | search-lab | docs/specs/phases/phase-4-search-lab.md | Done | 2 |
 | 5 | memory-ops | docs/specs/phases/phase-5-memory-ops.md | Done | 1 |
 | 6 | eval-reports | docs/specs/phases/phase-6-eval-reports.md | Done | 1 |
-| 7 | integration | docs/specs/phases/phase-7-integration.md | Draft | 3 |
+| 7 | integration | docs/specs/phases/phase-7-integration.md | Done | 3 |
 
 > 该索引由 `/s2v-add phase <name>` 自动追加；手动修改时保持一致。
 
