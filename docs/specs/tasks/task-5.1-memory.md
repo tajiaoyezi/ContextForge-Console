@@ -104,7 +104,7 @@ MemoryOps 记忆治理闭环兑现次要指标"完成 ≥ 1 种 memory 治理操
 
 ### 5.3 函数签名
 
-**包内核心类型 + 13 个函数 / 方法**（精确签名由实施 agent 在 RED 阶段按本骨架落地）。
+**包内核心类型 + 9 个函数 / 方法**（service 7 含 NewService / ListMemoryByScope / GetMemory / PinMemory / DeprecateMemory / SoftDeleteMemory / ListOperationHistory + handler RegisterRoutes 1 + scope ParseScope 1）；**全节扩造 15+ 签名**（含下方 Store interface 4 + adapter v3 4 新方法 + contractv1.MemoryOperation type 1 + NewRouter 第五次扩签名 1）。精确签名由实施 agent 在 RED 阶段按本骨架落地。
 
 ```go
 package memory
