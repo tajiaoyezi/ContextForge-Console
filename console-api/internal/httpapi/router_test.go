@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
@@ -14,6 +15,7 @@ import (
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter/contractv1"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/httpapi"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/observability"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/security"
 )
 
@@ -24,10 +26,20 @@ func init() { gin.SetMode(gin.TestMode) }
 const testToken = "test-token-router-1.3"
 
 // newTestRouter 注入 default secure.Config（CORSOrigins nil deny-all / Readonly false /
-// PreviewEnabled false）+ testToken — 保留 task-1.3 业务期望，新增的安全收敛只
-// 影响 /api/v1/* 路径的访问凭据要求。
+// PreviewEnabled false）+ testToken + task-2.2 装配的 hub + probe（probe.Step
+// prime 一次，让 /api/v1/health/core 返 status=online；hub 用 1h ticker 关掉
+// mock-heartbeat noise）— 保留 task-1.3 / task-2.1 业务期望，task-2.2 装配点
+// 修改透明绕过。
+//
+// 注：本 helper 内建的 hub/probe 不调 cancel（测试进程退出时 GC 自然回收
+// goroutine；router_test 是黑盒测试，每个测试独立 router 实例，无 hub
+// 共享）。
 func newTestRouter(adapter coreadapter.CoreAdapter) *gin.Engine {
-	return httpapi.NewRouter(adapter, &security.Config{}, testToken)
+	ctx := context.Background()
+	hub := observability.NewHub(ctx, observability.WithTickerInterval(time.Hour))
+	probe := observability.NewHealthProbe(adapter, time.Hour, 3)
+	probe.Step(ctx) // prime 一次让 Status=online + LastSuccess 填（保留 task-1.3 业务期望）
+	return httpapi.NewRouter(adapter, &security.Config{}, testToken, hub, probe)
 }
 
 func doGET(t *testing.T, r *gin.Engine, path string) *httptest.ResponseRecorder {
@@ -103,27 +115,31 @@ func TestRouter(t *testing.T) {
 		}
 	})
 
-	// SCEN-1.3.3 / AC3
-	t.Run("TEST-1.3.3: GET /api/v1/health/core 经 coreadapter(Mock) 空链路连通", func(t *testing.T) {
+	// SCEN-1.3.3 / AC3（task-2.2 装配后语义微调：响应 body 由 contractv1.CoreHealth
+	// 改为 observability.HealthState；handler 不再每次请求都调 adapter.Health，
+	// 而是返 probe 缓存的 Snapshot — 但 D1 唯一边界仍兑现，probe 内部经
+	// adapter.Health 探 Core，详见 TEST-1.3.5。）
+	t.Run("TEST-1.3.3: GET /api/v1/health/core 经 probe-based HealthState（task-2.2 替换 task-1.3 直读 handler）", func(t *testing.T) {
 		r := newTestRouter(coreadapter.NewMockAdapter())
 		rec := authedGET(t, r, "/api/v1/health/core")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("期望 200，实际 %d，body=%s", rec.Code, rec.Body.String())
 		}
-		var h contractv1.CoreHealth
-		if err := json.Unmarshal(rec.Body.Bytes(), &h); err != nil {
-			t.Fatalf("body 非 CoreHealth JSON: %v (%s)", err, rec.Body.String())
+		var snap observability.HealthState
+		if err := json.Unmarshal(rec.Body.Bytes(), &snap); err != nil {
+			t.Fatalf("body 非 HealthState JSON: %v (%s)", err, rec.Body.String())
 		}
-		if h.Status != "healthy" {
-			t.Fatalf("期望 Mock CoreHealth.status=healthy，实际 %q", h.Status)
+		// newTestRouter 内 probe.Step prime 一次 → Status=online
+		if snap.Status != "online" {
+			t.Fatalf("期望 status=online（newTestRouter prime 后），实际 %q", snap.Status)
 		}
-		if h.ContractVersion != "v1" {
-			t.Fatalf("期望 contract_version=v1，实际 %q", h.ContractVersion)
+		if snap.LastSuccess.IsZero() {
+			t.Fatal("期望 last_success 非零（prime 后填）")
 		}
 	})
 
-	// SCEN-1.3.4 / AC4
-	t.Run("TEST-1.3.4: NewRouter 返回非 nil *gin.Engine 且注册 3 条路由", func(t *testing.T) {
+	// SCEN-1.3.4 / AC4（task-2.2 加 /api/v1/events SSE 端点 → 4 条路由）
+	t.Run("TEST-1.3.4: NewRouter 返回非 nil *gin.Engine 且注册 4 条路由（task-2.2 加 /api/v1/events）", func(t *testing.T) {
 		var r *gin.Engine = newTestRouter(coreadapter.NewMockAdapter())
 		if r == nil {
 			t.Fatal("NewRouter 返回 nil *gin.Engine")
@@ -132,6 +148,7 @@ func TestRouter(t *testing.T) {
 			"GET /healthz":            false,
 			"GET /openapi.json":       false,
 			"GET /api/v1/health/core": false,
+			"GET /api/v1/events":      false, // task-2.2 §5.3 SSE 端点
 		}
 		for _, ri := range r.Routes() {
 			key := ri.Method + " " + ri.Path
@@ -146,16 +163,23 @@ func TestRouter(t *testing.T) {
 		}
 	})
 
-	// SCEN-1.3.5 / AC5
-	t.Run("TEST-1.3.5: BFF 仅编排——/api/v1/health/core 恰经 adapter.Health 取数", func(t *testing.T) {
+	// SCEN-1.3.5 / AC5（task-2.2 装配后语义微调：handler 不直调 adapter.Health；
+	// probe 内部经 adapter.Health 探，D1 唯一边界仍兑现 — 单 prime 调用证据 +
+	// handler 后调用计数不增证据二段验。）
+	t.Run("TEST-1.3.5: BFF 仅编排——handler 不直调 adapter.Health（task-2.2 改 probe-based 缓存），探针经唯一边界经 adapter.Health 探 Core", func(t *testing.T) {
 		spy := &spyAdapter{MockAdapter: coreadapter.NewMockAdapter()}
-		r := newTestRouter(spy)
+		r := newTestRouter(spy) // 内部 probe.Step prime 一次 → spy.healthCalls 自 0 → 1
+		primeCalls := spy.healthCalls
+		if primeCalls < 1 {
+			t.Fatalf("期望 newTestRouter prime 后 spy.healthCalls ≥ 1（probe 经 adapter.Health 探 Core），实际 %d", primeCalls)
+		}
 		rec := authedGET(t, r, "/api/v1/health/core")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("期望 200，实际 %d", rec.Code)
 		}
-		if spy.healthCalls != 1 {
-			t.Fatalf("期望 handler 恰调 adapter.Health 1 次（仅编排经唯一边界），实际 %d 次", spy.healthCalls)
+		// 关键：task-2.2 后 handler 经 probe.Snapshot 返缓存，不直调 adapter.Health
+		if spy.healthCalls != primeCalls {
+			t.Fatalf("task-2.2 后 handler 应经 probe.Snapshot 缓存（不每次打 adapter），期望 spy.healthCalls 不增（%d → %d）", primeCalls, spy.healthCalls)
 		}
 	})
 }

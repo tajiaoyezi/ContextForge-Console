@@ -1,6 +1,6 @@
 # Task `2.2`: `observability`
 
-**Status**: Ready
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-22（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 由主 agent 与 owner 协商裁决落地）。
@@ -212,11 +212,11 @@ router := NewRouter(adapter, secCfg, token, hub, probe)
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-2.2.1 | TEST-2.2.1 | - | unit-test | Not Started |
-| AC2 | SCEN-2.2.2 | TEST-2.2.2 | - | unit-test | Not Started |
-| AC3 | SCEN-2.2.3 | TEST-2.2.3 | - | unit-test | Not Started |
-| AC4 | SCEN-2.2.4 | TEST-2.2.4 | - | unit-test | Not Started |
-| AC5 | SCEN-2.2.5 | TEST-2.2.5 | - | unit-test | Not Started |
+| AC1 | SCEN-2.2.1 | TEST-2.2.1 | - | unit-test | Done |
+| AC2 | SCEN-2.2.2 | TEST-2.2.2 | - | unit-test | Done |
+| AC3 | SCEN-2.2.3 | TEST-2.2.3 | - | unit-test | Done |
+| AC4 | SCEN-2.2.4 | TEST-2.2.4 | - | unit-test | Done |
+| AC5 | SCEN-2.2.5 | TEST-2.2.5 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -233,12 +233,33 @@ router := NewRouter(adapter, secCfg, token, hub, probe)
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-23
+- **改动文件**：
+  - 新增 `console-api/internal/observability/sse_hub.go`（Hub broadcaster + 10s mock-heartbeat ticker + WithTickerInterval Test API + chan 满 drop + ctx.Done 清理）
+  - 新增 `console-api/internal/observability/sse_handler.go`（Gin handler + Content-Type/Cache-Control/Connection/X-Accel-Buffering header + c.Stream 长连接 + SSE `data:` 行 + defer Unsubscribe）
+  - 新增 `console-api/internal/observability/health_probe.go`（HealthState 4 字段 / HealthProbe / NewHealthProbe / Run 主循环 / Step 单步公开供单测 / Snapshot 值拷贝；状态机：err nil → online + LastSuccess + 清 LastError + fails=0；err → fails++ + LastError；fails ≥ threshold → offline + LastSuccess 持久）
+  - 新增 `console-api/internal/observability/health_handler.go`（c.JSON(200, Snapshot)；offline 仍返 200，PRD R5 异常流"已缓存只读数据仍可浏览"语义）
+  - 新增 `console-api/internal/observability/observability_test.go`（5 个 SCEN/TEST 覆盖 AC1-AC5；sseRecorder 包装 *httptest.ResponseRecorder 实现 http.CloseNotifier 绕开 Gin v1.12 c.Stream type-assert panic）
+  - 修改 `console-api/internal/httpapi/router.go` `NewRouter(adapter, secCfg, token)` → `NewRouter(adapter, secCfg, token, hub, probe)`（spec §5.3 R5 边界注 task-2.2 §3 装配点修改授权）；新增 `GET /api/v1/events` 挂 `observability.SSEHandler(hub)`；`GET /api/v1/health/core` handler 从 task-1.3 直读 adapter.Health 替换为 `observability.HealthHandler(probe)`（路径不变避免破坏 caller）
+  - 修改 `console-api/cmd/console-api/main.go` 在 task-2.1 启动序后加 `ctx, cancel := context.WithCancel(Background)` + `hub := observability.NewHub(ctx)` + `probe := observability.NewHealthProbe(adapter, 10*time.Second, 3)` + `go probe.Run(ctx)`；保留 task-2.1 `listening on <bind addr>` stdout 日志（phase-2 §6 smoke 依赖）
+  - 修改 `console-api/internal/httpapi/router_test.go` 适配新装配（newTestRouter 内建 hub 1h ticker + probe 1h interval + Step prime；TEST-1.3.3 响应 HealthState；TEST-1.3.4 路由数 4；TEST-1.3.5 spy.healthCalls 来自 prime 而非 handler）
+- **commit 列表**：
+  - `72c2021` test(observability): 加 TEST-2.2.1~2.2.5 RED 覆盖 AC1-AC5 + §5.3 9 函数签名骨架
+  - `bc17208` feat(observability): 实现 §5.3 9 函数 + 4 模块 覆盖 AC1-AC5 全绿
+  - `77a0d14` refactor(httpapi,main): NewRouter 二次扩 hub/probe + main.go 装配 NewHub/NewHealthProbe + ctx 生命周期
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: ✅（bash tools/s2v-install.sh — console-api go mod download + console-web pnpm install 全过）
+  - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet ./... + tsc --noEmit 全过）
+  - unit-test: ✅ 24 passed / 0 failed（bash tools/s2v-unit-test.sh — console-api 7 包 24 top-level tests + console-web 4 文件 7 tests + tooling self-test 10；task-1.x + task-2.1 单测无回归）
+- **剩余风险 / 未做项**：
+  - 具体 feature 事件源（jobs 进度 / search trace / memory operation / eval status）publish 端由各 phase task 自接（task-3.1 / 4.1 / 5.1 / 6.1）— 本 task 只提供 mock-heartbeat 兜底 + Hub 基础设施
+  - 跨 5 链路（jobs/search/memory/eval/agent）状态/错误日志/指标聚合后置 task-7.2
+  - Prometheus / OpenTelemetry metrics 端点后置 v1.x（PRD §字段分级未列入 v1.0）
+  - SSE 客户端重连/断点续传协议后置 v1.x（v1.0 客户端断开重连即重新订阅，丢中间 event 可接受 — 非业务关键事件）
+  - 前端 console-web Core health 页 UI 实装后置 task-3.2（跟 workspace 页一起做）；phase-2 §6 兑现 BFF 端点 `/api/v1/health/core`
+  - 持久化 health history / event log 后置 v1.x（当前 in-memory snapshot 满足 PRD AC2/AC3 "最近成功连接时间" 语义）
+- **下游 task 影响**：
+  - task-3.2 console-web Core health 页 UI 实装：消费 `GET /api/v1/health/core` BFF 端点（响应是 `observability.HealthState`，含 status / last_success / last_error / updated_at 4 字段）+ `GET /api/v1/events` SSE 流（接 EventSource onmessage，自动解析 `data:` 行 JSON 为 `contractv1.ObservabilityEvent`）
+  - 后续所有需 publish event 的 feature 模块（jobs / search / memory / eval / agent）：在业务关键点（job 状态变化 / search 完成 / memory 操作 / eval run 进度等）注入 `*observability.Hub` 并调 `hub.Publish(contractv1.ObservabilityEvent{...})` — 事件结构对齐 `contractv1.ObservabilityEvent` must-have 字段
+  - task-7.1 真实 HTTP/gRPC/CLI Adapter 替换 Mock：probe 经依赖注入 `coreadapter.CoreAdapter` 接口探 Core，自动适配，无需改 probe / handler 代码
+  - phase-2 §6 端到端 smoke：AC-P2-6（SSE 收 mock-heartbeat）+ AC-P2-7（BFF /api/v1/health/core 200）由本 task 兑现，主 agent merge 前在主 repo 跑全套验证
