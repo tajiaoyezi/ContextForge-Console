@@ -202,20 +202,42 @@ type MemoryOperation struct {
 	Availability  FieldAvailability `json:"field_availability"`
 }
 
-// EvalRun —— PRD must-have：eval_run_id/workspace_id/config_snapshot/
+// EvalRun —— PRD must-have：eval_run_id/workspace_id/status/config_snapshot/
 // started_at/finished_at/metrics/case_results/schema_version。finished_at 用
-// *time.Time（R7：运行中 ≠ 零时间）；case_results 用 json.RawMessage 不绑死
-// Core 内部用例 schema（D1）。
+// *time.Time（R7：运行中 ≠ 零时间）；case_results 改 []CaseResult（task-6.1 v5
+// 显式 typed，前端 Zod schema 镜像；之前 json.RawMessage 不绑死 Core 内部用例
+// schema 已不再适用）。
+// Status: running / succeeded / failed / cancelled（task-6.1 v5 prereq 新增）。
 type EvalRun struct {
 	EvalRunID      string             `json:"eval_run_id"`
 	WorkspaceID    string             `json:"workspace_id"`
+	Status         string             `json:"status"` // running / succeeded / failed / cancelled
 	ConfigSnapshot json.RawMessage    `json:"config_snapshot"`
 	StartedAt      time.Time          `json:"started_at"`
 	FinishedAt     *time.Time         `json:"finished_at"`
 	Metrics        map[string]float64 `json:"metrics"`
-	CaseResults    json.RawMessage    `json:"case_results"`
+	CaseResults    []CaseResult       `json:"case_results"`
 	SchemaVersion  string             `json:"schema_version"`
 	Availability   FieldAvailability  `json:"field_availability"`
+}
+
+// EvalRunCreate —— TriggerEvalRun 入参（task-6.1 v5 prereq / SPEC-DRIFT D2 同
+// WorkspaceCreate / MemoryOperation 模式）。
+type EvalRunCreate struct {
+	WorkspaceID    string         `json:"workspace_id"`
+	ConfigSnapshot map[string]any `json:"config_snapshot"`
+	DatasetRef     string         `json:"dataset_ref,omitempty"` // optional Core 侧 dataset 引用
+}
+
+// CaseResult —— EvalRun.case_results 元素（task-6.1 v5 typed；PRD §Technical
+// Approach EvalRun must-have 字段下层）。
+type CaseResult struct {
+	CaseID         string   `json:"case_id"`
+	Query          string   `json:"query"`
+	ExpectedChunks []string `json:"expected_chunks"`
+	ActualChunks   []string `json:"actual_chunks"`
+	Score          float64  `json:"score"`
+	Passed         bool     `json:"passed"`
 }
 
 // ObservabilityEvent —— PRD must-have：event_id/event_type/severity/source/

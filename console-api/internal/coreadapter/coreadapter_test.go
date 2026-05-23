@@ -141,8 +141,10 @@ func TestContractV1MustHaveFields(t *testing.T) {
 			[]string{"citation_id", "source_file_path", "chunk_id", "line_start", "line_end", "confidence"})
 		assertMustHave(t, "MemoryItem", contractv1.MemoryItem{},
 			[]string{"memory_id", "agent_scope", "content_preview", "source_type", "source_ref", "created_at", "updated_at", "hit_count", "status"})
+		// task-6.1 v5 prereq：加 status 字段（running/succeeded/failed/cancelled）— PRD
+		// §Technical Approach EvalRun must-have 字段在 task-6.1 §3 / §5.3 明确列入
 		assertMustHave(t, "EvalRun", contractv1.EvalRun{},
-			[]string{"eval_run_id", "workspace_id", "config_snapshot", "started_at", "finished_at", "metrics", "case_results", "schema_version"})
+			[]string{"eval_run_id", "workspace_id", "status", "config_snapshot", "started_at", "finished_at", "metrics", "case_results", "schema_version"})
 		assertMustHave(t, "ObservabilityEvent", contractv1.ObservabilityEvent{},
 			[]string{"event_id", "event_type", "severity", "source", "message", "timestamp", "trace_id", "job_id"})
 	})
