@@ -265,7 +265,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 5.1 | memory | docs/specs/tasks/task-5.1-memory.md | Done | Phase5 #1 / 依赖 P2 |
 | 6.1 | eval | docs/specs/tasks/task-6.1-eval.md | Done | Phase6 #1 / 依赖 P2 |
 | 7.1 | coreadapter | docs/specs/tasks/task-7.1-coreadapter.md | Done | Phase7 #1 / 依赖 P3-6,1.2 |
-| 7.2 | observability | docs/specs/tasks/task-7.2-observability.md | Draft | Phase7 #2 / 依赖 7.1,2.2 |
+| 7.2 | observability | docs/specs/tasks/task-7.2-observability.md | Done | Phase7 #2 / 依赖 7.1,2.2 |
 | 7.3 | integration | docs/specs/tasks/task-7.3-integration.md | Draft | Phase7 #3 / 依赖 7.1,7.2 |
 
 > Worktree 列已删（旧 team tier 多 agent 预建 worktree 池约定不再适用 — solo-autonomous tier 下主 Agent 按需 per-task / per-chore 建 worktree，命名 `ContextForge-Console-wt-<scope>/`，详 AGENTS.md §1）。

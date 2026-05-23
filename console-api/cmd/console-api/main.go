@@ -112,7 +112,19 @@ func main() {
 	evalRunsStore := store.NewInMemoryEvalRunsStore()
 	evalSvc := eval.NewService(adapter, evalRunsStore, hub, evalCfg)
 
-	router := httpapi.NewRouter(adapter, cfg, token, hub, probe, jobsSvc, memSvc, evalSvc)
+	// task-7.2 §5.3 装配：observability Aggregator + AdapterIngestor 后台 goroutine
+	//   - Aggregator 订阅 Hub → 5 链路 rolling buffer (env CONSOLE_API_OBS_AGG_*)
+	//   - AdapterIngestor 调 adapter.StreamObservability → 注入 Hub（指数退避重连）
+	aggCfg, err := observability.LoadAggConfig()
+	if err != nil {
+		log.Fatalf("observability.LoadAggConfig: %v", err)
+	}
+	aggregator := observability.NewAggregator(hub, aggCfg)
+	go aggregator.Run(ctx)
+	ingestor := observability.NewAdapterIngestor(adapter, hub)
+	go ingestor.Run(ctx)
+
+	router := httpapi.NewRouter(adapter, cfg, token, hub, probe, jobsSvc, memSvc, evalSvc, aggregator)
 
 	// 显式 http.Server + ReadHeaderTimeout：避免 Slowloris 慢头攻击
 	// （ADR-005 secure-by-default；gin engine.Run 默认无超时）。

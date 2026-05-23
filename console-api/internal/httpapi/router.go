@@ -65,6 +65,7 @@ func NewRouter(
 	jobsSvc *jobs.Service,
 	memSvc *memory.Service,
 	evalSvc *eval.Service,
+	aggregator *observability.Aggregator,
 ) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
@@ -136,6 +137,15 @@ func NewRouter(
 	// 拦 POST → 403 当 Readonly=true。NewRouter 签名第六次扩 — task-1.3 §10 下游
 	// "Phase 2-6+ 在 BFF 骨架上挂载" 授权范围。详见 internal/eval/handler.go。
 	eval.RegisterRoutes(api, evalSvc)
+
+	// task-7.2 AC1-AC5：observability 聚合 + drilldown
+	//   - GET /observability/aggregated 返 5 链路 snapshot
+	//   - GET /observability/events?source=&severity=&since=&limit= 历史 rolling buffer
+	//   - POST /observability/drilldown 经 trace_id/job_id/citation_id 拉关联对象
+	// 不挂 ConfirmMiddleware（聚合 / drilldown 是 read，非破坏性）；SourceChunk
+	// 序列化前调 security.MaybeRedactPreview 清 chunk_text_preview（D5）。
+	// NewRouter 签名第七次扩 — task-1.3 §10 下游 "Phase 7+ 在骨架上挂载" 授权。
+	observability.RegisterAggregatedRoutes(api, adapter, secCfg, aggregator)
 
 	return r
 }
