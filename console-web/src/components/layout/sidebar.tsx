@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 const navItems = [
   { href: "/", label: "Dashboard" },
   { href: "/workspaces", label: "Workspaces" },
-  { href: "/index-jobs", label: "Index Jobs" },
+  { href: "/jobs", label: "Index Jobs" }, // task-3.2: 改 /index-jobs → /jobs（spec §3 + §5.3 路由约定）
   { href: "/search-lab", label: "Search Lab" },
   { href: "/memory-ops", label: "MemoryOps" },
   { href: "/eval-reports", label: "Eval Reports" },
