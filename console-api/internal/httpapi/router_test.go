@@ -16,6 +16,7 @@ import (
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter/contractv1"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/httpapi"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/jobs"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/memory"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/observability"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/security"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/store"
@@ -47,7 +48,12 @@ func newTestRouter(adapter coreadapter.CoreAdapter) *gin.Engine {
 	jobsStore := store.NewInMemoryJobsStore()
 	jobsCfg := &jobs.Config{ReconcileInterval: time.Hour, HeartbeatTTL: time.Minute}
 	jobsSvc := jobs.NewService(adapter, jobsStore, hub, jobsCfg)
-	return httpapi.NewRouter(adapter, &security.Config{}, testToken, hub, probe, jobsSvc)
+	// task-5.1 §5.3 第五次扩 memSvc：InMemoryMemoryOpsStore + memory.NewService
+	// 装配（router_test 只验路由装配一致性，不测 memory 业务逻辑 — 后者由
+	// internal/memory/memory_test 覆盖）。
+	memOpsStore := store.NewInMemoryMemoryOpsStore()
+	memSvc := memory.NewService(adapter, memOpsStore, hub)
+	return httpapi.NewRouter(adapter, &security.Config{}, testToken, hub, probe, jobsSvc, memSvc)
 }
 
 func doGET(t *testing.T, r *gin.Engine, path string) *httptest.ResponseRecorder {

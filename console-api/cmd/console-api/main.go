@@ -1,5 +1,5 @@
 // Command console-api 启动 ContextForge Console BFF（task-1.3 §5.3 + task-2.1
-// §5.3 + task-2.2 §5.3 + task-3.1 §5.3）。
+// §5.3 + task-2.2 §5.3 + task-3.1 §5.3 + task-3.2 §5.3 + task-5.1 §5.3）。
 //
 // Phase 1 注入 coreadapter.MockAdapter（ADR-006 D6：无真实 Core 时的并行开发
 // 替身；真实 HTTP/gRPC/CLI Adapter 见 task-7.1）。BFF 仅编排，所有 Core 访问
@@ -24,9 +24,17 @@
 //  10. jobs.NewReconciler(svc) — 后台对账 + 心跳 TTL
 //  11. go reconciler.Run(ctx) — 后台 goroutine 跑 reconcile loop
 //
+// task-5.1 装配（D5 二次确认 + D3 schema_version）：
+//  12. store.NewInMemoryMemoryOpsStore — v1.0 进程内单例 fallback（task-1.4 PG
+//      pool 暴露后切 pgxMemoryOpsStore v1.x；migration 0003_memory_ops.{up,down}.sql
+//      已就位）
+//  13. memory.NewService(adapter, memOpsStore, hub) — memory 治理服务（list /
+//      get / pin / deprecate / soft-delete / history；deprecate / soft-delete
+//      handler 挂 ConfirmMiddleware 双因子；schema_version="v1" 显式注入）
+//
 // 装配尾（task-1.3 同款）：
-//  12. httpapi.NewRouter — 注入 adapter/cfg/token/hub/probe/jobsSvc 装配中间件链 + 路由
-//  13. http.Server{Addr: cfg.BindAddr} — 启动监听；前置打印 "listening on <addr>"
+//  14. httpapi.NewRouter — 注入 adapter/cfg/token/hub/probe/jobsSvc/memSvc 装配中间件链 + 路由
+//  15. http.Server{Addr: cfg.BindAddr} — 启动监听；前置打印 "listening on <addr>"
 //      以便 phase-2/3 §6 smoke 跨平台 grep 验证绑定地址
 package main
 
@@ -39,6 +47,7 @@ import (
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/httpapi"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/jobs"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/memory"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/observability"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/security"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/store"
@@ -77,7 +86,12 @@ func main() {
 	reconciler := jobs.NewReconciler(jobsSvc)
 	go reconciler.Run(ctx)
 
-	router := httpapi.NewRouter(adapter, cfg, token, hub, probe, jobsSvc)
+	// task-5.1 §5.3 装配：memory 治理服务 + InMemoryMemoryOpsStore（v1.0 fallback；
+	// migration 0003_memory_ops.{up,down}.sql 已就位，切 pgxMemoryOpsStore 留 v1.x）。
+	memOpsStore := store.NewInMemoryMemoryOpsStore()
+	memSvc := memory.NewService(adapter, memOpsStore, hub)
+
+	router := httpapi.NewRouter(adapter, cfg, token, hub, probe, jobsSvc, memSvc)
 
 	// 显式 http.Server + ReadHeaderTimeout：避免 Slowloris 慢头攻击
 	// （ADR-005 secure-by-default；gin engine.Run 默认无超时）。
