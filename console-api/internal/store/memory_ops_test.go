@@ -46,6 +46,35 @@ func TestInMemoryMemoryOpsStore_RecordAndGetByID(t *testing.T) {
 	}
 }
 
+// TEST-store-memory_ops.4 (reviewer PR #47 n-8 fix): Record 防御兜底 — caller 忘记
+// 设 SchemaVersion 时，store.Record 自动填 "v1"，对齐 jobs 表 migration `DEFAULT 'v1'`
+// 同款约定（防未来其他 caller 忘字段破 AC5）。
+func TestInMemoryMemoryOpsStore_RecordSchemaVersionDefault(t *testing.T) {
+	s := store.NewInMemoryMemoryOpsStore()
+	ctx := context.Background()
+
+	rec := store.MemoryOpRecord{
+		ID:        "memop-no-sv",
+		MemoryID:  "mem-1",
+		OpType:    "pin",
+		Actor:     "console-local",
+		CreatedAt: time.Now(),
+		// SchemaVersion intentionally empty — store must default to "v1"
+		Metadata: map[string]any{},
+	}
+	if err := s.Record(ctx, rec); err != nil {
+		t.Fatalf("Record err: %v", err)
+	}
+
+	got, err := s.GetByID(ctx, "memop-no-sv")
+	if err != nil {
+		t.Fatalf("GetByID err: %v", err)
+	}
+	if got.SchemaVersion != "v1" {
+		t.Fatalf("SchemaVersion=%q want v1 (store should default empty → v1)", got.SchemaVersion)
+	}
+}
+
 // TEST-5.1-store-2: GetByID 不存在返 ErrMemoryOpNotFound。
 func TestInMemoryMemoryOpsStore_NotFound(t *testing.T) {
 	s := store.NewInMemoryMemoryOpsStore()

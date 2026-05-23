@@ -419,6 +419,16 @@ func TestHandlerListAndGet(t *testing.T) {
 			t.Fatalf("code=%d body=%s", w.Code, w.Body.String())
 		}
 	})
+
+	// SCEN-5.1.2c / reviewer PR #47 m-1 fix — getHandler not-found → 404
+	t.Run("TEST-5.1.2c: GET /memory/mem-not-exist → 404 not 502 (reviewer m-1)", func(t *testing.T) {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/memory/mem-not-exist", nil)
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("code=%d want 404 (not-found memory 应映射 404 而非 502); body=%s", w.Code, w.Body.String())
+		}
+	})
 }
 
 // ────────── TEST-5.1.5 (AC5) operation history schema_version + history endpoint ──────────
@@ -508,6 +518,37 @@ func TestListOperationHistory(t *testing.T) {
 			if op.SchemaVersion != "v1" {
 				t.Errorf("op %s schema_version=%q want v1", op.ID, op.SchemaVersion)
 			}
+		}
+	})
+
+	// SCEN-5.1.5g / reviewer PR #47 n-6 fix — history query parse 失败 → 400 而非静默 swallow
+	t.Run("TEST-5.1.5g: GET /memory-ops/history?since=invalid-date → 400 (reviewer n-6)", func(t *testing.T) {
+		r := setupRouterForHandler(t, svc)
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/memory-ops/history?since=invalid-date", nil)
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("code=%d want 400 (since 解析失败应返 400 而非静默 swallow); body=%s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("TEST-5.1.5g-until: GET /memory-ops/history?until=bad → 400", func(t *testing.T) {
+		r := setupRouterForHandler(t, svc)
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/memory-ops/history?until=bad", nil)
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("code=%d want 400 (until 解析失败应返 400)", w.Code)
+		}
+	})
+
+	t.Run("TEST-5.1.5g-limit: GET /memory-ops/history?limit=NaN → 400", func(t *testing.T) {
+		r := setupRouterForHandler(t, svc)
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/memory-ops/history?limit=NaN", nil)
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("code=%d want 400 (limit 解析失败应返 400)", w.Code)
 		}
 	})
 }
