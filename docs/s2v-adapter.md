@@ -184,7 +184,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 |---|---|---|
 | ≥ 阈值 | ✅ 直接通过 | — |
 | 差距 ≤ 2 行 | 检查 Uncovered → 补**真实** TEST-X.Y.Z（标新 ID 跟追踪表对齐）| ❌ `expect(true).toBe(true)` 凑数；❌ `/* istanbul ignore */` 跳过 |
-| 差距 > 2 行 / 路径无法测试 | 走 §卡住协议（AGENTS.md §8 / s2v §8）→ 主 agent 决策 | ❌ 自行修改 task spec 阈值（违反 R5 / R6 — 视 tier 而定） |
+| 差距 > 2 行 / 路径无法测试 | 走 §卡住协议（AGENTS.md §8 / s2v §8）→ 主 Agent 决策 | ❌ 自行修改 task spec 阈值（违反 R5 / R6 — 视 tier 而定） |
 
 ---
 

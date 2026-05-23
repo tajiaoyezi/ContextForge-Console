@@ -81,7 +81,7 @@ source docs/s2v/scripts/lib/verify.sh
 | `s2v_verify_full "<keys>"` | 跑全套；空列表 / 缺 unit-test 自动 hard-fail |
 | `s2v_read_status <task-spec>` | 读 task spec 顶部 `**Status**:` 字段（多词如 "In Progress" 不被截断）|
 | `s2v_preflight_input <path>` | 输入路径形态校验（绝对路径 / ./ 前缀 / 非 docs/specs/tasks/ 拒绝）|
-| `s2v_preflight_ready <task-spec>` | Ready Gate 全套；rc=0 OK / rc=1 Draft（本档 §4.5：STOP，通知主 agent/用户审后改 Ready）/ rc=2 硬 STOP |
+| `s2v_preflight_ready <task-spec>` | Ready Gate 全套；rc=0 OK / rc=1 Draft（本档 §4.5：STOP，通知主 Agent/用户审后改 Ready）/ rc=2 硬 STOP |
 
 完整说明 + self-test：见 `docs/s2v/scripts/README.md`。
 
@@ -142,14 +142,14 @@ Phase 1 (foundation) → Phase 2 (platform-baseline) → { Phase 3 workspace-ind
 
 ### R1.1 · 主 repo HEAD lock 在 master（implementation 必须走 worktree）
 
-**主 repo `git branch --show-current` 必须恒等于主干名**（本项目 `master`）。任何 implementation / chore / spec / AGENTS / adapter / docs / ADR / 测试编辑等**写操作**，**主 agent 不得在主 repo 上 checkout feat/chore 分支后直接做**，必须先拉 worktree：
+**主 repo `git branch --show-current` 必须恒等于主干名**（本项目 `master`）。任何 implementation / chore / spec / AGENTS / adapter / docs / ADR / 测试编辑等**写操作**，**主 Agent 不得在主 repo 上 checkout feat/chore 分支后直接做**，必须先拉 worktree：
 
 ```bash
-# 主 agent 改 spec / chore / AGENTS.md / docs 等任何写操作（不区分大小）：
+# 主 Agent 改 spec / chore / AGENTS.md / docs 等任何写操作（不区分大小）：
 git worktree add ../<repo>-wt-<scope-name> -b <branch-name>   # 例 -b chore/<X>
 cd ../<repo>-wt-<scope-name>                                  # 进入新 worktree（物理隔离）
 # 在这里 edit / commit / push / 开 PR
-# 主 agent 回到主 repo 做 merge --no-ff
+# 主 Agent 回到主 repo 做 merge --no-ff
 cd ../<repo>
 git merge --no-ff <branch-name> ...
 git worktree remove ../<repo>-wt-<scope-name>
@@ -167,7 +167,7 @@ git worktree remove ../<repo>-wt-<scope-name>
 - 强制 worktree 让"实施工作"与"协调工作"在物理上分离，避免角色混淆
 - 配合 R4（同一 worktree 只能 1 agent 写）+ R6（PR-only）形成完整隔离
 
-> ⚠️ **历史警示**：2026-05-21 task-1.5 PR #3 收尾 rebase + chore PR #6 Zone.Identifier 清理期间，主 agent 曾在主 repo 直接 checkout 分支 + commit + push（R6 字面允许但违 §1 设计），导致主 repo HEAD 一度漂离 master。R1.1 即为此事件后立的强化条款。
+> ⚠️ **历史警示**：2026-05-21 task-1.5 PR #3 收尾 rebase + chore PR #6 Zone.Identifier 清理期间，主 Agent 曾在主 repo 直接 checkout 分支 + commit + push（R6 字面允许但违 §1 设计），导致主 repo HEAD 一度漂离 master。R1.1 即为此事件后立的强化条款。
 
 ### R2 · 启动其他 agent 前，自己 worktree 必须 clean
 
@@ -193,7 +193,7 @@ grep -qE "^\[${EXPECTED} " /tmp/c.txt || {
 
 实施前必须在 `<task-spec-pattern>` 中找到对应 task spec。
 - **找到** → 严格按 spec 的 AC / Behavior Contract / Traceability / Verification Plan 执行
-- **找不到** → 立刻停下，找主 agent 用 `/s2v-add task <name>` 生成。**禁止自创 task spec**
+- **找不到** → 立刻停下，找主 Agent 用 `/s2v-add task <name>` 生成。**禁止自创 task spec**
 
 ### R6 · 主 Agent 只能通过 PR 合入 master
 
@@ -223,7 +223,7 @@ grep -qE "^\[${EXPECTED} " /tmp/c.txt || {
 | 主 Agent 在 worktree 同步 master | `git fetch origin && git rebase origin/master` | `git rebase master`（worktree 共享 .git）|
 | 主 Agent 完成产出 | `git push -u origin <branch>` + `gh pr create` | 写 `READY-FOR-MERGE-task-X.Y.md` + commit + 主 Agent 自审 |
 | 主 Agent 拉 PR branch | 已在本地 worktree（无需 fetch PR head） | 本地分支已存在 |
-| 主 agent merge | `git merge --no-ff feat/X` + `git push origin main` | `git merge --no-ff feat/X`（无 push）|
+| 主 Agent merge | `git merge --no-ff feat/X` + `git push origin main` | `git merge --no-ff feat/X`（无 push）|
 | 通知 worktree rebase | comment + GitHub UI | §4.1 STATUS-MAIN.md + 用户转达 |
 
 #### R6.2 · 生效起点
@@ -313,7 +313,7 @@ TASK_SPEC="<task-spec-path>"   # agent 替换为 docs/specs/tasks/task-X.Y-<name
 s2v_preflight_ready "$TASK_SPEC"
 case $? in
   0) : ;;                        # Ready / In Progress，可进 RED
-  1) echo "🛑 STOP: $TASK_SPEC Status=Draft — 通知主 agent / 用户审 §3 Scope / §5 Behavior Contract / §6 AC，把 Status 改成 Ready 再来"
+  1) echo "🛑 STOP: $TASK_SPEC Status=Draft — 通知主 Agent / 用户审 §3 Scope / §5 Behavior Contract / §6 AC，把 Status 改成 Ready 再来"
      exit 1 ;;
   *) exit 2 ;;                   # 硬性 STOP（§6 AC 空 / §7 无 SCEN-TEST / 非法 Status / 残留 <TBD-by-user> — 详因已写 stderr）
 esac
@@ -359,7 +359,7 @@ if git remote -v | grep -q "^origin"; then
   git push -u origin "$EXPECTED_BRANCH"
 fi
 
-# 7. 通知主 agent
+# 7. 通知主 Agent
 #    有 remote：开 PR（与 references/r6-pr-protocol.md 同款）
 #      gh pr create --base main --title "task-<X.Y>: <一句话>" \
 #        --body "实现 task-<X.Y>，详见 docs/specs/tasks/task-<X.Y>-*.md"
@@ -369,9 +369,9 @@ fi
 
 ---
 
-## 4. PR 合入流程（PR-only，主 agent 跑 phase smoke gate）
+## 4. PR 合入流程（PR-only，主 Agent 跑 phase smoke gate）
 
-合并 PR 由仅主 agent 在主 repo 执行。任何 PR 合入 main 前必须通过以下 5 步 gate：
+合并 PR 由仅主 Agent 在主 repo 执行。任何 PR 合入 main 前必须通过以下 5 步 gate：
 
 ```bash
 cd "<main-repo-path>"   # agent 替换为主 repo 真实路径
@@ -718,7 +718,7 @@ git push origin "${WRONG}":"backup/${WRONG}-mismatch-$(date +%s)" || \
 # 2. tag 一份本地备份（不依赖 remote）
 git tag "backup/${WRONG}-mismatch-${WRONG_HASH:0:7}" "${WRONG_HASH}"
 
-# 3. 写 BLOCKED-branch-mismatch.md 给主 agent / 用户看
+# 3. 写 BLOCKED-branch-mismatch.md 给主 Agent / 用户看
 cat > BLOCKED-branch-mismatch.md << EOF
 # 分支错位事故
 
@@ -782,13 +782,13 @@ git push -u origin "${EXPECTED}"
 2. 在 worktree 内手动解冲突（或 AskUserQuestion 求决策）
 3. 解决后 `git rm BLOCKED-rebase.md` + commit + 接力
 
-### 场景 C · 新增 worktree（仅主 agent）
+### 场景 C · 新增 worktree（仅主 Agent）
 
 ```bash
-# phase 级（主 agent 手动建）：
+# phase 级（主 Agent 手动建）：
 git branch "feat/<phase-name>"
 git worktree add "../<repo>-wt-<phase-name>" "feat/<phase-name>"
-# task 级 worktree 由 /s2v-implement 步 4.B 自动建（../<repo>-wt-task-<X.Y> + feat/task-<X.Y>-<name>）— 主 agent 通常无需手动建
+# task 级 worktree 由 /s2v-implement 步 4.B 自动建（../<repo>-wt-task-<X.Y> + feat/task-<X.Y>-<name>）— 主 Agent 通常无需手动建
 ```
 
 ### 场景 D · 卡住 / AC 持续红 → 见 §8
@@ -835,7 +835,7 @@ git worktree list
    ## 当前假设
    - 我认为根因可能是 X，证据是 Y
 
-   ## 主 agent 决策需求
+   ## 主 Agent 决策需求
    - 选项 A: 修改 spec（具体改哪行）
    - 选项 B: 给一个提示让我继续
    - 选项 C: Waive 该 AC（按 s2v §12.3 五项填写）
@@ -847,7 +847,7 @@ git worktree list
 
 3. `git add BLOCKED-task-<X.Y>.md && git commit -m "blocked(<scope>): task-<X.Y> AC<N> 求助"`
 4. push branch + 在 PR 标 `[BLOCKED]`（或在 PR title 加前缀）
-5. 退出 worktree，等主 agent 决策
+5. 退出 worktree，等主 Agent 决策
 
 ### 主 Agent 自决策路径
 
@@ -869,12 +869,12 @@ git worktree list
     - 原因：<技术 / 业务 / 时间>
     - 替代验证：<命令 / 手工 checklist>
     - 补齐条件：<何时 / 触发条件>
-    - 负责人：<主 agent / 用户 / 关联 ADR / Issue 链接>
+    - 负责人：<主 Agent / 用户 / 关联 ADR / Issue 链接>
 ```
 
 > Gate 4 检测到 task spec 顶部 Status = Waived 但 §10 缺 "Waiver 登记" 子项 → BLOCK。详见 standard.md §10 / §12.3。
 >
-> ⚠️ **Waive 还须规范化 §10 其余 6 项**（Gate 4 door 1「6 项字段全检」+ door 2「占位拒绝」**无条件先于** Waiver 专用 door 执行，不因 Status=Waived 豁免）。不可达 AC 被 Waive 的 task 通常**从未实施**，§10 仍是 init/add 占位 → 若只加 Waiver 登记就 commit，Gate 4 会在 door 1（缺『完成日期』）即 BLOCK，永远到不了 Waiver 校验。Waive 时主 agent 必须同时：
+> ⚠️ **Waive 还须规范化 §10 其余 6 项**（Gate 4 door 1「6 项字段全检」+ door 2「占位拒绝」**无条件先于** Waiver 专用 door 执行，不因 Status=Waived 豁免）。不可达 AC 被 Waive 的 task 通常**从未实施**，§10 仍是 init/add 占位 → 若只加 Waiver 登记就 commit，Gate 4 会在 door 1（缺『完成日期』）即 BLOCK，永远到不了 Waiver 校验。Waive 时主 Agent 必须同时：
 > - **完成日期** → 填 Waive 当天日期（YYYY-MM-DD）
 > - **改动文件 / commit 列表 / §9 Verification 结果 / 剩余风险 / 下游 task 影响** → 未实施填字面量 `无（已 Waive，未实施）`；部分实施填实际值
 > - **清除所有 `<TBD-after-impl>` / `<...>` 占位**（door 2 见占位即 BLOCK）
@@ -897,7 +897,7 @@ git worktree list
    ```markdown
    # SPEC-DRIFT — task-<X.Y> `<module>`
 
-   > 状态：**待主 agent 裁决**
+   > 状态：**待主 Agent 裁决**
 
    ## 漂移点
    - <field>: <原文> → 建议 <修改>
@@ -906,8 +906,8 @@ git worktree list
    - 上游 / 下游 / 自身：<具体影响>
 
    ## 建议处理
-   - 选项 A: 主 agent 改 spec（具体改哪行）
-   - 选项 B: 主 agent 给提示，主 Agent 在现有 spec 下变通
+   - 选项 A: 主 Agent 改 spec（具体改哪行）
+   - 选项 B: 主 Agent 给提示，主 Agent 在现有 spec 下变通
    - 选项 C: 撤项（task spec 该字段不变，建议方向不采纳）
    ```
 
@@ -919,7 +919,7 @@ git worktree list
 | 决策 | 主 Agent 动作 |
 |---|---|
 | 选项 A 改 spec | 切独立 worktree `<repo>-wt-chore-spec-fix-task-<X.Y>` + `chore/spec-fix-task-<X.Y>` branch（R1.1）→ 改 task spec → 自 PR 自 merge → 回 task worktree rebase → **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit** + 接力 |
-| 选项 B 给自己提示 | 在 SPEC-DRIFT.md 末尾追加"自决变通方案"段 + commit → **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit**（变通理由已落 commit message 作审计） + 接力 |
+| 选项 B 自决变通 | 在 SPEC-DRIFT.md 末尾追加"自决变通方案"段说明理由 + commit → **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit**（变通理由已落 commit message 作审计） + 接力 |
 | 选项 C 撤项 | 在 SPEC-DRIFT.md 末尾追加"撤项理由"段 + commit → **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit**（撤项理由已落 commit message） + 按现有 spec 实施 |
 | 选项 D 求用户 | AskUserQuestion 列三选项 + 业务影响 → 按用户裁决执行 A/B/C |
 
