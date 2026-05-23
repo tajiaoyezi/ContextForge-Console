@@ -253,12 +253,23 @@ Contract v1 字段分为 `must-have` / `should-have` / `optional`。`must-have` 
 
 > ≥ 1 项。零 open question 通常是危险信号 — 说明思考还没到位。
 
-- [ ] **Contract v1 定稿主导权与节奏**：谁主导 Core Integration Contract v1 定稿、与 Core 团队对齐节奏如何；需要 PM / Core owner 确认。
+- [x] **Contract v1 定稿主导权与节奏**：谁主导 Core Integration Contract v1 定稿、与 Core 团队对齐节奏如何；需要 PM / Core owner 确认。
+  - **收口（2026-05-23，chore/draft-spec-batch PR #51）**：owner = `tajiaoyezi`（项目所有者）；与 Core 团队对齐节奏 = **每 phase 收尾前同步一次 must-have 字段语义**（phase-3 / 4 / 5 / 6 / 7 各自 §6 end-to-end smoke 跑通后 ping Core team review；phase-7 task-7.3 conformance suite 跑过真实 Core 是最终验收关）。破坏性变更走 Contract v2（D8 / task-7.1 AC3 已落），不强升 v1。
 - [ ] **反对者抵制缓解需调研**：CLI 死忠 / 已有 LLMOps 平台团队“重复建设”质疑 / 安全团队顾虑的缓解策略需 PM / UR 调研验证；该项属于业务/产品层风险，登记为开放问题而非技术风险。
 - [ ] **可视化字段齐备性**：retrieval trace / agent scope / citation / rerank 前后排名 / chunk offset 等 Console 可视化所需字段，Core 是否齐备，需与 Core owner 核对 Contract v1 字段。
-- [ ] **Eval 指标口径**：eval run 指标口径（recall@k / precision / 自定义）由 Core Eval 定义；Console v1.0 默认对比最近 5 次 run，但指标定义与用例级 diff 粒度仍需 Core owner 确认。
-- [ ] **Memory 治理数据策略**：memory operation record 的保留期、soft delete 是否可恢复、hard delete 是否允许开启，需与 Core owner 和安全相关方确认。
-- [ ] **Core 连接认证方式**：Console BFF 与真实 Core HTTP/gRPC Server 之间是否需要 token/mTLS/API key，v1.0 是否仅支持本地可信网络，需在 Phase 7 前确认。
+- [x] **Eval 指标口径**：eval run 指标口径（recall@k / precision / 自定义）由 Core Eval 定义；Console v1.0 默认对比最近 5 次 run，但指标定义与用例级 diff 粒度仍需 Core owner 确认。
+  - **收口（2026-05-23，chore/draft-spec-batch PR #51）**：
+    - **指标定义**：Console v1.0 **不强约束 metric 名集**——直接渲染 Core 返的 `EvalRun.metrics map[string]float64`（任意 key），按 key 字典序排表 + 跨 run delta；不假设 recall@k / precision 必存在（缺失时 row 显 `—`）
+    - **N 值**：默认 5 / 上限 50 / 经 env `CONSOLE_API_EVAL_DEFAULT_RECENT_N` + `..._MAX_RECENT_N` 配（task-6.1 §5.3 Config struct 已落）
+    - **用例级 diff 粒度**：以 `case_id` 作 matching key；比较 `score` / `passed` / `actual_chunks` 三字段；regression（baseline pass → compare fail）+ fix（baseline fail → compare pass）+ stable（同 pass/fail，列计数不列详情）三类（task-6.1 §5.3 BuildComparison 已落）
+- [x] **Memory 治理数据策略**：memory operation record 的保留期、soft delete 是否可恢复、hard delete 是否允许开启，需与 Core owner 和安全相关方确认。
+  - **收口（2026-05-23，phase-5 task-5.1 实施完成）**：v1.0 默认**仅 soft delete**（30 天 TTL 由 Core enforce，Console 只 publish event）；hard delete 留 v1.x 需 env `CONSOLE_API_MEMORY_HARD_DELETE_ENABLED=true` + 再次 ConfirmMiddleware 显式开启；memory_ops 表保留全量（即使 memory 本身 soft-delete）+ `schema_version='v1'` 字段（task-5.1 §5.3 已落）。
+- [x] **Core 连接认证方式**：Console BFF 与真实 Core HTTP/gRPC Server 之间是否需要 token/mTLS/API key，v1.0 是否仅支持本地可信网络，需在 Phase 7 前确认。
+  - **收口（2026-05-23，chore/draft-spec-batch PR #51 / 触发 task-7.1 Ready Gate）**：
+    - **默认**：**trusted-network 模式**（env `CONSOLE_API_CORE_AUTH_MODE=trusted-network` 默认值）— 适用 v1.0 PRD §Constraints "默认运行在开发者本机或 Docker Compose 本地网络"场景；console-api `127.0.0.1` bind + Core 同机/同网，无外部威胁面
+    - **可选**：**token-based**（env `CONSOLE_API_CORE_AUTH_MODE=token` + `CONSOLE_API_CORE_AUTH_TOKEN`）— Console BFF 调真 Core 时 HTTP Adapter 注入 `Authorization: Bearer <token>` header / gRPC Adapter 经 `grpc.WithPerRPCCredentials` 注入；适用 docker-compose 网络外访问 / 准生产场景
+    - **v1.x 保留**：**mTLS**（env `..._MODE=mtls` + cert/key/ca path） — 高安全场景；v1.0 留接口字段位（task-7.1 §5.3 Config struct 已落 MTLSCertPath/KeyPath/CAPath），不实施 enforce 链路
+    - **不外发遥测**：token / cert / 网络配置全部本地 env，符合 PRD §Constraints 安全 + §Success Metrics 反指标
 
 ---
 
