@@ -320,6 +320,8 @@ URL=http://127.0.0.1:8080/api/v1/search
   - d9d07c8 test(search): 加 TEST-4.2.1~4.2.5 RED — trace handler + RetrievalTrace Zod + VirtualResultList + RerankRankBadge
   - 12f4069 feat(search): GREEN — trace handler + adapter v4 prereq + 4 新组件 + VirtualResultList + 扩 SearchResultCard + bench 脚本 覆盖 AC1-AC5
   - 4be5155 drift(search): 闭环 SPEC-DRIFT-task-4.2.md — adapter v4 prereq 自决变通 B 已落地
+  - 6661b9c docs(spec): 回填 task-4.2 §10 + Status → Done + adapter 索引同步 + git rm NEEDS-DEP
+  - 96a2ab4 fix(search): reviewer PR #53 backlog — 3 Major + 2 Minor + 2 Nit (Next.js 15 params + BDD scenarios 填实 + previewEnabled prop + 非确定性测试 skip + bench sort -n + regex 简化 + Monaco SPEC-DRIFT 注)
 - **§9 Verification 结果**：
   - install: ✅（bash tools/s2v-install.sh — `@tanstack/react-virtual ^3.13.25` 已 lock）
   - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet ./... 0 issue + tsc --noEmit 0 error）
