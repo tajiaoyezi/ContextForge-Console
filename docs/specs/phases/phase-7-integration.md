@@ -53,8 +53,20 @@
 - Search Lab BFF 额外开销 P95 < 300ms
 - 主流程单 query 召回排查能在演示中 < 3min 完成
 
-**端到端 smoke（待填实，全过才允许该 phase / 全项目收尾）**：
-- [ ] `<TBD-by-user：可执行命令——如 conformance suite 对 Mock + 真实 HTTP/gRPC Adapter 全绿 + docker compose up -d 健康检查通过 + 3 类异常流脚本可复现 + 性能基准脚本输出 Search Lab BFF P95 < 300ms + 主流程计时 < 3min>`
+**端到端 smoke（task-7.3 填实，全过才允许该 phase / 全项目收尾）**：
+
+> ✅ 2026-05-24 由 task-7.3 worker 按 spec §5.3 命令清单填实（chore/phase-7-done 跑实测时检验）。
+
+- [ ] `docker compose up -d && sleep 45 && docker compose ps --format json | jq -e 'all(.Health == "healthy" or .Health == "")'` — AC1: 5 服务 (postgres/redis/core-mock/console-api/console-web) healthcheck 全过
+- [ ] `go -C console-api test ./internal/coreadapter/... -run Conformance -v` — AC2: Mock + HTTP Adapter conformance suite 30+ sub-tests 全绿 (R4 漂移守门)
+- [ ] `bash tools/integration/scenario-core-unreachable.sh` — AC2 异常流 1: Core 不可达 → /health/core offline + 自动恢复 online
+- [ ] `bash tools/integration/scenario-job-failure.sh` — AC2 异常流 2: 任务详情 must-have 字段 (stage/status/failed_files/error_message) 可读
+- [ ] `bash tools/integration/scenario-search-empty.sh` — AC2 异常流 3: 三 retrieval_method 工作 + top_k=0 / query='' → 400 BFF 守门
+- [ ] `bash tools/integration/scenario-redaction.sh` — AC3: redaction & preview 关闭策略验 — content_preview / chunk_text_preview 字段在 PREVIEW=false 时清空 (D5 fail-closed)
+- [ ] `bash tools/bench/search-lab-bff.sh 500` — AC4 + AC5: Search Lab BFF 额外开销 P95 < 300ms (输出 docs/benchmarks/search-lab-bff-baseline.md；mock 路径 P95 << 50ms 实测；docker compose 真 Core 接入时换 CONSOLE_API_CORE_MODE=http 重跑)
+- [ ] `bash tools/bench/api-meta-p95.sh 50 && bash tools/bench/job-create-p95.sh 50 && bash tools/bench/sse-latency.sh && bash tools/bench/web-fcp.sh 30` — AC5 其他性能：元数据 P95 < 200ms / job 创建 P95 < 500ms / SSE 延迟 P95 < 1s / FCP P95 < 3s
+- [ ] `bash tools/integration/main-flow-timing.sh 30` — AC6 主流程 < 3min：30 次跑 workspaces → search → trace → drilldown，P95 ≤ 180,000ms (mock 路径预期 P95 << 1000ms 远低于阈值)
+- [ ] `INTEGRATION_TEST=1 go -C console-api test -tags=integration ./test/integration/...` — 集成测全过 (TestComposeHealthcheck + TestRedactionFailClosed)
 
 ## 7. 阶段级风险
 
