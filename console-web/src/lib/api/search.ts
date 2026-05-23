@@ -45,7 +45,7 @@ export const SearchRequestSchema = z.object({
   workspace_id: z.string().min(1, "请选择 workspace"),
   agent_scope: z.string().optional(),
   retrieval_method: z.enum(["vector", "keyword", "hybrid"]),
-  top_k: z.number().int().min(1).max(50).default(10),
+  top_k: z.number().int().min(1).max(2000).default(10),
   config_snapshot: z.record(z.unknown()).default({}),
 });
 export type SearchRequest = z.infer<typeof SearchRequestSchema>;

@@ -132,13 +132,23 @@ describe("SearchRequestSchema (task-4.1 / AC1 / AC2)", () => {
     expect(r.success).toBe(false);
   });
 
-  it("TEST-4.1.1c: top_k > 50 失败", () => {
+  it("TEST-4.1.1c: top_k > 2000 失败（phase-4-done chore：4.2 虚拟滚动需上限 ≤2000）", () => {
     const r = SearchRequestSchema.safeParse({
       query: "h",
       workspace_id: "w",
       retrieval_method: "hybrid",
-      top_k: 51,
+      top_k: 2001,
     });
     expect(r.success).toBe(false);
+  });
+
+  it("TEST-4.1.1d: top_k=1000 通过（task-4.2 VirtualResultList 演示）", () => {
+    const r = SearchRequestSchema.safeParse({
+      query: "h",
+      workspace_id: "w",
+      retrieval_method: "hybrid",
+      top_k: 1000,
+    });
+    expect(r.success).toBe(true);
   });
 });

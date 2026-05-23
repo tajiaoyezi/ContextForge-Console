@@ -32,14 +32,15 @@ import (
 )
 
 // searchRequestBody 镜像 contractv1.SearchRequest must-have 字段。RetrievalMethod
-// 必须在 vector/keyword/hybrid 内；TopK ∈ [1, 50]（PRD §Implementation Phases
-// Phase 4 验收 + task-4.1 §5.3 Zod 同款约束 — 前后端一致）。
+// 必须在 vector/keyword/hybrid 内；TopK ∈ [1, 2000]（task-4.1 原稿 max=50；task-4.2
+// §3 + phase-4 §6 smoke step 2 需 top_k=1000 演示 VirtualResultList 虚拟滚动 →
+// chore/phase-4-done 提升上限对齐 task-4.2 — 详本 PR commit message）。
 type searchRequestBody struct {
 	Query           string         `json:"query" binding:"required,min=1,max=2048"`
 	WorkspaceID     string         `json:"workspace_id" binding:"required,min=1"`
 	AgentScope      string         `json:"agent_scope"`
 	RetrievalMethod string         `json:"retrieval_method" binding:"required,oneof=vector keyword hybrid"`
-	TopK            int            `json:"top_k" binding:"required,min=1,max=50"`
+	TopK            int            `json:"top_k" binding:"required,min=1,max=2000"`
 	ConfigSnapshot  map[string]any `json:"config_snapshot"`
 }
 
