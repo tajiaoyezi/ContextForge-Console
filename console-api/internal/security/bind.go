@@ -15,6 +15,12 @@
 //   - confirm.go         : ConfirmMiddleware（X-Confirm + ?confirm= 双因子）
 package security
 
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
 // Config 是 console-api 的安全配置（§5.3 task-2.1 struct）。由 LoadConfig() 从
 // env 加载，secure-by-default 默认值由 LoadConfig 保证。
 type Config struct {
@@ -28,10 +34,97 @@ type Config struct {
 	BasicAuthPass      string   // 同上
 }
 
-// LoadConfig 从 env 加载安全配置（§5.3 / AC1）：BindAddr 默认 127.0.0.1:8080，
-// 非 localhost 绑定时 stderr 警告；其余字段从对应 env 读 + secure-by-default 默认。
+const (
+	envBindAddr           = "CONSOLE_API_ADDR"
+	envTokenPath          = "CONSOLE_API_TOKEN_PATH"
+	envReadonly           = "CONSOLE_API_READONLY"
+	envPreview            = "CONSOLE_API_PREVIEW"
+	envCORSOrigins        = "CONSOLE_API_CORS_ORIGINS"
+	envWorkspaceAllowlist = "CONSOLE_API_WORKSPACE_ALLOWLIST"
+	envBasicAuthUser      = "CONSOLE_API_BASIC_AUTH_USER"
+	envBasicAuthPass      = "CONSOLE_API_BASIC_AUTH_PASS"
+
+	defaultBindAddr = "127.0.0.1:8080"
+)
+
+// LoadConfig 从 env 加载安全配置，带 secure-by-default 默认（§5.3 / AC1）：
+//   - BindAddr 默认 127.0.0.1:8080；非 localhost 绑定时 stderr 警告
+//   - Readonly 默认 false
+//   - PreviewEnabled 默认 false（preview 默认关 — fail-closed）
+//   - CORSOrigins 默认 nil（deny-all）
+//   - WorkspaceAllowlist 默认 nil（allow-all，单用户本地默认信任本机 FS）
 //
-// RED skeleton: 待 GREEN 阶段实现 env 读取 + secure-by-default 默认 + 警告日志。
+// TokenPath 默认空（由 token.go::resolveTokenPath 走 XDG/Home fallback 解析）；
+// 测试时可通过 env CONSOLE_API_TOKEN_PATH 覆盖以隔离 HOME。
 func LoadConfig() (*Config, error) {
-	panic("security.LoadConfig: not implemented (RED skeleton — see GREEN commit)")
+	cfg := &Config{
+		BindAddr:           getenvDefault(envBindAddr, defaultBindAddr),
+		TokenPath:          os.Getenv(envTokenPath),
+		Readonly:           parseBoolEnv(envReadonly),
+		PreviewEnabled:     parseBoolEnv(envPreview),
+		CORSOrigins:        splitColonList(os.Getenv(envCORSOrigins)),
+		WorkspaceAllowlist: splitColonList(os.Getenv(envWorkspaceAllowlist)),
+		BasicAuthUser:      os.Getenv(envBasicAuthUser),
+		BasicAuthPass:      os.Getenv(envBasicAuthPass),
+	}
+
+	if !isLocalhostBind(cfg.BindAddr) {
+		fmt.Fprintf(os.Stderr,
+			"[security] WARNING: %s=%q is not a localhost bind — secure-by-default expects 127.0.0.1 / localhost binding (ADR-005 D5).\n",
+			envBindAddr, cfg.BindAddr)
+	}
+
+	return cfg, nil
+}
+
+// isLocalhostBind 报告 addr 是否绑定本地回环（127.0.0.1 / [::1] / localhost）。
+// 空 host（如 ":8080" 按 Go 惯例绑所有接口）视为风险绑定 — 触发警告。
+func isLocalhostBind(addr string) bool {
+	host := addr
+	if i := strings.LastIndex(addr, ":"); i >= 0 {
+		if strings.HasPrefix(addr, "[") {
+			if j := strings.Index(addr, "]"); j > 0 {
+				host = addr[1:j]
+			}
+		} else {
+			host = addr[:i]
+		}
+	}
+	switch host {
+	case "127.0.0.1", "::1", "localhost":
+		return true
+	}
+	return false
+}
+
+func getenvDefault(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func parseBoolEnv(key string) bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	return v == "true" || v == "1" || v == "yes" || v == "on"
+}
+
+// splitColonList 按 ':' 分隔 env 字符串为切片，空串返 nil。
+// 注：spec §5.3 注 Windows path 含冒号场景 — 用户使用此 env 时推荐用正斜杠路径
+// 或换 separator（v1.x 可换更稳的分隔符）。
+func splitColonList(s string) []string {
+	if s == "" {
+		return nil
+	}
+	parts := strings.Split(s, ":")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }

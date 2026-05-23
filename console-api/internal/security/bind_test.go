@@ -101,6 +101,8 @@ func clearSecurityEnv(t *testing.T) {
 }
 
 // captureStderr 捕获 fn 执行期间写入 os.Stderr 的内容，返回字符串。
+// 必须在 return 之前显式 close + 等 goroutine —— defer 在 return 之后执行，
+// 会让 return buf.String() 拿到空 buf。
 func captureStderr(t *testing.T, fn func()) string {
 	t.Helper()
 	old := os.Stderr
@@ -117,18 +119,15 @@ func captureStderr(t *testing.T, fn func()) string {
 		close(done)
 	}()
 
-	defer func() {
-		_ = w.Close()
-		<-done
-		os.Stderr = old
-		_ = r.Close()
-	}()
-
 	fn()
+	_ = w.Close()
+	<-done
+	os.Stderr = old
+	_ = r.Close()
 	return buf.String()
 }
 
-// captureStdout 捕获 fn 执行期间写入 os.Stdout 的内容，返回字符串。
+// captureStdout 捕获 fn 执行期间写入 os.Stdout 的内容（同 captureStderr 模式）。
 func captureStdout(t *testing.T, fn func()) string {
 	t.Helper()
 	old := os.Stdout
@@ -145,13 +144,10 @@ func captureStdout(t *testing.T, fn func()) string {
 		close(done)
 	}()
 
-	defer func() {
-		_ = w.Close()
-		<-done
-		os.Stdout = old
-		_ = r.Close()
-	}()
-
 	fn()
+	_ = w.Close()
+	<-done
+	os.Stdout = old
+	_ = r.Close()
 	return buf.String()
 }
