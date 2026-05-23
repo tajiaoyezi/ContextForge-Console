@@ -6,6 +6,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -202,7 +203,7 @@ func TestInMemoryMemoryOpsStore_ListLimit(t *testing.T) {
 	// 写 60 条
 	for i := 0; i < 60; i++ {
 		rec := mkRec(
-			"memop-"+strconvI(i),
+			"memop-"+strconv.Itoa(i),
 			"mem-X",
 			"pin",
 			"u",
@@ -244,27 +245,3 @@ func TestInMemoryMemoryOpsStore_ListLimit(t *testing.T) {
 	})
 }
 
-// strconvI 是一个最小内联 strconv.Itoa 替身，避免本测试文件 import strconv 引入
-// 额外依赖噪声（package store_test 已 import 5 个）。
-func strconvI(i int) string {
-	if i == 0 {
-		return "0"
-	}
-	neg := false
-	if i < 0 {
-		neg = true
-		i = -i
-	}
-	var buf [20]byte
-	pos := len(buf)
-	for i > 0 {
-		pos--
-		buf[pos] = byte('0' + i%10)
-		i /= 10
-	}
-	if neg {
-		pos--
-		buf[pos] = '-'
-	}
-	return string(buf[pos:])
-}

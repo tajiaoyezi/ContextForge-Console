@@ -85,6 +85,10 @@ func NewInMemoryMemoryOpsStore() *InMemoryMemoryOpsStore {
 }
 
 // Record 写新 record。ID 重复返 error；CreatedAt 零值由 store 填 time.Now()。
+//
+// reviewer PR #47 n-8 fix — SchemaVersion 防御兜底：caller 忘设字段时 store 自动
+// 填 "v1"，对齐 migration `DEFAULT 'v1' NOT NULL` 同款约定（防未来其他 caller 忘字段
+// 破坏 AC5 — operation record 必带 schema_version）。
 func (s *InMemoryMemoryOpsStore) Record(ctx context.Context, rec MemoryOpRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -96,6 +100,9 @@ func (s *InMemoryMemoryOpsStore) Record(ctx context.Context, rec MemoryOpRecord)
 	}
 	if rec.Metadata == nil {
 		rec.Metadata = map[string]any{}
+	}
+	if rec.SchemaVersion == "" {
+		rec.SchemaVersion = "v1"
 	}
 	s.records[rec.ID] = rec
 	return nil

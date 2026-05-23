@@ -553,22 +553,11 @@ func TestListOperationHistory(t *testing.T) {
 	})
 }
 
-// ────────── TEST-5.1.5-schema-version migration 文件含 schema_version 列 ──────────
-
-// 此测试通过文件系统加载 0003_memory_ops.up.sql 验证 schema_version 列定义（AC5）。
-
-// 注：migration up.sql 是项目 source-of-truth；测试只读不改。
-// 文件检查在 store/migration_test.go 的 embed FS 已覆盖；这里加 string 检查
-// 强化 AC5。
-func TestMigration0003ContainsSchemaVersion(t *testing.T) {
-	// 经 //go:embed 包嵌入；本测试不重新嵌入，改用 os.ReadFile + 相对路径会
-	// 在 worktree 内可读。但 go test 工作目录是包目录，所以路径相对
-	// console-api/internal/memory → 上两级 + store/migration/migrations。
-	// 为避免 fragile path，我们直接断言 migration 的 schema 内容由 migration
-	// 包测试覆盖；本测试改为间接：MemoryOpRecord.SchemaVersion 字段类型为
-	// string + service 显式注入 "v1"，已在 TEST-5.1.5a 覆盖。
-	t.Skip("由 TEST-5.1.5a 覆盖 SchemaVersion 字段 + migration up.sql 静态检查（手工 review）")
-}
+// 注：migration 0003_memory_ops.up.sql 含 schema_version 列定义（DEFAULT 'v1' NOT NULL）
+// 已由 TEST-5.1.5a (service 层 SchemaVersion="v1" 注入) + store/migration_test.go embed FS
+// 静态文件检查 + n-8 fix TEST-store-memory_ops.4 (Record 防御兜底) 三层覆盖；
+// reviewer PR #47 n-4 fix: 删除原 TestMigration0003ContainsSchemaVersion skip 占位（避免 -v
+// 输出像未实施 noise）。
 
 // ────────── TEST-5.1.6 (AC6) content_preview 受 PreviewMiddleware 约束 ──────────
 

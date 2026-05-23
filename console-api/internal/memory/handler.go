@@ -15,6 +15,7 @@ package memory
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -86,6 +87,14 @@ func getHandler(svc *Service, secCfg *security.Config) gin.HandlerFunc {
 		id := c.Param("id")
 		mem, err := svc.GetMemory(c.Request.Context(), id)
 		if err != nil {
+			// reviewer PR #47 m-1 fix — not-found 应映射 404 而非 502；
+			// contractv1 暂未定 ErrMemoryNotFound 常量，用字符串匹配 fallback
+			// （Mock adapter 错误格式 "memory %s not found"；未来 PG adapter
+			// 落地时改为 errors.Is(err, contractv1.ErrMemoryNotFound)）。
+			if strings.Contains(err.Error(), "not found") {
+				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+				return
+			}
 			c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 			return
 		}
@@ -141,20 +150,30 @@ func historyHandler(svc *Service) gin.HandlerFunc {
 			MemoryID: c.Query("memory_id"),
 			OpType:   OpType(c.Query("op_type")),
 		}
+		// reviewer PR #47 n-6 fix — query parse 失败应返 400 而非静默 swallow 用零值
 		if v := c.Query("since"); v != "" {
-			if t, err := time.Parse(time.RFC3339, v); err == nil {
-				filter.Since = &t
+			t, err := time.Parse(time.RFC3339, v)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid query: since must be RFC3339 (e.g. 2026-05-23T00:00:00Z): " + err.Error()})
+				return
 			}
+			filter.Since = &t
 		}
 		if v := c.Query("until"); v != "" {
-			if t, err := time.Parse(time.RFC3339, v); err == nil {
-				filter.Until = &t
+			t, err := time.Parse(time.RFC3339, v)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid query: until must be RFC3339 (e.g. 2026-05-23T00:00:00Z): " + err.Error()})
+				return
 			}
+			filter.Until = &t
 		}
 		if v := c.Query("limit"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil {
-				filter.Limit = n
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "invalid query: limit must be integer: " + err.Error()})
+				return
 			}
+			filter.Limit = n
 		}
 		records, err := svc.ListOperationHistory(c.Request.Context(), filter)
 		if err != nil {
