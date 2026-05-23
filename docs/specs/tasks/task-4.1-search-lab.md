@@ -1,6 +1,6 @@
 # Task `4.1`: `search-lab`
 
-**Status**: Ready
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Implementation Phases · Phase 4 验收 + §User Flow 主流程 + §Technical Approach SearchRequest/SearchResult/Citation must-have 字段 + 同款 task pattern (3.2 workspace) 推导落地）。
@@ -284,21 +284,21 @@ export function CitationLink(props: CitationLinkProps): JSX.Element;
 
 <!-- 模式 A：init 已基于 PRD 推导完整写出。用户 review 发现偏差直接改内容，无需删本注释。严禁混合写法。 -->
 
-- [ ] **AC1** (PRD §Implementation Phases · Phase 4 验收 / §User Flow 主流程): Search Lab 可输入 query 并发起检索
-- [ ] **AC2** (PRD §Implementation Phases · Phase 4 验收): 支持 vector / keyword / hybrid 三种检索参数
-- [ ] **AC3** (PRD §Implementation Phases · Phase 4 验收): 可展示 top-k 与每条结果的 score、source file、source chunk preview、citation
-- [ ] **AC4** (PRD §Decisions Log D5 / §User Flow 边界场景): source chunk preview 继承 Core redaction，且受 preview 开关约束（关闭时不显示敏感正文）
-- [ ] **AC5** (PRD §Decisions Log D1): 检索经 `console-api` + `coreadapter` Contract v1（可先用 Mock/CLI Adapter），前端不直连 Core
+- [x] **AC1** (PRD §Implementation Phases · Phase 4 验收 / §User Flow 主流程): Search Lab 可输入 query 并发起检索
+- [x] **AC2** (PRD §Implementation Phases · Phase 4 验收): 支持 vector / keyword / hybrid 三种检索参数
+- [x] **AC3** (PRD §Implementation Phases · Phase 4 验收): 可展示 top-k 与每条结果的 score、source file、source chunk preview、citation
+- [x] **AC4** (PRD §Decisions Log D5 / §User Flow 边界场景): source chunk preview 继承 Core redaction，且受 preview 开关约束（关闭时不显示敏感正文）
+- [x] **AC5** (PRD §Decisions Log D1): 检索经 `console-api` + `coreadapter` Contract v1（可先用 Mock/CLI Adapter），前端不直连 Core
 
 ## 7. SDD / BDD / TDD Traceability
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-4.1.1 | TEST-4.1.1 | - | unit-test | Not Started |
-| AC2 | SCEN-4.1.2 | TEST-4.1.2 | - | unit-test | Not Started |
-| AC3 | SCEN-4.1.3 | TEST-4.1.3 | - | unit-test | Not Started |
-| AC4 | SCEN-4.1.4 | TEST-4.1.4 | - | unit-test | Not Started |
-| AC5 | SCEN-4.1.5 | TEST-4.1.5 | - | unit-test | Not Started |
+| AC1 | SCEN-4.1.1 | TEST-4.1.1 | - | unit-test | Done |
+| AC2 | SCEN-4.1.2 | TEST-4.1.2 | - | unit-test | Done |
+| AC3 | SCEN-4.1.3 | TEST-4.1.3 | - | unit-test | Done |
+| AC4 | SCEN-4.1.4 | TEST-4.1.4 | - | unit-test | Done |
+| AC5 | SCEN-4.1.5 | TEST-4.1.5 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -315,12 +315,35 @@ export function CitationLink(props: CitationLinkProps): JSX.Element;
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-23
+- **改动文件**：
+  - console-api/internal/search/handler.go（新增 — POST /api/v1/search 极薄 handler + synthesizeTopK helper）
+  - console-api/internal/search/handler_test.go（新增 — TEST-4.1.1~4.1.6 共 6 case 覆盖 AC1-AC5 + top_k 边界）
+  - console-api/internal/httpapi/router.go（修改 — 在 memory.RegisterRoutes 后追加 search.RegisterRoutes；NewRouter 签名不扩）
+  - console-web/src/lib/api/search.ts（新增 — CitationSchema + SearchResultSchema + SearchRequestSchema + searchQuery）
+  - console-web/src/lib/api/search.test.ts（新增 — 12 case 覆盖 schema fail-closed / enum / 必填 / 上限）
+  - console-web/src/features/search-lab/search-lab-page.tsx（新增 — RHF + zodResolver + useMutation + 按 score 降序 + 失败诊断分类）
+  - console-web/src/features/search-lab/search-lab-page.test.tsx（新增 — 5 case 覆盖 AC1/AC2/AC3/AC4 + RHF 校验）
+  - console-web/src/features/search-lab/components/search-query-input.tsx（新增）
+  - console-web/src/features/search-lab/components/search-result-card.tsx（新增）
+  - console-web/src/features/search-lab/components/score-badge.tsx（新增）
+  - console-web/src/features/search-lab/components/source-chunk-preview.tsx（新增 — `<pre>` + 行号自绘，SPEC-DRIFT 自决变通 B 替代 Monaco；preview disabled 占位）
+  - console-web/src/features/search-lab/components/citation-link.tsx（新增）
+  - console-web/src/app/search-lab/page.tsx（修改 — 覆盖 task-1.5 placeholder，wrap 新 SearchLabPage）
+- **commit 列表**：
+  - 49fcb48 test(search): 加 TEST-4.1.1~4.1.5 RED — handler 5 测 + Zod schema 9 测 + page 5 测 覆盖 AC1-AC5
+  - b9480fa feat(search): 实现 Search Lab BFF handler + 前端 page/5 组件 + Zod schema 覆盖 AC1-AC5 全绿
+  - 3b40adf drift(search): 闭环 SPEC-DRIFT-task-4.1.md — Monaco 自决变通 B 已落地
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: ✅（bash tools/s2v-install.sh — console-api go mod / console-web pnpm 全过）
+  - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet ./... 0 issue + tsc --noEmit 0 error）
+  - unit-test: 60 passed / 0 failed（console-web vitest 15 files 60 case）+ console-api go test ./... 全包 ok（含 internal/search/）
+- **剩余风险 / 未做项**：
+  - SPEC-DRIFT 自决 B：`<SourceChunkPreview>` 用 `<pre>` 替代 Monaco（v1.0 单卡片场景 ROI 低；syntax highlight 不在 §6 验收）；task-4.2 引入 `@tanstack/react-virtual` 同 chore PR 一并升 Monaco；组件 API（chunkText/lineStart/lineEnd）稳定，未来切换零调用方改动 — 详上方 commit 3b40adf
+  - synthesizeTopK 是 v1.0 Mock 路径合成（adapter.Search 返单 SearchResult；真实 HTTP/gRPC Adapter task-7.1 提供多条时改本函数即可）
+  - search_completed 事件 publish 落 Hub；订阅 UI / 次要指标统计落 task-7.2 跨链路聚合
+- **下游 task 影响**：
+  - task-4.2 (search-lab trace + 虚拟滚动): 复用本 task `<SourceChunkPreview>` `<SearchResultCard>` `<CitationLink>` `lib/api/search.ts` Zod schema；扩 `SearchResultCard` 加 rerank badge + trace 入口；引入 Monaco（统一升级 SourceChunkPreview 内部实现）+ `@tanstack/react-virtual`
+  - task-7.1 (真实 Adapter): synthesizeTopK 改为直接返 Core 多条 SearchResult；conformance suite 覆盖 Search 三方法 + top-k 上限
+  - task-7.2 (跨链路聚合): 订阅 search_completed 事件聚合 search 链路次要指标
+  - task-7.3 (集成): phase-4 §6 smoke 三方法 curl 已可跑（mock 模式）；真 Core 模式 task-7.1 完工后人工跑
