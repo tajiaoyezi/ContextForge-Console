@@ -30,6 +30,18 @@ Console 是 Core 之上的控制平面，所有 Core 操作只经版本化 Core 
 - Contract 显式版本标识（v1）；must-have 字段缺失可被接口显式表达（为 R7 优雅降级留契约位）
 - Go 单测（`go test ./...`，经 `tools/s2v-unit-test.sh` 的 console-api 腿）覆盖 §6 AC1-AC5
 
+#### v2 (2026-05-23) — Phase 3 prereq 增量
+
+> 触发：`SPEC-DRIFT-contractv1-phase-3-prereq.md` (owner 拍板选 A) — `chore/task-1.2-coreadapter-phase3-prereq` PR #N。
+> 已 Done spec v2 增量改 §3 / §5.3 / §7 业务字段，属 §8.5 SPEC-DRIFT 范畴（不返工 RED→GREEN 全套实施全栈）。
+
+In Scope 追加：
+
+- `CoreAdapter` interface 5 方法（IndexJob 操作 3 + Workspace 操作 2）
+- `contractv1.WorkspaceCreate` 新独立 struct
+- `MockAdapter` 对应 5 方法实现 + state 扩展
+- 单测 TEST-1.2-v2.1~v2.5 覆盖 5 方法 Mock 行为
+
 ### Out Of Scope
 - 真实 HTTP / gRPC / CLI Adapter 实现（见 task-7.1）
 - console-api Gin 路由 / OpenAPI（见 task-1.3）；store / migration（见 task-1.4）；任何 feature 业务逻辑
@@ -66,6 +78,47 @@ Contract v1 接口（Workspace/IndexJob/SearchRequest/SearchResult/RetrievalTrac
   - `MockAdapter` 实现 `CoreAdapter`，返回确定性假数据
 - 精确签名由 claude-1 实施时按 PRD must-have 字段表落地（§6 AC1 约束：覆盖全部 10 对象 must-have 字段）
 
+#### v2 (2026-05-23) — Phase 3 prereq 5 方法签名 + WorkspaceCreate
+
+```go
+// IndexJob 操作（Phase 3 task-3.1 jobs 调；v2 prereq）
+//
+// TriggerIndex 触发新索引任务（trigger_source 由 Console handler 注入）
+// 返回新建的 IndexJob 完整对象 (must-have 字段全；status="queued")
+TriggerIndex(ctx context.Context, workspaceID string) (contractv1.IndexJob, error)
+
+// CancelIndex 取消任务（异步：Core 接受后返回，实际状态变 cancelled 经 reconcile 同步）
+// jobID 不存在 / 已终态 → 返 error（caller 解码 error 决定 412 / 404）
+CancelIndex(ctx context.Context, jobID string) error
+
+// ListActiveIndexJobs 列所有 active 任务（queued / running 状态；不含终态）
+// reconciler 周期调用对账 store 与 Core 差异
+ListActiveIndexJobs(ctx context.Context) ([]contractv1.IndexJob, error)
+
+// Workspace 操作（Phase 3 task-3.2 workspace 调；v2 prereq）
+//
+// CreateWorkspace 创建新 workspace（name + root_path + 可选 config）
+// 返回新建的 Workspace 完整对象（must-have 字段全）
+CreateWorkspace(ctx context.Context, req contractv1.WorkspaceCreate) (contractv1.Workspace, error)
+
+// UpdateConfigWorkspace 更新 workspace 配置（allowlist / denylist，对应 PRD 索引规则 glob）
+// 仅改 config_snapshot 内 allowlist/denylist 字段，不动 name / root_path / status
+UpdateConfigWorkspace(ctx context.Context, id string, allowlist, denylist []string) (contractv1.Workspace, error)
+```
+
+新增 contractv1 类型：
+
+```go
+// WorkspaceCreate —— CreateWorkspace 入参（Phase 3 prereq v2 / SPEC-DRIFT D2）。
+// 避免 Workspace 同时承担 "输出" 与 "输入" 语义。
+type WorkspaceCreate struct {
+	Name      string   `json:"name"`
+	RootPath  string   `json:"root_path"`
+	Allowlist []string `json:"allowlist,omitempty"`
+	Denylist  []string `json:"denylist,omitempty"`
+}
+```
+
 ## 6. Acceptance Criteria
 
 <!-- 渲染规则（模式 A：完整给值 + PRD 引用标注）：init 已基于 PRD 推导完整写出。用户 review 发现偏差直接改内容，无需删本注释。严禁混合写法。 -->
@@ -85,6 +138,11 @@ Contract v1 接口（Workspace/IndexJob/SearchRequest/SearchResult/RetrievalTrac
 | AC3 | SCEN-1.2.3 | TEST-1.2.3 | - | unit-test | Done |
 | AC4 | SCEN-1.2.4 | TEST-1.2.4 | - | unit-test | Done |
 | AC5 | SCEN-1.2.5 | TEST-1.2.5 | - | unit-test | Done |
+| AC1 (v2-prereq) | SCEN-1.2-v2.1 | TEST-1.2-v2.1 | - | unit-test | Done |
+| AC1 (v2-prereq) | SCEN-1.2-v2.2 | TEST-1.2-v2.2 | - | unit-test | Done |
+| AC1 (v2-prereq) | SCEN-1.2-v2.3 | TEST-1.2-v2.3 | - | unit-test | Done |
+| AC1 (v2-prereq) | SCEN-1.2-v2.4 | TEST-1.2-v2.4 | - | unit-test | Done |
+| AC1 (v2-prereq) | SCEN-1.2-v2.5 | TEST-1.2-v2.5 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -129,3 +187,23 @@ Contract v1 接口（Workspace/IndexJob/SearchRequest/SearchResult/RetrievalTrac
   - task-1.3（console-api Gin/OpenAPI 骨架，依赖 1.2）：经 `coreadapter.CoreAdapter` + `contractv1` 访问 Core，不直连。
   - task-7.1（真实 HTTP/gRPC/CLI Adapter + conformance）：以本 `MockAdapter` 为金标准对照；须实现含 `GetSourceChunk(ctx,id)` 在内的全部接口方法（该方法按 §5.3「精确签名由 claude-1 落地，AC1 覆盖全部 10 对象」授权新增，使 SourceChunk must-have 字段经唯一边界可达，非 §6 AC 变更）。
   - Phase 3-6（jobs/search/memory/eval/observability）：基于本 Contract v1 接口 + Mock 在无真实 Core 时并行开发与回归。
+
+## v2 (2026-05-23) — Phase 3 prereq
+
+- **触发**: PR #23 (Phase 3 spec 推 Ready) reviewer 找出 M-1 Major；主 agent 起草 `SPEC-DRIFT-contractv1-phase-3-prereq.md`；owner 拍板选 A
+- **改动文件**:
+  - `console-api/internal/coreadapter/coreadapter.go`（interface 加 5 方法）
+  - `console-api/internal/coreadapter/mock.go`（加 5 Mock 实现 + state 扩展）
+  - `console-api/internal/coreadapter/contractv1/contractv1.go`（加 WorkspaceCreate type）
+  - `console-api/internal/coreadapter/coreadapter_test.go`（加 TEST-1.2-v2.1~v2.5）
+  - `docs/specs/tasks/task-1.2-coreadapter.md`（§3 / §5.3 / §7 / §10 v2 增量）
+  - `SPEC-DRIFT-contractv1-phase-3-prereq.md`（**主 agent merge 后 git rm** — §8.5 闭环规范）
+- **commit 列表**:
+  - `560eaa7` test(coreadapter): TEST-1.2-v2.* RED
+  - `f0a80ca` feat(coreadapter): 5 方法 + WorkspaceCreate type + Mock
+  - `<short-hash-docs>` docs(spec): task-1.2 v2 §3/§5.3/§7/§10 增量
+- **§9 Verification 结果**：
+  - install: ✅
+  - typecheck: ✅
+  - unit-test: 10 passed / 0 failed（5 原 TEST-1.2.* + 5 新 TEST-1.2-v2.*）
+- **下游影响**：Phase 3 spec 推 Ready 解封；主 agent 重启 chore/phase-3-ready 分支（PR #23 已关闭，新 chore PR 复用 spec 草稿）
