@@ -29,20 +29,20 @@ export type WorkspaceCreate = z.infer<typeof WorkspaceCreateSchema>;
 
 /** GET /api/v1/workspaces — 列出 workspaces。 */
 export async function listWorkspaces(): Promise<Workspace[]> {
-  // RED 占位：GREEN 阶段填 apiFetch('/workspaces', z.array(WorkspaceSchema))
-  throw new Error("listWorkspaces not implemented (RED)");
+  return apiFetch("/workspaces", z.array(WorkspaceSchema));
 }
 
 /** POST /api/v1/workspaces — 创建/连接 workspace。 */
 export async function createWorkspace(data: WorkspaceCreate): Promise<Workspace> {
-  // RED 占位
-  throw new Error("createWorkspace not implemented (RED)");
+  return apiFetch("/workspaces", WorkspaceSchema, {
+    method: "POST",
+    body: data,
+  });
 }
 
 /** GET /api/v1/workspaces/:id — 详情。 */
 export async function getWorkspace(id: string): Promise<Workspace> {
-  // RED 占位
-  throw new Error("getWorkspace not implemented (RED)");
+  return apiFetch(`/workspaces/${encodeURIComponent(id)}`, WorkspaceSchema);
 }
 
 /** PATCH /api/v1/workspaces/:id/config — 更新文件索引规则 glob（破坏性，自动
@@ -52,9 +52,9 @@ export async function updateWorkspaceConfig(
   allowlist: string[],
   denylist: string[]
 ): Promise<Workspace> {
-  // RED 占位
-  throw new Error("updateWorkspaceConfig not implemented (RED)");
+  return apiFetch(`/workspaces/${encodeURIComponent(id)}/config`, WorkspaceSchema, {
+    method: "PATCH",
+    body: { allowlist, denylist },
+    confirm: true,
+  });
 }
-
-// 编译期挂钩防 apiFetch 误报 unused（GREEN 阶段全部 caller）
-void apiFetch;

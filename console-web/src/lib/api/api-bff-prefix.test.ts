@@ -47,12 +47,41 @@ describe("TEST-3.2.5: lib/api 全经 /api/v1/* BFF，不直 fetch Core (AC5)", (
   let fetchSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    fetchSpy = vi.fn(async (url: string | URL | Request) => {
+    fetchSpy = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       const u = url.toString();
-      if (u.includes("/workspaces")) return okResponse(u.includes("/ws-") ? mockWorkspace : [mockWorkspace]);
-      if (u.includes("/jobs")) return okResponse(u.match(/jobs\/[^/?]+/) ? mockJob : [mockJob]);
+      const method = init?.method ?? "GET";
+      // /workspaces 路径
+      if (u.includes("/workspaces/") && u.includes("/config")) {
+        return okResponse(mockWorkspace); // PATCH config → single
+      }
+      if (u.match(/\/workspaces\/[^/?]+/)) {
+        return okResponse(mockWorkspace); // GET /workspaces/:id → single
+      }
+      if (u.includes("/workspaces")) {
+        // POST /workspaces → single (create); GET /workspaces → array (list)
+        return okResponse(method === "POST" ? mockWorkspace : [mockWorkspace]);
+      }
+      // /jobs 路径
+      if (u.match(/\/jobs\/[^/?]+\/cancel/)) {
+        return okResponse(null); // cancelJob: void
+      }
+      if (u.match(/\/jobs\/[^/?]+\/retry/)) {
+        return okResponse(mockJob); // retryJob → single
+      }
+      if (u.match(/\/jobs\/[^/?]+(\?|$)/)) {
+        return okResponse(mockJob); // GET /jobs/:id → single
+      }
+      if (u.includes("/jobs")) {
+        // POST /jobs → single (create); GET /jobs → array (list)
+        return okResponse(method === "POST" ? mockJob : [mockJob]);
+      }
       if (u.includes("/health/core")) {
-        return okResponse({ status: "online", last_success: "2026-01-02T03:04:05.000Z", last_error: "", updated_at: "2026-01-02T03:04:05.000Z" });
+        return okResponse({
+          status: "online",
+          last_success: "2026-01-02T03:04:05.000Z",
+          last_error: "",
+          updated_at: "2026-01-02T03:04:05.000Z",
+        });
       }
       return okResponse(null);
     });

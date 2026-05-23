@@ -29,35 +29,46 @@ export interface JobsListFilter {
   size?: number;
 }
 
+function buildQuery(filter?: JobsListFilter): string {
+  if (!filter) return "";
+  const params = new URLSearchParams();
+  if (filter.workspace_id) params.set("workspace_id", filter.workspace_id);
+  if (filter.status) params.set("status", filter.status);
+  if (filter.page !== undefined) params.set("page", String(filter.page));
+  if (filter.size !== undefined) params.set("size", String(filter.size));
+  const s = params.toString();
+  return s ? `?${s}` : "";
+}
+
 /** GET /api/v1/jobs — 列表（query: workspace_id / status / page / size）。 */
 export async function listJobs(filter?: JobsListFilter): Promise<IndexJob[]> {
-  // RED 占位
-  throw new Error("listJobs not implemented (RED)");
+  return apiFetch(`/jobs${buildQuery(filter)}`, z.array(IndexJobSchema));
 }
 
 /** POST /api/v1/jobs — 创建索引任务（trigger_source 由 task-3.1 handler 注入 "console"）。 */
 export async function createJob(workspaceID: string): Promise<IndexJob> {
-  // RED 占位
-  throw new Error("createJob not implemented (RED)");
+  return apiFetch("/jobs", IndexJobSchema, {
+    method: "POST",
+    body: { workspace_id: workspaceID },
+  });
 }
 
 /** POST /api/v1/jobs/:id/cancel — 取消（自动双因子）。 */
 export async function cancelJob(jobID: string): Promise<void> {
-  // RED 占位
-  throw new Error("cancelJob not implemented (RED)");
+  await apiFetchVoid(`/jobs/${encodeURIComponent(jobID)}/cancel`, {
+    method: "POST",
+    confirm: true,
+  });
 }
 
 /** POST /api/v1/jobs/:id/retry — 重试失败任务。 */
 export async function retryJob(jobID: string): Promise<IndexJob> {
-  // RED 占位
-  throw new Error("retryJob not implemented (RED)");
+  return apiFetch(`/jobs/${encodeURIComponent(jobID)}/retry`, IndexJobSchema, {
+    method: "POST",
+  });
 }
 
 /** GET /api/v1/jobs/:id — 详情。 */
 export async function getJob(jobID: string): Promise<IndexJob> {
-  // RED 占位
-  throw new Error("getJob not implemented (RED)");
+  return apiFetch(`/jobs/${encodeURIComponent(jobID)}`, IndexJobSchema);
 }
-
-void apiFetch;
-void apiFetchVoid;

@@ -14,8 +14,5 @@ export type CoreHealth = z.infer<typeof CoreHealthSchema>;
 
 /** GET /api/v1/health/core — 拉 probe Snapshot（task-2.2）。 */
 export async function getCoreHealth(): Promise<CoreHealth> {
-  // RED 占位
-  throw new Error("getCoreHealth not implemented (RED)");
+  return apiFetch("/health/core", CoreHealthSchema);
 }
-
-void apiFetch;

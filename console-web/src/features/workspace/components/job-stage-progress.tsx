@@ -8,10 +8,23 @@ export interface JobStageProgressProps {
 }
 
 export function JobStageProgress({ stage, processed, total }: JobStageProgressProps) {
-  // RED 占位
+  const pct = total > 0 ? Math.min(100, Math.round((processed / total) * 100)) : 0;
+  const label = stage ?? "Queued";
   return (
-    <div data-testid="job-stage-progress">
-      {stage ?? "Queued"} {processed}/{total}
+    <div data-testid="job-stage-progress" className="space-y-1">
+      <div className="flex items-center justify-between text-sm">
+        <span className="font-medium">{label}</span>
+        <span className="text-gray-600">
+          {processed}/{total} files
+        </span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded bg-gray-200">
+        <div
+          className="h-full bg-blue-500 transition-all"
+          style={{ width: `${pct}%` }}
+          aria-label="progress"
+        />
+      </div>
     </div>
   );
 }
