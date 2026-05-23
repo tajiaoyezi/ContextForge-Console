@@ -1,12 +1,12 @@
-# AGENTS.md — 多 Agent 协作约定（Tier: team）
+# AGENTS.md — 协作约定（Tier: solo-autonomous）
 
-> 本项目 Collaboration Tier = `team`。**任何"非单人"协作场景都用本档**：内部小团队、闭源 SaaS、公开发布、外部贡献的开源项目均适用。
-> git 协作严格：worktree 隔离 + feature branch + PR + R6 PR-only。
-> 项目可在 `<adapter-path>` §Workflow Overrides 微调单一字段（如关闭 multi-reviewer / require-CI-gate）以适配实际团队规模。
+> 本项目 Collaboration Tier = `solo-autonomous`（2026-05-23 由 `team` 切换 — PR #50）。**单一主 Agent 自治模式**：主 Agent 全权实施 + spawn subagent（reviewer / Explore / 调研）+ autonomous 跨 turn 自动模式（如 Claude Code `/goal`、其他平台等价机制）。**不存在**外部 worker session（claude-work-1 / codex / agy / droid / opencode 等已废，2026-05-23 前历史档案保留）。
+> git 协作严格度：worktree 隔离 + feature branch + PR + R6 PR-only **全部保留**（与 worker 模型无关，是代码安全机制）。
+> 项目可在 `<adapter-path>` §Workflow Overrides 微调单一字段以适配。
 >
-> **任何 agent 进入本仓库时第一件事：读完本文件 + `<adapter-path>`**。
+> **任何 Agent 进入本仓库时第一件事：读完本文件 + `<adapter-path>`**。
 >
-> 命名约定：**分支**一律含模块 name 全名（`feat/<phase>-<name>` / `feat/task-<X.Y>-<name>`，与 git 历史一致避免歧义）。**worktree 目录**：phase 级 `<repo>-wt-<phase-name>/`（主 agent 手动建）；task 级 `<repo>-wt-task-<X.Y>/`（`/s2v-implement` 步 4.B 自动建 — 用 X.Y 唯一标识，name 已在分支名，二者由 X.Y 关联）。
+> 命名约定：**分支** `feat/<phase>-<name>` / `feat/task-<X.Y>-<name>` / `chore/<scope>`。**worktree 目录**：`<repo>-wt-<scope-name>/`（主 Agent 手动建；scope 可 = task X.Y / chore 主题 / phase 名等）。
 
 ---
 
@@ -15,7 +15,7 @@
 > 本文件渲染为项目 `AGENTS.md`（数百行长文件）；任何 agent 入仓先按此索引定位。仅列章名不列行号（编辑会漂移 —— 行号锚点仅 `full-standard.md` §0 因 grep 查阅需要而保留）。
 
 - **必守清单** — 所有 tier 必守的 S2V 核心
-- **S2V 命令派发** — `/s2v-*` → 执行对应子流程（任何 agent 通用）
+- **S2V 命令派发** — `/s2v-*` → 执行对应子流程
 - **§0** Adapter 命令读取规则（所有 verification 走 helper）
 - **§1** Worktree 拓扑
 - **§2** 铁律 R1（含 R1.1 主 repo HEAD lock）/ R2–R7（违反致代码丢失 / 污染主线 / 协调中心错位）
@@ -23,11 +23,12 @@
 - **§3** Phase / Task 工作流
 - **§4** PR 合入流程（PR-only + phase smoke gate） ／ **§4.1** Rebase 同步通知协议
 - **§5** 异常处理
-- **§6** 给具体外部 agent 的提示
 - **§7** 拓扑健康检查
 - **§8** 卡住与豁免协议 ／ **§8.5** SPEC-DRIFT 升交协议
-- **§9** 多 Agent 协作 + 多维评审诊断规范（角色名册 / 决策链 / 派工模板 / 8 维度 / 修复 loop）
-- **降级到 solo** ／ **参考（项目内自包含）**
+- **§9** 主 Agent + subagent 协作 + 多维评审诊断规范（角色 / autonomous 模式 / subagent spawn 模板 / reviewer 8 维度 / 修复 loop）
+- **参考（项目内自包含）**
+
+> 历史小节 `§6 给具体外部 agent 的提示` 在 2026-05-23 tier 切换时整段删除；`降级到 solo` 段移除（本项目已是 solo-autonomous，无更低降档目标）。
 
 ---
 
@@ -35,7 +36,7 @@
 
 S2V 核心方法论（SDD / BDD / TDD Iron Law / §2.5 三段 commit / ADR / Verification / §7 追踪表 / §8 卡住协议）任何 tier 必守。详见 `docs/s2v/standard.md` §4.5.2（项目内快照，由 `/s2v-init` 时复制）。
 
-> `solo` 档放宽的只有 git 协作；本档（team）在 git 协作上是完整严格版。
+> `solo-autonomous` 档：单一主 Agent + subagent + PR-only merge gate 完整保留（git 协作严格度同 team；仅 worker 角色从"外部 session"改为"主 Agent 自身 / subagent"）。
 
 ---
 
@@ -80,7 +81,7 @@ source docs/s2v/scripts/lib/verify.sh
 | `s2v_verify_full "<keys>"` | 跑全套；空列表 / 缺 unit-test 自动 hard-fail |
 | `s2v_read_status <task-spec>` | 读 task spec 顶部 `**Status**:` 字段（多词如 "In Progress" 不被截断）|
 | `s2v_preflight_input <path>` | 输入路径形态校验（绝对路径 / ./ 前缀 / 非 docs/specs/tasks/ 拒绝）|
-| `s2v_preflight_ready <task-spec>` | Ready Gate 全套；rc=0 OK / rc=1 Draft（本档 §4.5：STOP，通知主 agent/用户审后改 Ready）/ rc=2 硬 STOP |
+| `s2v_preflight_ready <task-spec>` | Ready Gate 全套；rc=0 OK / rc=1 Draft（本档 §4.5：STOP，通知主 Agent/用户审后改 Ready）/ rc=2 硬 STOP |
 
 完整说明 + self-test：见 `docs/s2v/scripts/README.md`。
 
@@ -92,22 +93,29 @@ source docs/s2v/scripts/lib/verify.sh
 
 ## 1. Worktree 拓扑
 
-> 本项目主干分支为 `master`（stock `git init` 默认；本文其余处的 `main`/`origin/main` 按 §2 起首注约定，整体按 `master`/`origin/master` 理解）。repo 目录名 `ContextForge-Console`。
+> 本项目主干分支为 `master`。repo 目录名 `ContextForge-Console`。
 
-| # | 目录 | 分支 | 角色 | Owner | 启动门槛 |
-|---|---|---|---|---|---|
-| 0 | `ContextForge-Console/` (主 repo) | `master` | 协调中心 / merge PR / phase smoke gate | **仅主 agent** | — |
-| 1 | `ContextForge-Console-wt-foundation/` | `feat/foundation` | Phase 1 任务工作区 | 实施 Phase 1 的 agent | ✅ 立即（无前置）|
-| 2 | `ContextForge-Console-wt-platform-baseline/` | `feat/platform-baseline` | Phase 2 任务工作区 | 实施 Phase 2 的 agent | ⏳ 等 Phase 1 merge |
-| 3 | `ContextForge-Console-wt-workspace-index/` | `feat/workspace-index` | Phase 3 任务工作区 | 实施 Phase 3 的 agent | ⏳ 等 Phase 2 merge（可与 4/5/6 并行）|
-| 4 | `ContextForge-Console-wt-search-lab/` | `feat/search-lab` | Phase 4 任务工作区 | 实施 Phase 4 的 agent | ⏳ 等 Phase 2 merge（可与 3/5/6 并行）|
-| 5 | `ContextForge-Console-wt-memory-ops/` | `feat/memory-ops` | Phase 5 任务工作区 | 实施 Phase 5 的 agent | ⏳ 等 Phase 2 merge（可与 3/4/6 并行）|
-| 6 | `ContextForge-Console-wt-eval-reports/` | `feat/eval-reports` | Phase 6 任务工作区 | 实施 Phase 6 的 agent | ⏳ 等 Phase 2 merge（可与 3/4/5 并行）|
-| 7 | `ContextForge-Console-wt-integration/` | `feat/integration` | Phase 7 任务工作区 | 实施 Phase 7 的 agent | ⏳ 等 Phase 3/4/5/6 全部 merge |
+`solo-autonomous` tier 单一主 Agent 模型 — **不需要**多 agent 并发隔离的预建 worktree 池。主 Agent 按需 per-task 建 worktree：
 
-> ⚠️ 上表 worktree 行是 **phase 级**工作区命名约定（主 agent 手动建）。`/s2v-implement` 步 4.B 会为每个 task 另建 **task 级** worktree `ContextForge-Console-wt-task-<X.Y>/` + 分支 `feat/task-<X.Y>-<name>`（X.Y 唯一标识）。
+| 目录 | 分支 | 角色 |
+|---|---|---|
+| `ContextForge-Console/` (主 repo) | `master` | 协调中心 — 仅 merge PR / 看状态 / 拉 worktree；**禁止任何写操作**（R1.1 HEAD lock）|
+| `ContextForge-Console-wt-<scope>/` | `feat/task-<X.Y>-<name>` / `chore/<scope>` | 主 Agent 当前实施 task / chore 的工作区（按需建按需删） |
 
-**并发拓扑**：
+**典型生命周期**（按需建）：
+
+```bash
+git worktree add ../ContextForge-Console-wt-<scope> -b <branch> master
+cd ../ContextForge-Console-wt-<scope>
+# 主 Agent 在此 edit / commit / push / 开 PR
+# merge 后:
+cd ../ContextForge-Console
+git merge --no-ff <branch>   # 仅主 repo + 仅 §4 Gate 5 期间
+git worktree remove ../ContextForge-Console-wt-<scope>
+git branch -d <branch>
+```
+
+**Phase 依赖顺序**（与 worktree 拓扑无关，反映业务依赖；按 PRD 实施序）：
 
 ```text
 Phase 1 (foundation) → Phase 2 (platform-baseline) → { Phase 3 workspace-index
@@ -116,10 +124,7 @@ Phase 1 (foundation) → Phase 2 (platform-baseline) → { Phase 3 workspace-ind
                                                         ∥ Phase 6 eval-reports } → Phase 7 (integration)
 ```
 
-**串行锁**（同共享文件的 task 必须串行）：
-- 🔒 `<task-X>` ↔ `<task-Y>`：两 task 都改 `<shared-file>`，必须串行
-
-新增 worktree 命名规则：phase 级 `<repo>-wt-<phase-name>/` + 分支 `feat/<phase-name>`；task 级 `<repo>-wt-task-<X.Y>/` + 分支 `feat/task-<X.Y>-<name>`（worktree 目录用 X.Y、分支含 name — 与 `/s2v-implement` 步 4.B 落盘一致）。
+> 历史多 worktree 拓扑（phase 级 + task 级并发隔离表）适用于已废 `team` tier 多外部 worker 场景；当前 tier 下主 Agent 一次只跑一个 task / chore，无需并发隔离。
 
 ---
 
@@ -137,14 +142,14 @@ Phase 1 (foundation) → Phase 2 (platform-baseline) → { Phase 3 workspace-ind
 
 ### R1.1 · 主 repo HEAD lock 在 master（implementation 必须走 worktree）
 
-**主 repo `git branch --show-current` 必须恒等于主干名**（本项目 `master`）。任何 implementation / chore / spec / AGENTS / adapter / docs / ADR / 测试编辑等**写操作**，**主 agent 不得在主 repo 上 checkout feat/chore 分支后直接做**，必须先拉 worktree：
+**主 repo `git branch --show-current` 必须恒等于主干名**（本项目 `master`）。任何 implementation / chore / spec / AGENTS / adapter / docs / ADR / 测试编辑等**写操作**，**主 Agent 不得在主 repo 上 checkout feat/chore 分支后直接做**，必须先拉 worktree：
 
 ```bash
-# 主 agent 改 spec / chore / AGENTS.md / docs 等任何写操作（不区分大小）：
+# 主 Agent 改 spec / chore / AGENTS.md / docs 等任何写操作（不区分大小）：
 git worktree add ../<repo>-wt-<scope-name> -b <branch-name>   # 例 -b chore/<X>
 cd ../<repo>-wt-<scope-name>                                  # 进入新 worktree（物理隔离）
 # 在这里 edit / commit / push / 开 PR
-# 主 agent 回到主 repo 做 merge --no-ff
+# 主 Agent 回到主 repo 做 merge --no-ff
 cd ../<repo>
 git merge --no-ff <branch-name> ...
 git worktree remove ../<repo>-wt-<scope-name>
@@ -162,7 +167,7 @@ git worktree remove ../<repo>-wt-<scope-name>
 - 强制 worktree 让"实施工作"与"协调工作"在物理上分离，避免角色混淆
 - 配合 R4（同一 worktree 只能 1 agent 写）+ R6（PR-only）形成完整隔离
 
-> ⚠️ **历史警示**：2026-05-21 task-1.5 PR #3 收尾 rebase + chore PR #6 Zone.Identifier 清理期间，主 agent 曾在主 repo 直接 checkout 分支 + commit + push（R6 字面允许但违 §1 设计），导致主 repo HEAD 一度漂离 master。R1.1 即为此事件后立的强化条款。
+> ⚠️ **历史警示**：2026-05-21 task-1.5 PR #3 收尾 rebase + chore PR #6 Zone.Identifier 清理期间，主 Agent 曾在主 repo 直接 checkout 分支 + commit + push（R6 字面允许但违 §1 设计），导致主 repo HEAD 一度漂离 master。R1.1 即为此事件后立的强化条款。
 
 ### R2 · 启动其他 agent 前，自己 worktree 必须 clean
 
@@ -180,36 +185,34 @@ grep -qE "^\[${EXPECTED} " /tmp/c.txt || {
 }
 ```
 
-### R4 · 同一 worktree 同时只能有 1 个 agent 写
+### R4 · 同一 worktree 同时只能有 1 个写者
 
-不同 worktree 可并发，同一 worktree 不可。
-若需多 agent 在同 phase，再开新 worktree（不同 task 分支）。
+`solo-autonomous` tier 下天然成立（主 Agent 一次只在一个 worktree 工作）。R4 保留作为机制约束防意外 — 即便未来切多 worker tier 也需遵守。
 
 ### R5 · agent 不得自创 task spec
 
 实施前必须在 `<task-spec-pattern>` 中找到对应 task spec。
 - **找到** → 严格按 spec 的 AC / Behavior Contract / Traceability / Verification Plan 执行
-- **找不到** → 立刻停下，找主 agent 用 `/s2v-add task <name>` 生成。**禁止自创 task spec**
+- **找不到** → 立刻停下，找主 Agent 用 `/s2v-add task <name>` 生成。**禁止自创 task spec**
 
-### R6 · 所有 agent（含主 agent）只能通过 PR 合入 main
+### R6 · 主 Agent 只能通过 PR 合入 master
 
-❌ **禁止操作**（所有 agent 一律禁止）：
-- 在 main 上 `git commit`（含 amend / squash 业务提交）
-- 在 main 上 `git rebase` / `cherry-pick` / `reset --hard`
+❌ **禁止操作**：
+- 在 master 上 `git commit`（含 amend / squash 业务提交）
+- 在 master 上 `git rebase` / `cherry-pick` / `reset --hard`
 - `git push --force` 到任何已发布分支
-- 外部 agent 进入主 repo
 
-✅ **允许操作**（明示放行清单）：
+✅ **允许操作**（主 Agent，所有动作均在合规位置）：
 
-| 类别 | 命令 | 谁可以做 |
+| 类别 | 命令 | 位置 |
 |---|---|---|
-| 合 PR | `git merge --no-ff <feat-branch>` | 仅主 agent 在主 repo |
-| Tag / Release | `git tag` / `git push origin <tag>` | 仅主 agent |
-| 创建 branch | `git branch <feat-X>` / `git checkout -b <feat-X>` | 主 agent / 任何 agent 在自己 worktree |
-| Worktree 管理 | `git worktree add/remove/list` | 仅主 agent |
-| 只读 | `git status` / `git log` / `git diff` / `git show` / `git fetch` | 任何 agent |
-| 切换 HEAD（不写）| `git checkout <existing-branch>` | 主 agent 在主 repo **仅 §4 Gate 5 merge 子动作**（R1.1）/ task agent 在 worktree |
-| Feature branch 写 | `commit` / `rebase <feat>` / `squash` | 任何 agent，仅在自己分支；**主 agent 必须在 worktree 内**（R1.1） |
+| 合 PR | `git merge --no-ff <feat-branch>` | 仅主 repo |
+| Tag / Release | `git tag` / `git push origin <tag>` | 主 repo |
+| 创建 branch | `git branch <X>` / `git checkout -b <X>` | 主 repo（仅建，不切 HEAD） / worktree（建并切）|
+| Worktree 管理 | `git worktree add/remove/list` | 主 repo |
+| 只读 | `git status` / `git log` / `git diff` / `git show` / `git fetch` | 任何位置 |
+| 切换 HEAD（不写）| `git checkout <existing-branch>` | 主 repo **仅 §4 Gate 5 merge 子动作**（R1.1）/ worktree 自由 |
+| Feature branch 写 | `commit` / `rebase <feat>` / `squash` | **必须在 worktree 内**（R1.1）|
 
 #### R6.1 · 无 GitHub remote 时的退化协议
 
@@ -217,10 +220,10 @@ grep -qE "^\[${EXPECTED} " /tmp/c.txt || {
 
 | 步骤 | 有 remote | 无 remote |
 |---|---|---|
-| task agent 同步 main | `git fetch origin && git rebase origin/main` | `git rebase main`（worktree 共享 .git）|
-| task agent 完成产出 | `git push -u origin <branch>` + 开 PR | 写 `READY-FOR-MERGE-task-X.Y.md` + commit + 用户口头转达 |
-| 主 agent fetch PR branch | `git fetch origin pull/N/head:feat/X` | `git checkout feat/X`（本地分支已存在）|
-| 主 agent merge | `git merge --no-ff feat/X` + `git push origin main` | `git merge --no-ff feat/X`（无 push）|
+| 主 Agent 在 worktree 同步 master | `git fetch origin && git rebase origin/master` | `git rebase master`（worktree 共享 .git）|
+| 主 Agent 完成产出 | `git push -u origin <branch>` + `gh pr create` | 写 `READY-FOR-MERGE-task-X.Y.md` + commit + 主 Agent 自审 |
+| 主 Agent 拉 PR branch | 已在本地 worktree（无需 fetch PR head） | 本地分支已存在 |
+| 主 Agent merge | `git merge --no-ff feat/X` + `git push origin main` | `git merge --no-ff feat/X`（无 push）|
 | 通知 worktree rebase | comment + GitHub UI | §4.1 STATUS-MAIN.md + 用户转达 |
 
 #### R6.2 · 生效起点
@@ -228,30 +231,35 @@ grep -qE "^\[${EXPECTED} " /tmp/c.txt || {
 - R6 / R7 自本 AGENTS.md merge 入 main 之后对所有未来 commit 生效
 - main 上 R6 加入前的历史 commit 视为 baseline，不需回溯重做
 
-### R7 · 禁止 agent 自行修改 lockfile（`package.json` / `bun.lock` / `requirements.txt` / `Cargo.lock` / 等）
+### R7 · 不在 task / feat PR 内直接改 lockfile（`package.json` / `pnpm-lock.yaml` / `go.sum` / 等）
 
-依赖管理仅由主 agent 在专门 PR 中执行。任何 task agent 想加新依赖：
+主 Agent 实施一个 task / feat PR 时**不应**在同一 PR 内改 lockfile — lockfile 改动应走独立 `chore/dep-*` PR（理由：clean PR review boundary + 依赖变更与业务变更分离审计）。**两选项**：
 
-1. 写 `NEEDS-DEP-task-<X.Y>.md`（包名 / 版本范围 / 用途 / 替代方案考虑）
-2. commit 该文件 + 在 PR 标 `[needs-dep]`
-3. 主 agent 走完整 R6 PR 流程加依赖：
-   ```bash
-   git checkout -b chore/dep-<package-name>
-   <add-dep-command>          # 改 lockfile
-   git commit ...             # 在 chore branch 上 commit
-   git checkout main
-   git merge --no-ff chore/dep-<package-name>
-   ```
-4. 通知 task agent rebase（按 §4.1）
-5. **task agent rebase 后 `git rm NEEDS-DEP-task-<X.Y>.md` + commit**（lifecycle 闭环 — NEEDS-DEP 是协调脚手架，依赖既合入即过时；审计链由 `chore/dep-<pkg>` commit message + task PR commit log 留痕，**禁止留在 master root**；与 §8 BLOCKED / §8.5 SPEC-DRIFT 同款）
+**选项 A（推荐 — 简单 task / dep 改动小）**：主 Agent 切独立 `chore/dep-*` worktree → 改 lockfile → 自 PR 自 merge → 回 task worktree rebase。
 
-> **可 override**：小团队完全互信、无供应链审计需求 → adapter §Workflow Overrides 设 `lockfile-protect: false`（不推荐，仅在主 agent 与所有 task agent 同人时考虑）。
+```bash
+# 在 task worktree 发现需新 dep → 切独立 chore worktree:
+cd ../<repo>                                  # 回主 repo
+git worktree add ../<repo>-wt-chore-dep -b chore/dep-<package-name> master
+cd ../<repo>-wt-chore-dep
+<add-dep-command>                             # 改 lockfile
+git commit -m "chore(dep): add <package>"
+git push -u origin chore/dep-<package-name>
+gh pr create ...                              # 简单 chore PR，spawn reviewer 后 merge
+# merge 后回 task worktree:
+cd ../<repo>-wt-task-<X.Y>
+git fetch origin && git rebase origin/master
+```
+
+**选项 B（留痕复杂 / 跨 task 依赖 / 暂不切上下文）**：主 Agent 在 task worktree 写 `NEEDS-DEP-task-<X.Y>.md`（包名 / 版本 / 用途 / 替代方案）+ commit；之后切独立 worktree 处理时按选项 A；处理完回 task worktree `git rm NEEDS-DEP-task-<X.Y>.md` + commit 闭环（与 §8 BLOCKED / §8.5 SPEC-DRIFT 同款 lifecycle）。
+
+> **override**：小项目接受 lockfile 与业务变更同 PR → adapter §Workflow Overrides 设 `lockfile-protect: false`（本项目曾在 polyglot greenfield 期使用此 override，已撤）。
 
 ---
 
 ## 2.5 Commit 节律
 
-每个 task agent 在 feature branch 上至少产出：
+主 Agent 在每个 feature branch 上至少产出：
 
 | 阶段 | type | 示例 |
 |---|---|---|
@@ -305,7 +313,7 @@ TASK_SPEC="<task-spec-path>"   # agent 替换为 docs/specs/tasks/task-X.Y-<name
 s2v_preflight_ready "$TASK_SPEC"
 case $? in
   0) : ;;                        # Ready / In Progress，可进 RED
-  1) echo "🛑 STOP: $TASK_SPEC Status=Draft — 通知主 agent / 用户审 §3 Scope / §5 Behavior Contract / §6 AC，把 Status 改成 Ready 再来"
+  1) echo "🛑 STOP: $TASK_SPEC Status=Draft — 通知主 Agent / 用户审 §3 Scope / §5 Behavior Contract / §6 AC，把 Status 改成 Ready 再来"
      exit 1 ;;
   *) exit 2 ;;                   # 硬性 STOP（§6 AC 空 / §7 无 SCEN-TEST / 非法 Status / 残留 <TBD-by-user> — 详因已写 stderr）
 esac
@@ -315,7 +323,7 @@ esac
 
 # 5.5. task done 前跑 §9 Verification → 回填 §10 → 推进 Status
 #      §10 schema 见 standard.md §8.3 6 项；推进规则见 §10.5.1 状态机。
-#      不依赖 /s2v-implement skill — 外部 agent / 手动实施都必须执行此步。
+#      不依赖 /s2v-implement skill — 主 Agent / 手动实施都必须执行此步。
 #      用 §0 helper 自动从 task spec §9 抽取实际列出的 verification key（不要手动维护清单）
 VERIFY_KEYS="$(s2v_extract_verify_keys "$TASK_SPEC")"
 s2v_verify_full "$VERIFY_KEYS" || exit 1
@@ -351,7 +359,7 @@ if git remote -v | grep -q "^origin"; then
   git push -u origin "$EXPECTED_BRANCH"
 fi
 
-# 7. 通知主 agent
+# 7. 通知主 Agent
 #    有 remote：开 PR（与 references/r6-pr-protocol.md 同款）
 #      gh pr create --base main --title "task-<X.Y>: <一句话>" \
 #        --body "实现 task-<X.Y>，详见 docs/specs/tasks/task-<X.Y>-*.md"
@@ -361,9 +369,9 @@ fi
 
 ---
 
-## 4. PR 合入流程（PR-only，主 agent 跑 phase smoke gate）
+## 4. PR 合入流程（PR-only，主 Agent 跑 phase smoke gate）
 
-合并 PR 由仅主 agent 在主 repo 执行。任何 PR 合入 main 前必须通过以下 5 步 gate：
+合并 PR 由仅主 Agent 在主 repo 执行。任何 PR 合入 main 前必须通过以下 5 步 gate：
 
 ```bash
 cd "<main-repo-path>"   # agent 替换为主 repo 真实路径
@@ -538,7 +546,7 @@ esac
 # 防止"顶部状态推进了 / 行级仍 Not Started/Test Red 等" → 假完成 + 破坏 SDD/BDD/TDD 审计链
 if [ "$SPEC_STATUS" = "Done" ]; then
   # markdown bold 兼容：`**Not Started**` / `**Test Red**` 等加粗变体也要识别为非终态
-  # （task-1.4 实战发现 worker 在 §7 Status 列写 `**Done**` / `**Waived**`，旧 regex 漏报）
+  # （task-1.4 实战发现 §7 Status 列若写 `**Done**` / `**Waived**`，旧 regex 漏报）
   NON_TERMINAL_ROWS=$(awk '/^## 7\. /,/^## 8\./' "$TASK_SPEC" \
     | grep -E "^\|.*\|[[:space:]]*\*{0,2}(Not Started|Draft|Ready|Spec Ready|Scenario Ready|Test Red|In Progress|Verified|Blocked)\*{0,2}[[:space:]]*\|?[[:space:]]*$" \
     || true)
@@ -674,28 +682,18 @@ git push origin --delete "feat/<task-X.Y-name>"   # 远程也删（如有）
 
 ---
 
-## 4.1 Rebase 同步通知协议
+## 4.1 Rebase 同步（自处理）
 
-主 agent 每次 merge 一个 PR 到 main 后，必须显式通知所有仍存活的 worktree：
+`solo-autonomous` tier 下主 Agent 一次只在一个 worktree 工作 — 不存在"通知其他 worktree" 场景。每次 merge PR 后，主 Agent 在当前活跃 worktree（如有）自跑 rebase：
 
-1. 在主 repo 写 `STATUS-MAIN.md`（gitignore 已加，仅本地协调用）：
-   ```markdown
-   # Main 状态 / 最近一次 merge
-   
-   - **Commit**: <merge-commit-hash>
-   - **Time**: <ISO 8601>
-   - **PR / Branch**: feat/<task-X.Y-name>
-   - **影响范围**: 列出新增 / 修改的 src/ 文件 + spec 文件
-   - **是否影响其他 worktree**: 是 / 否（如是，列出受影响 worktree）
-   ```
+```bash
+# 在活跃 worktree 内（merge 完一个 PR 后切换到下一个 task）：
+git fetch origin && git rebase origin/master
+# 冲突 → 写 BLOCKED-rebase.md 留痕 → 自己解 / 求用户 / 写 SPEC-DRIFT
+# 无冲突 → 继续
+```
 
-2. 在每个受影响的存活 worktree 显式发起 prompt：
-   > "main 已更新到 <hash>，请在你的 worktree 内：
-   > 1. 暂停当前 commit
-   > 2. `git fetch origin && git rebase origin/main`（或 `git rebase main` 无 remote 时）
-   > 3. 冲突 → 写 `BLOCKED-rebase.md` 求助；无冲突 → 继续工作"
-
-3. task agent 收到通知后优先处理 rebase。
+> 如同时维护多个 long-lived worktree（罕见 — 通常 task 完即清），rebase 全主 Agent 自跑，无需 STATUS-MAIN.md 协调文件（该机制属已废多 worker 场景）。
 
 ---
 
@@ -720,7 +718,7 @@ git push origin "${WRONG}":"backup/${WRONG}-mismatch-$(date +%s)" || \
 # 2. tag 一份本地备份（不依赖 remote）
 git tag "backup/${WRONG}-mismatch-${WRONG_HASH:0:7}" "${WRONG_HASH}"
 
-# 3. 写 BLOCKED-branch-mismatch.md 给主 agent / 用户看
+# 3. 写 BLOCKED-branch-mismatch.md 给主 Agent / 用户看
 cat > BLOCKED-branch-mismatch.md << EOF
 # 分支错位事故
 
@@ -778,43 +776,22 @@ git push -u origin "${EXPECTED}"
 
 ### 场景 B · rebase 冲突
 
-1. task agent 写 `BLOCKED-rebase.md`（含冲突文件 + 建议解决方向）
-2. commit + push branch
-3. 主 agent 在 worktree 内手动解冲突 → 让 task agent 接力
+主 Agent 自处理：
 
-### 场景 C · 新增 worktree（仅主 agent）
+1. 写 `BLOCKED-rebase.md`（含冲突文件 + 解决方向 / 选项） + commit + push branch（留审计痕迹）
+2. 在 worktree 内手动解冲突（或 AskUserQuestion 求决策）
+3. 解决后 `git rm BLOCKED-rebase.md` + commit + 接力
+
+### 场景 C · 新增 worktree（仅主 Agent）
 
 ```bash
-# phase 级（主 agent 手动建）：
+# phase 级（主 Agent 手动建）：
 git branch "feat/<phase-name>"
 git worktree add "../<repo>-wt-<phase-name>" "feat/<phase-name>"
-# task 级 worktree 由 /s2v-implement 步 4.B 自动建（../<repo>-wt-task-<X.Y> + feat/task-<X.Y>-<name>）— 主 agent 通常无需手动建
+# task 级 worktree 由 /s2v-implement 步 4.B 自动建（../<repo>-wt-task-<X.Y> + feat/task-<X.Y>-<name>）— 主 Agent 通常无需手动建
 ```
 
 ### 场景 D · 卡住 / AC 持续红 → 见 §8
-
----
-
-## 6. 给具体外部 agent 的提示
-
-> 通用约束：所有外部 agent **严禁进入主 repo `<repo>/`**，**严禁直接 push main**，**严禁 merge 自己的 PR**。
-
-### Codex
-- 默认读取 AGENTS.md
-- 启动后必读：`<adapter-path>` + 派工 prompt 指定的 task spec + 该 spec §5.1 Required Reading
-- commit 用 §2.5 节律 + scope 约定
-- 完成 → push branch（如有 remote）+ 开 PR（命令见 §3 步 7：`gh pr create ...`，gh 未装则 Web 发起）/ 无 remote 写 READY-FOR-MERGE 文件
-
-### OpenCode / Cursor / Aider
-- 启动前 cd 到具体 worktree 路径，**严禁 cd 到主 repo**
-- 启动后第一件事：跑 §3 step 0-2 的 4 行 bash 校验
-- 卡住 → 写 BLOCKED 文件（§8）→ 不要硬猜
-
-### Claude Code（主 agent）
-- R6 同样适用：自己也只能通过 PR 合入，禁止在 main 上 commit
-- **R1.1 强制**：主 agent 自己写代码 / 改 spec / chore / AGENTS / adapter / docs / ADR / 测试编辑等任何写操作 → **必须先拉 worktree**（`git worktree add ../<repo>-wt-<scope> -b <branch>`）→ 在该 worktree 内 chore/feat branch → 自 PR 自 merge → worktree remove
-- 主 repo HEAD 全程在 master，唯一例外是 §4 Gate 5 `merge --no-ff` 期间瞬时的子动作
-- 主 agent 是 phase smoke gate 的执行者（§4）+ 豁免决策者（§8）
 
 ---
 
@@ -822,8 +799,9 @@ git worktree add "../<repo>-wt-<phase-name>" "feat/<phase-name>"
 
 ```bash
 git worktree list
-# 各 worktree HEAD 可不同（在各自 phase 工作中），但都应 ≥ main 的某个 commit
-# main 自身应只有 merge commit（R6.2 生效起点之后）
+# 主 repo HEAD 必须在 master（R1.1 lock）
+# 活跃 worktree HEAD 可在任意 feat/chore 分支，但应 ≥ master 的某个 commit
+# master 自身应只有 merge commit（R6.2 生效起点之后）
 ```
 
 ---
@@ -832,7 +810,7 @@ git worktree list
 
 ### 触发条件
 
-任一 task agent 满足以下**全部**条件即视为"卡住"：
+任一 主 Agent 满足以下**全部**条件即视为"卡住"：
 
 1. 同一 AC 连续失败 ≥3 次
 2. 已尝试 systematic-debugging 4 阶段（根因 → 模式 → 假设 → 实施）
@@ -857,7 +835,7 @@ git worktree list
    ## 当前假设
    - 我认为根因可能是 X，证据是 Y
 
-   ## 主 agent 决策需求
+   ## 主 Agent 决策需求
    - 选项 A: 修改 spec（具体改哪行）
    - 选项 B: 给一个提示让我继续
    - 选项 C: Waive 该 AC（按 s2v §12.3 五项填写）
@@ -869,15 +847,16 @@ git worktree list
 
 3. `git add BLOCKED-task-<X.Y>.md && git commit -m "blocked(<scope>): task-<X.Y> AC<N> 求助"`
 4. push branch + 在 PR 标 `[BLOCKED]`（或在 PR title 加前缀）
-5. 退出 worktree，等主 agent 决策
+5. 退出 worktree，等主 Agent 决策
 
-### 主 agent 决策路径
+### 主 Agent 自决策路径
 
-| 决策 | 主 agent 动作 | task agent 后续 |
-|---|---|---|
-| 选项 A 改 spec | 主 agent 新开 `chore/spec-fix-task-X.Y` branch → 改 task spec → 自 PR 自 merge → 通知 task agent rebase | rebase 后接力 |
-| 选项 B 给提示 | 主 agent 在 PR comment 提示 | 删 BLOCKED 文件 + 接力 |
-| 选项 C Waive | 主 agent 改 task spec Status → Waived + 在 §10 Completion Notes 追加 **Waiver 登记**（§12.3 五项展开，模板见 standard.md §10）+ **规范化 §10 其余 6 项**（见下方留痕要求）→ 自 PR 自 merge | 删 BLOCKED 文件 + 跳过该 AC |
+| 决策 | 主 Agent 动作 |
+|---|---|
+| 选项 A 改 spec | 切独立 `chore/spec-fix-task-X.Y` worktree（R1.1）→ 改 task spec → 自 PR 自 merge → 回 task worktree rebase → `git rm BLOCKED-*.md` + 接力 |
+| 选项 B 自决 | 在 task worktree 决定一种实施变通 → `git rm BLOCKED-*.md` + 接力（理由写 commit message） |
+| 选项 C Waive | 改 task spec Status → Waived + 在 §10 Completion Notes 追加 **Waiver 登记**（§12.3 五项展开）+ **规范化 §10 其余 6 项**（见下方留痕要求）→ 自 PR 自 merge → `git rm BLOCKED-*.md` + 跳过该 AC |
+| 选项 D 求用户 | 写 `BLOCKED-*.md` 含具体卡点 + 解决方向选项 → AskUserQuestion 求决策 → 按用户裁决执行 A/B/C |
 
 ### Waive 后的留痕要求（s2v §12.3 + §10 Waiver 登记）
 
@@ -890,12 +869,12 @@ git worktree list
     - 原因：<技术 / 业务 / 时间>
     - 替代验证：<命令 / 手工 checklist>
     - 补齐条件：<何时 / 触发条件>
-    - 负责人：<主 agent / 用户 / 关联 ADR / Issue 链接>
+    - 负责人：<主 Agent / 用户 / 关联 ADR / Issue 链接>
 ```
 
 > Gate 4 检测到 task spec 顶部 Status = Waived 但 §10 缺 "Waiver 登记" 子项 → BLOCK。详见 standard.md §10 / §12.3。
 >
-> ⚠️ **Waive 还须规范化 §10 其余 6 项**（Gate 4 door 1「6 项字段全检」+ door 2「占位拒绝」**无条件先于** Waiver 专用 door 执行，不因 Status=Waived 豁免）。不可达 AC 被 Waive 的 task 通常**从未实施**，§10 仍是 init/add 占位 → 若只加 Waiver 登记就 commit，Gate 4 会在 door 1（缺『完成日期』）即 BLOCK，永远到不了 Waiver 校验。Waive 时主 agent 必须同时：
+> ⚠️ **Waive 还须规范化 §10 其余 6 项**（Gate 4 door 1「6 项字段全检」+ door 2「占位拒绝」**无条件先于** Waiver 专用 door 执行，不因 Status=Waived 豁免）。不可达 AC 被 Waive 的 task 通常**从未实施**，§10 仍是 init/add 占位 → 若只加 Waiver 登记就 commit，Gate 4 会在 door 1（缺『完成日期』）即 BLOCK，永远到不了 Waiver 校验。Waive 时主 Agent 必须同时：
 > - **完成日期** → 填 Waive 当天日期（YYYY-MM-DD）
 > - **改动文件 / commit 列表 / §9 Verification 结果 / 剩余风险 / 下游 task 影响** → 未实施填字面量 `无（已 Waive，未实施）`；部分实施填实际值
 > - **清除所有 `<TBD-after-impl>` / `<...>` 占位**（door 2 见占位即 BLOCK）
@@ -908,7 +887,7 @@ git worktree list
 
 ### 触发条件
 
-task agent 实施时发现 task spec §1-§9 的"业务契约字段"（Background / Goal / Scope&Out-of-Scope / Actors / Behavior Contract / AC / Risks / Verification Plan）写错或需要改。task agent **禁止私自改 task spec**（R5 单一事实源 + adapter §派工模板硬约束）。
+主 Agent 实施时发现 task spec §1-§9 的"业务契约字段"（Background / Goal / Scope&Out-of-Scope / Actors / Behavior Contract / AC / Risks / Verification Plan）写错或需要改。主 Agent **禁止私自改 task spec**（R5 单一事实源 + adapter §派工模板硬约束）。
 
 ### 标准动作
 
@@ -918,7 +897,7 @@ task agent 实施时发现 task spec §1-§9 的"业务契约字段"（Backgroun
    ```markdown
    # SPEC-DRIFT — task-<X.Y> `<module>`
 
-   > 状态：**待主 agent 裁决**
+   > 状态：**待主 Agent 裁决**
 
    ## 漂移点
    - <field>: <原文> → 建议 <修改>
@@ -927,157 +906,122 @@ task agent 实施时发现 task spec §1-§9 的"业务契约字段"（Backgroun
    - 上游 / 下游 / 自身：<具体影响>
 
    ## 建议处理
-   - 选项 A: 主 agent 改 spec（具体改哪行）
-   - 选项 B: 主 agent 给提示，task agent 在现有 spec 下变通
+   - 选项 A: 主 Agent 改 spec（具体改哪行）
+   - 选项 B: 主 Agent 给提示，主 Agent 在现有 spec 下变通
    - 选项 C: 撤项（task spec 该字段不变，建议方向不采纳）
    ```
 
 3. `git add SPEC-DRIFT-task-<X.Y>.md && git commit -m "drift(<scope>): task-<X.Y> spec 漂移求裁"`
 4. push branch + 在 PR 标 `[spec-drift]`
 
-### 主 agent 决策路径
+### 主 Agent 自决策路径
 
-| 决策 | 主 agent 动作 | task agent 后续 |
-|---|---|---|
-| 选项 A 改 spec | 主 agent 拉 worktree `<repo>-wt-chore-spec-fix-task-<X.Y>` + `chore/spec-fix-task-<X.Y>` branch（R1.1）→ 改 task spec → 自 PR 自 merge → 通知 task agent rebase | **rebase 后 `git rm SPEC-DRIFT-task-<X.Y>.md` + commit** + 接力 |
-| 选项 B 给提示 | 主 agent 在 PR comment 提示 | **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit** + 接力 |
-| 选项 C 撤项 | 主 agent 在 PR comment 拒绝并写理由 | **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit**（commit message 写撤项理由作审计文字） + 按现有 spec 实施 |
+| 决策 | 主 Agent 动作 |
+|---|---|
+| 选项 A 改 spec | 切独立 worktree `<repo>-wt-chore-spec-fix-task-<X.Y>` + `chore/spec-fix-task-<X.Y>` branch（R1.1）→ 改 task spec → 自 PR 自 merge → 回 task worktree rebase → **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit** + 接力 |
+| 选项 B 自决变通 | 在 SPEC-DRIFT.md 末尾追加"自决变通方案"段说明理由 + commit → **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit**（变通理由已落 commit message 作审计） + 接力 |
+| 选项 C 撤项 | 在 SPEC-DRIFT.md 末尾追加"撤项理由"段 + commit → **`git rm SPEC-DRIFT-task-<X.Y>.md` + commit**（撤项理由已落 commit message） + 按现有 spec 实施 |
+| 选项 D 求用户 | AskUserQuestion 列三选项 + 业务影响 → 按用户裁决执行 A/B/C |
 
-> ⚠️ **lifecycle 闭环（与 §8 BLOCKED / R7 NEEDS-DEP 同款）**：SPEC-DRIFT 文件是协调脚手架，主 agent 裁决后**必须被 task agent 删除**，**禁止留在 master root**。审计链由：① SPEC-DRIFT commit / ② 主 agent `chore/spec-fix-*` PR commit message / ③ task PR comment / ④ task agent `git rm` 的 commit message 共同构成。
+> ⚠️ **lifecycle 闭环（与 §8 BLOCKED / R7 NEEDS-DEP 同款）**：SPEC-DRIFT 文件是协调脚手架，主 Agent 裁决后**必须删除**，**禁止留在 master root**。审计链由：① SPEC-DRIFT commit / ② 主 Agent `chore/spec-fix-*` PR commit message / ③ 主 Agent `git rm` 的 commit message 共同构成。
 
 ---
 
-## 9. 多 Agent 协作 + 多维评审诊断规范
+## 9. 主 Agent + subagent 协作 + 多维评审诊断规范
 
-> 本节定义本项目"派工 / 评审 / 修复 / 合入"四件事的角色 & 流程，**所有多 agent 协作的入口章节**。
-> 与 §1（worktree）/ §2（R1–R7 铁律）/ §3（Phase/Task workflow）/ §4（PR gate）/ §8（BLOCKED / SPEC-DRIFT）正交补强：那几节是"机制"，本节是"决策链 + 角色 + 派工模板"。
-> 本节嫁接自可移植的"多 Agent 协作 + 多维评审诊断规范"，项目特定值（agent 名册 / 主分支 / 命令 / 仓库）已就地替换。
+> 本节定义本项目"实施 / 评审 / 修复 / 合入"四件事的角色 & 流程。
+> 与 §1（worktree）/ §2（R1–R7 铁律）/ §3（Phase/Task workflow）/ §4（PR gate）/ §8（BLOCKED / SPEC-DRIFT）正交补强：那几节是"机制"，本节是"决策链 + 角色 + spawn 模板"。
+> **本节 2026-05-23 由"多 Agent 协作"（team tier）改写为"主 Agent + subagent"（solo-autonomous tier）— 不再有外部 worker session**，详见 PR #50。
 
-### 9.1 角色名册（本项目）
+### 9.1 角色名册
 
-| 角色 | 在岗策略 | 派工档位 | 本项目固定名单 |
-|---|---|---|---|
-| **reviewer** | **默认常驻**（独立维度，**不进 worker 派工序列**） | code review / RED-review / PR review 时直接派 | reviewer subagent — 主 agent 用 Agent tool spawn `general-purpose` subagent（2026-05-22 调整：从"独立 Claude Code session + 用户人工转 prompt"改为"主 agent spawn subagent"，省去人工传话链）；子 agent 数量按任务情况：小 PR 1 个跑整套，大 PR 可分维度并行 spawn |
-| **常驻 worker** | 每次会话默认在岗，**不必每次问** | 优先派工（按下面顺序） | 1. `claude-work-1`（优先）<br>2. `codex` |
-| **备选 worker** | 每次会话首派前 **AskUserQuestion 确认在岗**；**不能代替**常驻槽位 | 仅常驻饱和 / 当前任务不适合常驻 agent 时下移 | `agy` / `droid` / `opencode` |
+| 角色 | 形态 | 何时存在 |
+|---|---|---|
+| **主 Agent** | 用户当前对话的 Agent（单一实例）— 全权实施 + 协调 + 决策 | 整个 session 常驻 |
+| **subagent**（reviewer 维度）| 主 Agent 用平台 spawn 工具（Claude Code Agent tool `subagent_type: general-purpose` 或等价）派的 subagent | 仅 review / 调研期间临时存在，跑完销毁 |
+| **subagent**（Explore 维度）| 同上，但用于跨多文件 codebase 调研 | 仅调研期间临时存在 |
+| **autonomous 模式** | 平台提供的跨 turn 自动续跑机制（如 Claude Code `/goal`） | 主 Agent 调用，整 session 跨多 turn 直到条件满足 |
 
-**会话首派前置 checklist**（单 agent 任务即只主 agent 在做、不外派、不评审，跳过即可）：
-
-1. AskUserQuestion **只问备选 worker** 哪些在岗（reviewer / 常驻 worker 默认在岗，不问）
-2. 把生效名单写进首条派工 prompt 的 `[本次在岗 agent]` 字段
-
-**派工优先级铁律**：常驻在前 → 备选在后。**仅在**上一档饱和 / 当前任务不适合该 agent 时才下移；**不可**因为某备选更熟某领域而跳过常驻。
-
-### 9.2 决策链（单向、不可越级）
+### 9.2 决策链
 
 ```
-reviewer  →  主 agent  →  worker
+[subagent reviewer]  →  主 Agent  →  实施（主 Agent 自己 / 可 spawn subagent 辅助）
 ```
 
-- worker 看到 reviewer 评论 / PR review / 主 agent 评论 **不得自行修复 + push**，必须等主 agent 派工
-- review 结果**必经主 agent 评判**（Blocker / Major 必 fix；Nit 看价值；reviewer 误读 → 主 agent 反驳不 fix，不要"全 fix"）
-- 合并决策**必经主 agent**（不自审自合 — 已在 R6 / §4 写死）
+- subagent reviewer 评论 / PR review 结果**必经主 Agent 评判**（Blocker / Major 必 fix；Nit 看价值；reviewer 误读 → 主 Agent 反驳不 fix，不要"全 fix"）
+- 合并决策**必经主 Agent**（R6 + §4 写死 — 不存在自审自合，因为 review 由 subagent 出具，主 Agent 是合入决策者，二者职责分离）
 
-**为什么不能简化（不允许 reviewer → worker 直连）**：worker 直接响应 review 容易过度回应 → overengineer / scope creep。主 agent 是质量 gate + 决策点，不是中转环节。
+### 9.3 实施流程
 
-### 9.3 派工流程
+**主 Agent 实施一个 task / chore PR 的标准动作**：
 
-- 主 agent 写 prompt → 按 §9.4 模板
-- 派工 prompt **必须以 `.md` 落盘**：`_dispatch/sessions/<YYYY-MM-DD>-<topic>/<seq>-<agent>__<task>.md`
-  - `_dispatch/` 整目录被 `.git/info/exclude` 排除（不污染 git；用 local exclude 不改 tracked `.gitignore`）
-  - 跨 session 复盘审计：派工历史 / reviewer 输出 / 主 agent 裁决全在落盘 md 里
-  - 落盘命名规范见 `_dispatch/README.md`
-- **派工分发方式分两类**（2026-05-22 调整）：
-  - **worker 派工**：用户复制粘贴落盘文件到对应 worker Claude Code 终端（claude-work-1 / codex / agy / droid / opencode）。worker 是带物理 worktree 的实施 session，需独立 Claude session 长时间持有 worktree + 多轮迭代。
-  - **reviewer 派工**：主 agent 用 Agent tool `subagent_type: general-purpose` spawn subagent，落盘 prompt 路径作为 subagent 输入（精简 prompt 引用 + 让 subagent Read 详细 instructions）；subagent 跑完结果自动回报主 agent，**不再人工转**。reviewer 临时克隆 read-only 跑完即销毁，subagent 形态完全胜任。
-- worker 在自己隔离区（**`git worktree`** — §1 拓扑 + `/s2v-implement` 步 4.B）实施
-- **reviewer subagent 不进 worktree** —— reviewer 跑验证只在 `mktemp -d` + `gh repo clone` 的**临时克隆**里（§9.5）
+1. **规划**：读 task spec + 相关 ADR + 上游 spec；用 TaskCreate / TaskList 拆分（可选）
+2. **建 worktree**：`git worktree add ../<repo>-wt-<scope> -b <branch> master` + `cd` 进 worktree（R1.1 强制）
+3. **基线绿**：`bash tools/s2v-{install,typecheck,unit-test}.sh`
+4. **实施**：RED → GREEN → REFACTOR 三段 commit（§2.5 节律）；可按需 spawn subagent 辅助（如审 read-only 模块、跑大范围 grep / glob 调研）
+5. **§9 Verification**：跑三命令 + 回填 spec §10 Completion Notes + 推进 Status: In Progress → Done
+6. **push + 开 PR**：`git push -u origin <branch>` + `gh pr create`
+7. **spawn reviewer subagent**：用 Agent tool spawn `general-purpose` subagent 跑 §9.6 八维度
+8. **CI 绿 + reviewer pass → merge**：主 Agent 回主 repo（HEAD 自动在 master）`gh pr merge --merge`
+9. **清理**：`git worktree remove` + `git branch -d`
 
-### 9.4 派工 prompt 通用模板（worker 用）
+**autonomous 模式适用场景**：步骤 4-8 可在 autonomous（如 /goal）下连续跑直到 PR merged；条件写法见 §9.7。
 
-```
-[本次在岗 agent]  reviewer ✅（独立）／ claude-work-1 ✅／ codex ✅／ <agy/droid/opencode Y or N>
-[派工目标]        <task ID + spec 路径，如 task-1.4 + docs/specs/tasks/task-1.4-store.md>
-[工作位置]        <worktree 路径，如 ../ContextForge-Console-wt-task-1.4/>（§1 + `/s2v-implement` 步 4.B）
-[Branch]          <feature 分支名，如 feat/task-1.4-store>
+**Task brief / subagent prompt 落盘约定**（可选 — 复杂任务建议、简单任务可省）：
 
-【任务步骤】<逐项列；引用 §3 Phase/Task 工作流 step 1-7（Ready Gate / 基线绿 / RED→GREEN / 回填 §10 / push / 开 PR）>
+- 路径：`_dispatch/sessions/<YYYY-MM-DD>/<seq>-<subagent-purpose>__<task>.md`（`_dispatch/` 在 `.git/info/exclude`，不入 git）
+- 用途：① 主 Agent 自用 task brief（开工前梳理） ② spawn subagent 时的详细 prompt ③ 历史档案
+- 落盘命名规范 + 反模式：见 `_dispatch/README.md`
 
-【硬约束】
-- ✅ 允许：流程字段（spec Status / §7 追踪表 / task spec §10 Completion Notes）
-- ❌ 禁止：业务契约字段（§1 Background / §2 Goal / §3 Scope / §4 Actors / §5 Behavior Contract / §6 AC / §8 Risks / §9 Verification Plan）— 改要走 §8.5 SPEC-DRIFT
-- ❌ 禁止：改 lockfile（`console-api/go.sum` / `console-web/pnpm-lock.yaml` / 等）— R7
-- ❌ 禁止：`cd` 主 repo / push `master` / 自 merge PR — R1 / R1.1 / R6
-- ❌ 禁止：用 Agent / Task / 任何 subagent 工具委托实施工作 — worker 是 §9.2 决策链 `reviewer → 主 agent → worker` 末端，不再转手；详见 §9.4.1 worker 专属硬约束（与 §9.5 reviewer 同款精神）
-- ⚠️ 卡住：写 `BLOCKED-task-X.Y.md`（§8） / `NEEDS-DEP-task-X.Y.md`（R7） / `SPEC-DRIFT-task-X.Y.md`（§8.5）→ 退出等主 agent
+### 9.4 Subagent spawn 模板
 
-【验证命令】（统一走 §0 helper / s2v_run；本项目核心命令）
-- install:    `bash tools/s2v-install.sh`
-- typecheck:  `bash tools/s2v-typecheck.sh`
-- unit-test:  `bash tools/s2v-unit-test.sh`
-- lint / build: 暂无（task spec §9 未列入则 N/A）
-
-【回报清单】完成后回报**必须明确包含**：
-1. **作用对象**：PR # + 完整 PR URL（`https://github.com/tajiaoyezi/ContextForge-Console/pull/<N>`）+ task ID
-   - 不能只把 PR# 放标题里，剪贴会丢上下文
-2. **作用结果**：commit SHA（短 hash 即可）+ headline + Status 变化（如 `In Progress → Done`）
-3. **作用验证**：测试真绿 + 测试数字（如 `5/5 passed, 0 failed`）+ 是否引入回归
-```
-
-### 9.4.1 Worker 派工专属硬约束（关键 — 决策链末端不再转手）
-
-> 与 §9.5 reviewer 专属硬约束平行 — §9.2 决策链 `reviewer → 主 agent → worker` 每个节点都必须亲历自己环节的工作，不转手 / 不二手转述。worker 是末端实施节点，spawn subagent 后等通知 = 决策链断裂 + §10 回填依据失实 + fix-loop 时无法快速接手。
-
-worker 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属约束：
+主 Agent 用平台 spawn 工具（Claude Code Agent tool / 其他平台等价）派 subagent 时，prompt 必须含：
 
 ```
-━━ Worker 角色硬约束（针对被派工的 worker session 自身）━━
-- 你【就是 worker 末端】：§9.2 决策链 `reviewer → 主 agent → worker` 末端，不再转手。
-- 【直接亲自实施】：**不得用 Agent / Task / 任何 subagent 工具委托实施工作**。你是 claude-work-1 /
-  codex / agy / droid / opencode 等独立 worker session（带物理 worktree 实施 task） — 再 spawn
-  subagent 跑 RED / GREEN / REFACTOR / verification / §10 回填 / PR 描述等动作会导致 §10 回填
-  依据失实（你自己没建立任务理解，只是"我看过觉得对"）+ commit message / PR 描述二手转述 +
-  fix-loop 时无法快速接手（reviewer 找的 Blocker 你不在原实施环节、要重新理解一次）+ 决策链断裂。
-  所有读 spec / 写测试 / 实施代码 / 跑验证 / 回填 §10 / 开 PR 都你直接做。
-- 后台 subagent 等通知（"Backgrounded agent" 模式）= §9.2 决策链断裂 — **特别禁止**。
-- ✅ 例外（允许工具）：Glob / Grep / Read / Edit / Write / Bash / TaskCreate / TaskList /
-  TaskUpdate 等**非 subagent 性质**工具（命令工具 + 状态追踪工具，不是任务委托）。
+[subagent 角色]  reviewer / Explore / 其他单一明确维度
+[审查对象]      PR #N / 模块路径 / 调研问题
+[工作目录]      项目根（read-only） — subagent 不进 worktree，不 checkout
+
+【任务步骤】<具体步骤，引用 §9.6 八维度 / §9.5 硬约束>
+
+【硬约束】见 §9.5
+
+【输出格式】见 §9.6 / §9.7
 ```
 
-**典型违例案例**（2026-05-23 task-2.1 派工事件）：worker session 把整个 dispatch prompt 当 "prompt 给 subagent 跑"，自己 `Backgrounded agent` 后台跑 + 等通知 — 二手转述、决策链断裂。修正：worker 停 subagent → 自己从 step 1 重跑（详见本地脚手架 `_dispatch/sessions/2026-05-23-task-2-1-security/02-claude-work-1__correction-no-subagent.md` 历史警示）。
+精简实例见 `_dispatch/reviewer__per-PR.md`。
 
-**根因**（在 §9.4 加这条之前）：§9.4 通用模板与 §9.5 reviewer 专属硬约束不对称 — §9.5 明禁 reviewer subagent 再 spawn，§9.4 没明禁 worker spawn subagent，worker 看到工具集允许就 spawn 了。补本节修对称缺口。
+### 9.5 Subagent 硬约束（防 token 翻倍 + 决策链断裂）
 
-### 9.5 Reviewer 派工专属硬约束（关键 — 防 reviewer subagent 自己再 spawn 浪费 token）
+`solo-autonomous` tier 的 subagent 是**只读临时调研 / 评审**用，不持有 worktree、不写代码、不开 PR。
 
-> **形态说明**（2026-05-22 调整）：reviewer 现为 Agent tool subagent（由主 agent 通过 `subagent_type: general-purpose` spawn）。本节硬约束作用对象是 **reviewer subagent 自身**（被 spawn 出来跑 review 的那个 subagent），而非主 agent。主 agent spawn reviewer-as-subagent 是创建 reviewer 的**正常途径**，不在禁止范围。
-
-reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属约束：
+主 Agent 派 subagent 时 prompt **必须含**：
 
 ```
-━━ Reviewer 角色硬约束（针对被 spawn 的 reviewer subagent）━━
-- 你【只评审】：只读代码 + 只读跑验证 + 把结论评论到 PR。你【不是】修复 Agent。
-- 【直接亲自评审】：**不得用 Agent / Task / 任何 subagent 工具委托评审工作**。你是被主 agent
-  spawn 的 reviewer subagent，再 spawn 进一步 subagent 会导致 token 翻倍 + 信息二手转述损失 +
-  决策链断裂 — 所有读代码 / 跑验证 / 写评论都你直接做。
+━━ Subagent 硬约束 ━━
+- 你【只评审 / 只调研】：read-only + 把结论 return 给主 Agent。
+- 【不再 spawn】：**不得用 Agent / Task / 任何 subagent 工具委托工作**。subagent 再 spawn 会导致
+  token 翻倍 + 信息二手转述损失 + 决策链断裂 — 所有读代码 / 跑验证 / 写结论都你直接做。
 - 严禁任何写操作：edit / commit / push / merge / 改 spec / 改代码 / 进主 repo / 新建 worktree。
-- 严禁 `gh pr merge` / `gh pr review --approve` / `--request-changes`（合并权属主 agent）。结论一律
-  `gh pr comment <N> --body-file <file>` 发普通 PR 评论。
-- 跑验证只在【临时克隆】里（`mktemp -d` + `gh repo clone tajiaoyezi/ContextForge-Console`），绝不碰主工作树。
-- 跑完按落盘 prompt 末尾【回报清单】格式作为最终 response 回报给主 agent — 结果通过 Agent tool 自动返回主 agent session，**不需要人工中转**。
+- 严禁 `gh pr merge` / `gh pr review --approve` / `--request-changes`（合并权属主 Agent）。
+  PR 评论结论一律 `gh pr comment <N> --body-file <file>` 普通评论形式。
+- 跑验证 / 试运行只在【临时克隆】里（`mktemp -d` + `gh repo clone`），绝不碰主工作树。
+- 跑完按 prompt 末尾【输出格式】return 结果给主 Agent — Agent tool 自动回报，**不需要人工中转**。
+- ✅ 例外（允许工具）：Glob / Grep / Read / WebFetch / WebSearch / Bash（只读命令） / TaskCreate /
+  TaskList / TaskUpdate 等**只读工具 + 状态追踪工具**。
 ```
 
-**子 agent 数量按任务情况**（主 agent 决策）：
-- 小 PR / 单模块改动 → 1 个 subagent 跑整套 §9.6 8 维度
-- 大 PR / 跨多模块改动 → 可分维度并行 spawn（如 1 个跑维度 1-4 + 1 个跑维度 5-8 + 1 个跑 chore 维度 9/10）；分维度时主 agent 在每个 subagent 的 prompt 里**明示该 subagent 只跑哪几个维度**避免重复 + 等所有 subagent 回报后汇总评判
+**子 agent 数量按任务情况**（主 Agent 决策）：
+- 小 PR / 单模块改动 → 1 个 subagent 跑整套 §9.6 八维度
+- 大 PR / 跨多模块改动 → 可分维度并行 spawn（如 1 个跑维度 1-4 + 1 个跑维度 5-8）；分维度时主 Agent 在每个 subagent prompt 里**明示该 subagent 只跑哪几个维度**避免重复 + 等所有 subagent 回报后汇总评判
 
-### 9.6 多维评审诊断（reviewer 评审 8 维度）
+### 9.6 多维评审诊断（reviewer subagent 评审 8 维度）
 
 每条结论给 **文件:行 + 命中规则 + 改法**（一句话可执行建议）：
 
 1. **SDD/BDD/TDD 契约**：每条 AC 是否真有对应测试且测试有效（非凑数 / 弱断言）；§7 追踪表 1:1；RED→GREEN 节律真实（RED commit 单独可复现红、非编译错）— 对齐 §2.5 commit 节律
 2. **范围**：是否做了 Out-of-Scope 的事；是否实现了 spec 没写的字段 / 方法；过度工程
-3. **真绿一致性**：reviewer 实测结果与 worker §10 完成 Notes 自述一致（**不一致 = Blocker**）
+3. **真绿一致性**：subagent 实测结果与主 Agent §10 完成 Notes 自述一致（**不一致 = Blocker**）
 4. **完成 Notes 合规**：task spec §10 schema 6 项齐 / 验证 key 1:1 / Status=Done / 追踪表全 Done / 无 `<placeholder>` 残留（对齐 `docs/s2v/standard.md` §8.3 + §10.5.1）
 5. **依赖与合入**：业务 commit 只在 feat 分支（非 `master`）；未私改 lockfile（R7）
 6. **早启动契约合规**（若适用）：仅只读消费冻结契约（如 coreadapter Contract v1 / ADR-008）；未私改 schema；需改 → STOP 写 SPEC-DRIFT（§8.5）
@@ -1092,7 +1036,7 @@ reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属�
 **独立验证**：
 - install:    ✅ / ❌ <实测结果>
 - typecheck:  ✅ / ❌ <实测结果>
-- unit-test:  <N passed / M failed>（与 worker task spec §10 自述 <N>/<M> <一致 / 不一致 = Blocker>）
+- unit-test:  <N passed / M failed>（与主 Agent task spec §10 自述 <N>/<M> <一致 / 不一致 = Blocker>）
 
 ### 发现（按严重度）
 [Blocker|Major|Minor|Nit] <文件:行> — <问题>；命中 <AC# / R# / §X>；**改法**：<一句话可执行>
@@ -1100,7 +1044,7 @@ reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属�
 ### 符合项
 （简述做对的关键 — 避免只挑错）
 
-### 修复工单（按严重度排序，给下游修复 worker）
+### 修复工单（按严重度排序，给主 Agent 决策修复）
 - [ ] FIX-1 (Blocker) <文件:行> — <做什么> — <关联 AC>
 - [ ] FIX-2 (Major) ...
 - [ ] FIX-N (Nit) ...
@@ -1108,41 +1052,27 @@ reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属�
 
 ### 9.8 修复 loop（review → fix → 再 review）
 
-- worker 在**原 PR feat 分支**修（**不开新 PR**）
+- 主 Agent 在**原 PR feat 分支 / worktree** 修（**不开新 PR**）
 - rework 涉及 rebase → `git push --force-with-lease`（**不用** `--force`，防同分支被他人推过的 commit 被吞）
 - spec Status 状态机 hygiene：rework 期间退回 `In Progress`，重跑验证全绿后再推 `Done`（对齐 standard.md §10.5.1）
-- reviewer 二轮 review：复用同一 PR 评论流（追加新 review comment，不开新 PR）
+- 主 Agent 决定是否需要二轮 review：复用同一 PR 评论流（重新 spawn reviewer subagent 跑增量审，不开新 PR）
 
 ### 9.9 依赖 / 漂移 / 卡住处理（与 §8 / R7 / §8.5 一致）
 
-| 触发 | worker 做 | 主 agent 做 |
-|---|---|---|
-| 需新依赖（改 lockfile）| 写 `NEEDS-DEP-task-X.Y.md` 退出（R7） | 开独立 `chore/dep-*` PR → merge → 通知 rebase（chore worktree 走 R1.1 主 repo HEAD lock） |
-| spec 业务字段写错 | 写 `SPEC-DRIFT-task-X.Y.md` 退出（§8.5） | 走 §8.5 三选项（A 改 spec / B 给提示 / C 撤项）→ 通知 rebase |
-| 卡住（环境 / 工具链 / 上游 task 未完成 / 等） | 写 `BLOCKED-task-X.Y.md` 退出（§8） | 看 §8 协议决策 |
+| 触发 | 主 Agent 处置 |
+|---|---|
+| 需新依赖（改 lockfile）| 选项 A 同 PR 直接改（适合简单 task）<br>选项 B 主 Agent 切独立 `chore/dep-*` worktree → 开 chore PR → merge → 回 task worktree rebase（适合复杂或跨 task 依赖） |
+| spec 业务字段写错 | 走 §8.5 三选项（A 改 spec / B 给提示 / C 撤项）— 主 Agent 自己 spec 改也走独立 `chore/spec-fix-*` worktree |
+| 卡住（环境 / 工具链 / 上游 task 未完成 / 等） | 看 §8 协议；可写 `BLOCKED-*.md` 留痕 + 切场景调研 / 等待 / 升级 |
 
-**核心精神**：worker **不为"避开流程开销"而降级设计**。流程开销（chore PR / 串行化）是机制不是阻碍 — 出现"我自己 in-place 改一下省事"的 trade-off 苗头必走 SPEC-DRIFT 由主 agent 裁决。
+**核心精神**：流程开销（chore PR / 独立 worktree / 状态机推进）是代码安全机制不是阻碍 — 出现"in-place 改一下省事"苗头必停 + 走规范路径。
 
 ### 9.10 Worktree / 隔离 / PR 合入（指向既有章节）
 
-- 主 repo 仅主 agent 写（merge / 协调 / chore-dep / spec-fix）— **R1 + R1.1** 已写死
-- 每个 worker 任务独立 `git worktree`（`<repo>-wt-task-<X.Y>/`）— **§1 拓扑 + `/s2v-implement` 步 4.B** 自动建
-- 主 agent 跑 phase smoke gate（spec 完成度 / 测试真绿 / 安全基线 / 业务契约一致性）+ merge — **§4 PR 合入流程** Gate 0-N
-- worker / 用户 / reviewer **都不自 merge**（**R6** PR-only）
-
----
-
-## 降级到 solo
-
-如项目从协作回归个人维护（archive / 退回到 spike），跑：
-
-```
-/s2v-tier solo
-```
-
-会重生本 AGENTS.md 为简化版（保留 S2V 核心提示，删 worktree / PR / 主 agent gate / R7 等协作约束）。
-
-降档不影响 main 上历史 commit（R6.2 baseline 化）。
+- 主 repo 仅主 Agent 在 §4 Gate 5 期间 merge — **R1 + R1.1** 已写死
+- 每个 task / chore 独立 `git worktree`（`<repo>-wt-<scope>/`）— **§1 拓扑**
+- 主 Agent 跑 phase smoke gate（spec 完成度 / 测试真绿 / 安全基线 / 业务契约一致性）+ merge — **§4 PR 合入流程** Gate 0-N
+- subagent / 用户**都不 merge**（**R6** PR-only，merge 仅主 Agent）
 
 ---
 
@@ -1153,4 +1083,4 @@ reviewer 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属�
 - Tier 决策树：`docs/s2v/tier-decision-tree.md`
 - 模板归档：`docs/s2v/templates-used/`（init 时实际使用的 adapter/agents 模板快照）
 
-> 这些文件是 `/s2v-init` 时从全局 skill（步 0 `_s2v_skill_dir` resolver 解析路径；Claude Code 默认 `~/.claude/skills/s2v/`，其他 agent 见 `docs/s2v/standard.md` §22）复制的快照，让协作者 / CI / 外部 agent 即使没安装全局 skill 也能读到完整规范。
+> 这些文件是 `/s2v-init` 时从全局 skill（步 0 `_s2v_skill_dir` resolver 解析路径；Claude Code 默认 `~/.claude/skills/s2v/`，其他 Agent 平台见 `docs/s2v/standard.md` §22）复制的快照，让协作者 / CI / 任何 Agent 平台即使没安装全局 skill 也能读到完整规范。
