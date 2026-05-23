@@ -1008,6 +1008,7 @@ reviewer  →  主 agent  →  worker
 - ❌ 禁止：业务契约字段（§1 Background / §2 Goal / §3 Scope / §4 Actors / §5 Behavior Contract / §6 AC / §8 Risks / §9 Verification Plan）— 改要走 §8.5 SPEC-DRIFT
 - ❌ 禁止：改 lockfile（`console-api/go.sum` / `console-web/pnpm-lock.yaml` / 等）— R7
 - ❌ 禁止：`cd` 主 repo / push `master` / 自 merge PR — R1 / R1.1 / R6
+- ❌ 禁止：用 Agent / Task / 任何 subagent 工具委托实施工作 — worker 是 §9.2 决策链 `reviewer → 主 agent → worker` 末端，不再转手；详见 §9.4.1 worker 专属硬约束（与 §9.5 reviewer 同款精神）
 - ⚠️ 卡住：写 `BLOCKED-task-X.Y.md`（§8） / `NEEDS-DEP-task-X.Y.md`（R7） / `SPEC-DRIFT-task-X.Y.md`（§8.5）→ 退出等主 agent
 
 【验证命令】（统一走 §0 helper / s2v_run；本项目核心命令）
@@ -1022,6 +1023,30 @@ reviewer  →  主 agent  →  worker
 2. **作用结果**：commit SHA（短 hash 即可）+ headline + Status 变化（如 `In Progress → Done`）
 3. **作用验证**：测试真绿 + 测试数字（如 `5/5 passed, 0 failed`）+ 是否引入回归
 ```
+
+### 9.4.1 Worker 派工专属硬约束（关键 — 决策链末端不再转手）
+
+> 与 §9.5 reviewer 专属硬约束平行 — §9.2 决策链 `reviewer → 主 agent → worker` 每个节点都必须亲历自己环节的工作，不转手 / 不二手转述。worker 是末端实施节点，spawn subagent 后等通知 = 决策链断裂 + §10 回填依据失实 + fix-loop 时无法快速接手。
+
+worker 派工 prompt 在 §9.4 通用模板基础上**必须含**以下专属约束：
+
+```
+━━ Worker 角色硬约束（针对被派工的 worker session 自身）━━
+- 你【就是 worker 末端】：§9.2 决策链 `reviewer → 主 agent → worker` 末端，不再转手。
+- 【直接亲自实施】：**不得用 Agent / Task / 任何 subagent 工具委托实施工作**。你是 claude-work-1 /
+  codex / agy / droid / opencode 等独立 worker session（带物理 worktree 实施 task） — 再 spawn
+  subagent 跑 RED / GREEN / REFACTOR / verification / §10 回填 / PR 描述等动作会导致 §10 回填
+  依据失实（你自己没建立任务理解，只是"我看过觉得对"）+ commit message / PR 描述二手转述 +
+  fix-loop 时无法快速接手（reviewer 找的 Blocker 你不在原实施环节、要重新理解一次）+ 决策链断裂。
+  所有读 spec / 写测试 / 实施代码 / 跑验证 / 回填 §10 / 开 PR 都你直接做。
+- 后台 subagent 等通知（"Backgrounded agent" 模式）= §9.2 决策链断裂 — **特别禁止**。
+- ✅ 例外（允许工具）：Glob / Grep / Read / Edit / Write / Bash / TaskCreate / TaskList /
+  TaskUpdate 等**非 subagent 性质**工具（命令工具 + 状态追踪工具，不是任务委托）。
+```
+
+**典型违例案例**（2026-05-23 task-2.1 派工事件）：worker session 把整个 dispatch prompt 当 "prompt 给 subagent 跑"，自己 `Backgrounded agent` 后台跑 + 等通知 — 二手转述、决策链断裂。修正：worker 停 subagent → 自己从 step 1 重跑（详见本地脚手架 `_dispatch/sessions/2026-05-23-task-2-1-security/02-claude-work-1__correction-no-subagent.md` 历史警示）。
+
+**根因**（在 §9.4 加这条之前）：§9.4 通用模板与 §9.5 reviewer 专属硬约束不对称 — §9.5 明禁 reviewer subagent 再 spawn，§9.4 没明禁 worker spawn subagent，worker 看到工具集允许就 spawn 了。补本节修对称缺口。
 
 ### 9.5 Reviewer 派工专属硬约束（关键 — 防 reviewer subagent 自己再 spawn 浪费 token）
 
