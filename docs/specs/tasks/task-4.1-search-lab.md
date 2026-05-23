@@ -334,10 +334,12 @@ export function CitationLink(props: CitationLinkProps): JSX.Element;
   - 49fcb48 test(search): 加 TEST-4.1.1~4.1.5 RED — handler 5 测 + Zod schema 9 测 + page 5 测 覆盖 AC1-AC5
   - b9480fa feat(search): 实现 Search Lab BFF handler + 前端 page/5 组件 + Zod schema 覆盖 AC1-AC5 全绿
   - 3b40adf drift(search): 闭环 SPEC-DRIFT-task-4.1.md — Monaco 自决变通 B 已落地
+  - 88487c3 docs(spec): 回填 task-4.1 §10 Completion Notes + Status → Done + adapter 索引同步
+  - 7709887 fix(search): reviewer PR #52 backlog — Major D5 leak + 2 Minor + 1 Nit + 2 新 RED 守门
 - **§9 Verification 结果**：
   - install: ✅（bash tools/s2v-install.sh — console-api go mod / console-web pnpm 全过）
   - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet ./... 0 issue + tsc --noEmit 0 error）
-  - unit-test: 60 passed / 0 failed（console-web vitest 15 files 60 case）+ console-api go test ./... 全包 ok（含 internal/search/）
+  - unit-test: 60 passed / 0 failed（console-web vitest 15 files 60 case）+ console-api go test ./... 全包 ok（含 internal/search/ 8 case 含 reviewer 加的 D5 publish leak 守门）
 - **剩余风险 / 未做项**：
   - SPEC-DRIFT 自决 B：`<SourceChunkPreview>` 用 `<pre>` 替代 Monaco（v1.0 单卡片场景 ROI 低；syntax highlight 不在 §6 验收）；task-4.2 引入 `@tanstack/react-virtual` 同 chore PR 一并升 Monaco；组件 API（chunkText/lineStart/lineEnd）稳定，未来切换零调用方改动 — 详上方 commit 3b40adf
   - synthesizeTopK 是 v1.0 Mock 路径合成（adapter.Search 返单 SearchResult；真实 HTTP/gRPC Adapter task-7.1 提供多条时改本函数即可）
