@@ -45,6 +45,7 @@ import (
 	"time"
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/eval"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/httpapi"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/jobs"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/memory"
@@ -91,7 +92,17 @@ func main() {
 	memOpsStore := store.NewInMemoryMemoryOpsStore()
 	memSvc := memory.NewService(adapter, memOpsStore, hub)
 
-	router := httpapi.NewRouter(adapter, cfg, token, hub, probe, jobsSvc, memSvc)
+	// task-6.1 §5.3 装配：eval 编排服务 + InMemoryEvalRunsStore（v1.0 fallback；
+	// migration 0004_eval_runs.{up,down}.sql 已就位，切 pgxEvalRunsStore 留 v1.x）。
+	// trigger 是写操作（受 ReadonlyMiddleware 拦截）；不挂 ConfirmMiddleware（非破坏性）。
+	evalCfg, err := eval.LoadConfig()
+	if err != nil {
+		log.Fatalf("eval.LoadConfig: %v", err)
+	}
+	evalRunsStore := store.NewInMemoryEvalRunsStore()
+	evalSvc := eval.NewService(adapter, evalRunsStore, hub, evalCfg)
+
+	router := httpapi.NewRouter(adapter, cfg, token, hub, probe, jobsSvc, memSvc, evalSvc)
 
 	// 显式 http.Server + ReadHeaderTimeout：避免 Slowloris 慢头攻击
 	// （ADR-005 secure-by-default；gin engine.Run 默认无超时）。

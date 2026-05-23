@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter/contractv1"
@@ -21,6 +22,7 @@ var _ CoreAdapter = (*MockAdapter)(nil)
 type MockAdapter struct {
 	mu             sync.RWMutex
 	nextID         int64
+	evalRunSeq     int64 // task-6.1 v5 prereq：TriggerEvalRun 唯一 ID 单调计数
 	jobs           map[string]contractv1.IndexJob
 	workspaces     map[string]contractv1.Workspace
 	memories       map[string]contractv1.MemoryItem
@@ -187,15 +189,46 @@ func (m *MockAdapter) ensureMemoryStateLocked() {
 }
 
 func (m *MockAdapter) GetEvalRun(ctx context.Context, id string) (contractv1.EvalRun, error) {
+	finished := mockTime.Add(5 * time.Minute)
+	// task-6.1 v5 typed CaseResults — 3 case (2 passed / 1 failed) 演示 Comparison
+	// regressions / fixes 用例；GetEvalRun 始终返同 mock 数据（不依赖 id），真实 Core
+	// (task-7.1) 在 mock id 不存在时返 ErrNotFound — v1.0 mock 跳过 not-found 路径
 	return contractv1.EvalRun{
 		EvalRunID:      id,
 		WorkspaceID:    "ws-mock-1",
+		Status:         "succeeded",
 		ConfigSnapshot: json.RawMessage(`{"suite":"smoke"}`),
 		StartedAt:      mockTime,
-		FinishedAt:     timePtr(mockTime.Add(5 * time.Minute)),
-		Metrics:        map[string]float64{"recall@10": 0.82, "mrr": 0.74},
-		CaseResults:    json.RawMessage(`[{"case_id":"c1","passed":true}]`),
-		SchemaVersion:  "1",
+		FinishedAt:     &finished,
+		Metrics:        map[string]float64{"recall@10": 0.82, "mrr": 0.74, "precision": 0.88},
+		CaseResults: []contractv1.CaseResult{
+			{CaseID: "c1", Query: "query 1", ExpectedChunks: []string{"chunk-a"}, ActualChunks: []string{"chunk-a"}, Score: 0.95, Passed: true},
+			{CaseID: "c2", Query: "query 2", ExpectedChunks: []string{"chunk-b"}, ActualChunks: []string{"chunk-b"}, Score: 0.78, Passed: true},
+			{CaseID: "c3", Query: "query 3", ExpectedChunks: []string{"chunk-c"}, ActualChunks: []string{"chunk-x"}, Score: 0.21, Passed: false},
+		},
+		SchemaVersion: "v1",
+		Availability:  complete("EvalRun"),
+	}, nil
+}
+
+// TriggerEvalRun task-6.1 v5 prereq Mock 实现。
+//   - 返新 EvalRun (Status="running"，metrics 空，case_results 空)
+//   - eval_run_id 用 mock 内单调 atomic counter 保唯一（多次连发不撞）
+//   - 真实 Core (task-7.1) 接受请求后立即返 → progress 经 GetEvalRun 轮询
+func (m *MockAdapter) TriggerEvalRun(ctx context.Context, req contractv1.EvalRunCreate) (contractv1.EvalRun, error) {
+	cfg, _ := json.Marshal(req.ConfigSnapshot)
+	seq := atomic.AddInt64(&m.evalRunSeq, 1)
+	now := mockTime.Add(time.Duration(seq) * time.Second)
+	return contractv1.EvalRun{
+		EvalRunID:      fmt.Sprintf("eval-mock-%s-%d", req.WorkspaceID, seq),
+		WorkspaceID:    req.WorkspaceID,
+		Status:         "running",
+		ConfigSnapshot: cfg,
+		StartedAt:      now,
+		FinishedAt:     nil,
+		Metrics:        map[string]float64{},
+		CaseResults:    []contractv1.CaseResult{},
+		SchemaVersion:  "v1",
 		Availability:   complete("EvalRun"),
 	}, nil
 }

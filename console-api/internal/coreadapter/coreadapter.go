@@ -94,6 +94,14 @@ type CoreAdapter interface {
 	// GetEvalRun —— EvalRun must-have 字段（AC1）。
 	GetEvalRun(ctx context.Context, id string) (contractv1.EvalRun, error)
 
+	// Eval 操作（Phase 6 task-6.1 eval 调；v5 prereq）。
+	//
+	// TriggerEvalRun 触发新 eval run（Status="running"；Core 接受后返回，progress
+	// 经 GetEvalRun 轮询）。req 含 workspace_id / config_snapshot / 可选 dataset_ref；
+	// 返回新建的 EvalRun 完整对象（must-have 字段全；metrics 此时为空 map，
+	// case_results 为空 slice）。
+	TriggerEvalRun(ctx context.Context, req contractv1.EvalRunCreate) (contractv1.EvalRun, error)
+
 	// StreamObservability —— ObservabilityEvent must-have 字段（AC1）。
 	StreamObservability(ctx context.Context) (<-chan contractv1.ObservabilityEvent, error)
 

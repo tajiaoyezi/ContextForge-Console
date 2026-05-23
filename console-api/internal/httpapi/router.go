@@ -16,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/eval"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/jobs"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/memory"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/observability"
@@ -63,6 +64,7 @@ func NewRouter(
 	probe *observability.HealthProbe,
 	jobsSvc *jobs.Service,
 	memSvc *memory.Service,
+	evalSvc *eval.Service,
 ) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
@@ -127,6 +129,13 @@ func NewRouter(
 	// NewRouter 签名不扩 — 复用现有 adapter + secCfg + hub 注入；不挂
 	// ConfirmMiddleware（search 非破坏性）。详见 internal/search/handler.go。
 	search.RegisterRoutes(api, adapter, secCfg, hub)
+
+	// task-6.1 AC1-AC6：eval 编排（POST /eval-runs trigger + GET /eval-runs list +
+	// GET /eval-runs/:id detail + GET /eval-runs/compare + GET /eval-runs/:id/cases）。
+	// 不挂 ConfirmMiddleware（trigger 非破坏性，PRD §Decisions Log）；ReadonlyMiddleware
+	// 拦 POST → 403 当 Readonly=true。NewRouter 签名第六次扩 — task-1.3 §10 下游
+	// "Phase 2-6+ 在 BFF 骨架上挂载" 授权范围。详见 internal/eval/handler.go。
+	eval.RegisterRoutes(api, evalSvc)
 
 	return r
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter/contractv1"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/eval"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/httpapi"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/jobs"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/memory"
@@ -53,7 +54,13 @@ func newTestRouter(adapter coreadapter.CoreAdapter) *gin.Engine {
 	// internal/memory/memory_test 覆盖）。
 	memOpsStore := store.NewInMemoryMemoryOpsStore()
 	memSvc := memory.NewService(adapter, memOpsStore, hub)
-	return httpapi.NewRouter(adapter, &security.Config{}, testToken, hub, probe, jobsSvc, memSvc)
+	// task-6.1 §5.3 第六次扩 evalSvc：InMemoryEvalRunsStore + eval.NewService
+	// 装配（router_test 只验路由装配一致性，不测 eval 业务逻辑 — 后者由
+	// internal/eval/eval_test 覆盖）。
+	evalRunsStore := store.NewInMemoryEvalRunsStore()
+	evalCfg := &eval.Config{DefaultRecentN: 5, MaxRecentN: 50, ProgressPollInterval: time.Hour}
+	evalSvc := eval.NewService(adapter, evalRunsStore, hub, evalCfg)
+	return httpapi.NewRouter(adapter, &security.Config{}, testToken, hub, probe, jobsSvc, memSvc, evalSvc)
 }
 
 func doGET(t *testing.T, r *gin.Engine, path string) *httptest.ResponseRecorder {
