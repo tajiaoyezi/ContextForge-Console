@@ -1,5 +1,5 @@
 // Command console-api 启动 ContextForge Console BFF（task-1.3 §5.3 + task-2.1
-// §5.3 + task-2.2 §5.3）。
+// §5.3 + task-2.2 §5.3 + task-3.1 §5.3）。
 //
 // Phase 1 注入 coreadapter.MockAdapter（ADR-006 D6：无真实 Core 时的并行开发
 // 替身；真实 HTTP/gRPC/CLI Adapter 见 task-7.1）。BFF 仅编排，所有 Core 访问
@@ -16,10 +16,18 @@
 //  5. observability.NewHealthProbe(adapter, 10s, 3) — 周期探针缓存 HealthState
 //  6. go probe.Run(ctx) — 后台 goroutine 跑探针主循环
 //
+// task-3.1 装配（ADR-003 D3 PG + R5 任务编排）：
+//  7. jobs.LoadConfig — env 加载 ReconcileInterval/HeartbeatTTL（默认 30s/60s）
+//  8. store.NewInMemoryJobsStore — v1.0 进程内单例 fallback（task-1.4 PG pool
+//     暴露后切 pgxJobsStore v1.x；migration 0002_jobs.{up,down}.sql 已就位）
+//  9. jobs.NewService(adapter, store, hub, cfg) — 编排服务
+//  10. jobs.NewReconciler(svc) — 后台对账 + 心跳 TTL
+//  11. go reconciler.Run(ctx) — 后台 goroutine 跑 reconcile loop
+//
 // 装配尾（task-1.3 同款）：
-//  7. httpapi.NewRouter — 注入 adapter/cfg/token/hub/probe 装配中间件链 + 路由
-//  8. http.Server{Addr: cfg.BindAddr} — 启动监听；前置打印 "listening on <addr>"
-//     以便 phase-2 §6 smoke 跨平台 grep 验证绑定地址
+//  12. httpapi.NewRouter — 注入 adapter/cfg/token/hub/probe/jobsSvc 装配中间件链 + 路由
+//  13. http.Server{Addr: cfg.BindAddr} — 启动监听；前置打印 "listening on <addr>"
+//      以便 phase-2/3 §6 smoke 跨平台 grep 验证绑定地址
 package main
 
 import (
@@ -30,8 +38,10 @@ import (
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/httpapi"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/jobs"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/observability"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/security"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/store"
 )
 
 func main() {
@@ -55,7 +65,19 @@ func main() {
 	probe := observability.NewHealthProbe(adapter, 10*time.Second, 3)
 	go probe.Run(ctx)
 
-	router := httpapi.NewRouter(adapter, cfg, token, hub, probe)
+	// task-3.1 §5.3 装配：jobs 编排服务 + 后台 reconciler。
+	// JobsStore 暂用 InMemoryJobsStore（v1.0 fallback；task-1.4 PG pool 暴露后
+	// 切 pgxJobsStore v1.x — migration 0002_jobs.{up,down}.sql 已就位）。
+	jobsCfg, err := jobs.LoadConfig()
+	if err != nil {
+		log.Fatalf("jobs.LoadConfig: %v", err)
+	}
+	jobsStore := store.NewInMemoryJobsStore()
+	jobsSvc := jobs.NewService(adapter, jobsStore, hub, jobsCfg)
+	reconciler := jobs.NewReconciler(jobsSvc)
+	go reconciler.Run(ctx)
+
+	router := httpapi.NewRouter(adapter, cfg, token, hub, probe, jobsSvc)
 
 	// 显式 http.Server + ReadHeaderTimeout：避免 Slowloris 慢头攻击
 	// （ADR-005 secure-by-default；gin engine.Run 默认无超时）。
