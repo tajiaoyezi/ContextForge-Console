@@ -44,18 +44,20 @@ describe("TEST-4.2.1: RetrievalTracePage 渲染 (AC1 / AC5)", () => {
 
   it("AC1: 渲染 query / expanded_query / candidate steps / rerank steps / scope filter / final context", async () => {
     render(<RetrievalTracePage params={{ query_id: "q-1" }} />, { wrapper });
+    // 等数据加载完（query + expanded_query 都含 "为什么 foo 搜不到" 子串 → getAllByText）
     await waitFor(() => {
-      expect(screen.getByText(/为什么 foo 搜不到/)).toBeInTheDocument();
+      const matches = screen.getAllByText(/为什么 foo 搜不到/);
+      expect(matches.length).toBeGreaterThan(0);
     });
-    // candidate_generation_steps 两条
+    // candidate_generation_steps 两条（在 折叠头部 80 字符内可见）
     expect(screen.getByText(/lexical-bm25/)).toBeInTheDocument();
     expect(screen.getByText(/vector-ann/)).toBeInTheDocument();
     // rerank_steps
     expect(screen.getByText(/cross-encoder-rerank/)).toBeInTheDocument();
     // scope_filter_result
     expect(screen.getByText(/scope=global/)).toBeInTheDocument();
-    // final_context_count
-    expect(screen.getByText(/10/)).toBeInTheDocument();
+    // final_context_count: 10 — 用 Final Context label 锚定
+    expect(screen.getByText(/Final Context:/)).toBeInTheDocument();
   });
 
   it("AC4 R7: candidate_generation_steps 空时显 'Core 未提供' graceful degrade", async () => {

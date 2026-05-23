@@ -58,6 +58,16 @@ type CoreAdapter interface {
 	// RetrievalTrace 出参，均覆盖各自 must-have 字段（AC1）。
 	Search(ctx context.Context, req contractv1.SearchRequest) (contractv1.SearchResult, contractv1.RetrievalTrace, error)
 
+	// Search trace 操作（Phase 4 task-4.2 search-lab trace viewer 调；v4 prereq；
+	// task-4.2 §5.3 自决变通 — adapter 扩同 PR 合入而非独立 chore PR；审计 SPEC-DRIFT
+	// 自决 B + commit）。
+	//
+	// GetRetrievalTrace 拿单 query 完整 RetrievalTrace（含 candidate_generation_steps
+	// / rerank_steps / scope_filter_result 全部 must-have 字段）。
+	//   - queryID 不存在 → 真实 Adapter (task-7.1) 返 ErrTraceNotFound；v1.0 Mock
+	//     返确定性数据不区分 queryID（始终成功）
+	GetRetrievalTrace(ctx context.Context, queryID string) (contractv1.RetrievalTrace, error)
+
 	// GetSourceChunk —— SourceChunk must-have 字段（AC1）。SourceChunk 不内联在
 	// SearchResult（PRD SearchResult 仅含 chunk_id），故经唯一边界单独取（D1：
 	// feature 经此取 chunk，不直读 Core 内部存储）；精确签名由实施按 §5.3

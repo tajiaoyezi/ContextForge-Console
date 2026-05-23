@@ -4,24 +4,30 @@ import { render, screen } from "@testing-library/react";
 import { RerankRankBadge } from "./rerank-rank-badge";
 
 describe("TEST-4.2.2: RerankRankBadge (AC2)", () => {
-  it("after < before → 提升（绿）", () => {
+  it("after < before → 提升（绿 ↑）", () => {
     render(<RerankRankBadge before={5} after={1} />);
     const badge = screen.getByTestId("rerank-rank-badge");
-    expect(badge.textContent).toMatch(/5.*→.*1/);
+    // 含 before / after 数字 + ↑ 箭头（提升方向）
+    expect(badge.textContent).toContain("5");
+    expect(badge.textContent).toContain("1");
+    expect(badge.textContent).toContain("↑");
     expect(badge.className).toMatch(/green/);
   });
 
-  it("after > before → 降权（红）", () => {
+  it("after > before → 降权（红 ↓）", () => {
     render(<RerankRankBadge before={1} after={8} />);
     const badge = screen.getByTestId("rerank-rank-badge");
-    expect(badge.textContent).toMatch(/1.*→.*8/);
+    expect(badge.textContent).toContain("1");
+    expect(badge.textContent).toContain("8");
+    expect(badge.textContent).toContain("↓");
     expect(badge.className).toMatch(/red/);
   });
 
-  it("after === before → 不变（灰）", () => {
+  it("after === before → 不变（灰 →）", () => {
     render(<RerankRankBadge before={3} after={3} />);
     const badge = screen.getByTestId("rerank-rank-badge");
-    expect(badge.textContent).toMatch(/3.*→.*3/);
+    expect(badge.textContent).toContain("3");
+    expect(badge.textContent).toContain("→");
     expect(badge.className).toMatch(/gray/);
   });
 

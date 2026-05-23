@@ -394,3 +394,22 @@ func (m *MockAdapter) SoftDeleteMemory(ctx context.Context, memoryID string) err
 	// 不调 hard delete（spec §3 Out-of-Scope）— 记录仍存在
 	return nil
 }
+
+// GetRetrievalTrace task-4.2 v4 prereq Mock 实现。v1.0 返确定性 trace 数据。
+// 真实 HTTP/gRPC Adapter (task-7.1) 按 queryID 在 Core 侧查 + sentinel error
+// mapping (ErrTraceNotFound)；Mock 不区分 queryID 始终成功。
+func (m *MockAdapter) GetRetrievalTrace(ctx context.Context, queryID string) (contractv1.RetrievalTrace, error) {
+	expanded := "mock query expanded"
+	return contractv1.RetrievalTrace{
+		TraceID:                  "trace-" + queryID,
+		Query:                    "mock query for " + queryID,
+		ExpandedQuery:            &expanded,
+		CandidateGenerationSteps: []string{"lexical-bm25 top=50", "vector-ann top=30"},
+		LexicalCandidatesCount:   50,
+		VectorCandidatesCount:    30,
+		RerankSteps:              []string{"cross-encoder-rerank topN=10"},
+		ScopeFilterResult:        "scope=global kept 10/80",
+		FinalContextCount:        10,
+		Availability:             complete("RetrievalTrace"),
+	}, nil
+}
