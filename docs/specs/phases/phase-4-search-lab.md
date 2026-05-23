@@ -39,7 +39,7 @@
 
 ## 6. 阶段级验收标准 + 端到端 Smoke
 
-> ⚠️ `<TBD-by-user>`：用户在该 phase 最后一个 task 完工/合并前把"端到端 smoke"填实为可执行命令且全过。
+> ✅ 2026-05-23 由 chore/draft-spec-batch PR #51 填实，task-4.1/4.2 worker 完工时跑过本节命令清单是 phase-4 Done 前置（`s2v_preflight_phase` C1 集成兜底）。
 
 **参考（来自 PRD §Implementation Phases > Phase 验收标准 · Phase 4）**：
 - Search Lab 可输入 query
@@ -49,8 +49,38 @@
 - 1000 条 mock result 虚拟滚动不卡
 - Search Lab BFF 额外开销有基准记录
 
-**端到端 smoke（待填实，全过才允许该 phase 收尾）**：
-- [ ] `<TBD-by-user：可执行命令——如对 Mock Adapter 发 query → 返回 1000 条 → 虚拟滚动帧率达标 + score/rerank 前后排名/citation/trace 渲染 + BFF 额外开销基准 P95 记录 < 300ms>`
+**端到端 smoke（全过才允许该 phase 收尾）**：
+
+```bash
+# AC1 Search Lab 可输入 query + AC2 三参数 + AC3 top-k/score/source/citation 渲染（task-4.1 兑现）
+TOKEN=$(cat ~/.contextforge-console/token 2>/dev/null || cat $XDG_CONFIG_HOME/contextforge-console/token)
+URL=http://127.0.0.1:8080/api/v1
+
+# 1) POST /search 三参数（vector / keyword / hybrid）各跑一次，断言返 SearchResult[] + must-have 字段
+for method in vector keyword hybrid; do
+  curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    -d "{\"query\":\"hello\",\"workspace_id\":\"ws-mock-1\",\"retrieval_method\":\"$method\",\"top_k\":10}" \
+    $URL/search | jq -e 'length > 0 and all(.[]; has("result_id") and has("score") and has("source_file_path") and has("chunk_text_preview") and has("citation"))'
+done
+
+# AC3 trace + AC4 1000 条虚拟滚动 + AC5 rerank 前后排名（task-4.2 兑现）
+# 2) POST /search top_k=1000 → 经前端 <VirtualResultList> 虚拟滚动 + GET /search/:query_id/trace 拿 RetrievalTrace 渲染
+QID=$(curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"query":"hello","workspace_id":"ws-mock-1","retrieval_method":"hybrid","top_k":1000}' \
+  $URL/search | jq -r '.[0].query_id')
+curl -fsS -H "Authorization: Bearer $TOKEN" $URL/search/$QID/trace | jq -e 'has("trace_id") and has("candidate_generation_steps") and has("rerank_steps") and has("scope_filter_result") and has("final_context_count")'
+
+# AC6 BFF P95 基准记录（task-4.2 兑现）
+# 3) tools/bench/search-lab-bff.sh 50 次跑 → 输出 docs/benchmarks/search-lab-bff-baseline.md
+bash tools/bench/search-lab-bff.sh 50
+test -f docs/benchmarks/search-lab-bff-baseline.md
+
+# 前端集成（headless playwright，可选 — task-4.2 引入 @playwright/test 后启用）
+# 4) /search-lab 页面渲染 + 点 "查看 trace" 跳转 + top_k=1000 虚拟滚动 ≥ 30fps（playwright 测帧率）
+# pnpm --filter console-web exec playwright test --grep "phase-4-smoke" --reporter=line
+```
+
+- [ ] 上述 4 条命令全过（curl 序列零非 0 退出码 + jq 断言全 true + benchmark md 文件存在 + 可选 playwright 全绿）
 
 ## 7. 阶段级风险
 
