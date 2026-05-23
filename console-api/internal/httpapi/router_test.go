@@ -14,9 +14,21 @@ import (
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter/contractv1"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/httpapi"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/security"
 )
 
 func init() { gin.SetMode(gin.TestMode) }
+
+// testToken 是 task-1.3 router 单测共用 token；task-2.1 NewRouter 签名扩展后
+// /api/v1/* 路由需 Bearer 才过 AuthMiddleware（白名单 /healthz /openapi.json 跳过）。
+const testToken = "test-token-router-1.3"
+
+// newTestRouter 注入 default secure.Config（CORSOrigins nil deny-all / Readonly false /
+// PreviewEnabled false）+ testToken — 保留 task-1.3 业务期望，新增的安全收敛只
+// 影响 /api/v1/* 路径的访问凭据要求。
+func newTestRouter(adapter coreadapter.CoreAdapter) *gin.Engine {
+	return httpapi.NewRouter(adapter, &security.Config{}, testToken)
+}
 
 func doGET(t *testing.T, r *gin.Engine, path string) *httptest.ResponseRecorder {
 	t.Helper()
@@ -26,10 +38,21 @@ func doGET(t *testing.T, r *gin.Engine, path string) *httptest.ResponseRecorder 
 	return rec
 }
 
+// authedGET 同 doGET，额外带 Bearer testToken — 用于走 /api/v1/* AuthMiddleware
+// 校验的端点（task-1.3 业务 AC 不变，安全收敛只在凭据层加约束）。
+func authedGET(t *testing.T, r *gin.Engine, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.Header.Set("Authorization", "Bearer "+testToken)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	return rec
+}
+
 // SCEN-1.3.1 / AC1
 func TestRouter(t *testing.T) {
 	t.Run("TEST-1.3.1: GET /healthz 200 且 status=ok", func(t *testing.T) {
-		r := httpapi.NewRouter(coreadapter.NewMockAdapter())
+		r := newTestRouter(coreadapter.NewMockAdapter())
 		rec := doGET(t, r, "/healthz")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("期望 200，实际 %d，body=%s", rec.Code, rec.Body.String())
@@ -45,7 +68,7 @@ func TestRouter(t *testing.T) {
 
 	// SCEN-1.3.2 / AC2
 	t.Run("TEST-1.3.2: GET /openapi.json 200 且为合法 OpenAPI 3.0 文档", func(t *testing.T) {
-		r := httpapi.NewRouter(coreadapter.NewMockAdapter())
+		r := newTestRouter(coreadapter.NewMockAdapter())
 		rec := doGET(t, r, "/openapi.json")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("期望 200，实际 %d", rec.Code)
@@ -82,8 +105,8 @@ func TestRouter(t *testing.T) {
 
 	// SCEN-1.3.3 / AC3
 	t.Run("TEST-1.3.3: GET /api/v1/health/core 经 coreadapter(Mock) 空链路连通", func(t *testing.T) {
-		r := httpapi.NewRouter(coreadapter.NewMockAdapter())
-		rec := doGET(t, r, "/api/v1/health/core")
+		r := newTestRouter(coreadapter.NewMockAdapter())
+		rec := authedGET(t, r, "/api/v1/health/core")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("期望 200，实际 %d，body=%s", rec.Code, rec.Body.String())
 		}
@@ -101,7 +124,7 @@ func TestRouter(t *testing.T) {
 
 	// SCEN-1.3.4 / AC4
 	t.Run("TEST-1.3.4: NewRouter 返回非 nil *gin.Engine 且注册 3 条路由", func(t *testing.T) {
-		var r *gin.Engine = httpapi.NewRouter(coreadapter.NewMockAdapter())
+		var r *gin.Engine = newTestRouter(coreadapter.NewMockAdapter())
 		if r == nil {
 			t.Fatal("NewRouter 返回 nil *gin.Engine")
 		}
@@ -126,8 +149,8 @@ func TestRouter(t *testing.T) {
 	// SCEN-1.3.5 / AC5
 	t.Run("TEST-1.3.5: BFF 仅编排——/api/v1/health/core 恰经 adapter.Health 取数", func(t *testing.T) {
 		spy := &spyAdapter{MockAdapter: coreadapter.NewMockAdapter()}
-		r := httpapi.NewRouter(spy)
-		rec := doGET(t, r, "/api/v1/health/core")
+		r := newTestRouter(spy)
+		rec := authedGET(t, r, "/api/v1/health/core")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("期望 200，实际 %d", rec.Code)
 		}

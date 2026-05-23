@@ -1,6 +1,6 @@
 # Task `2.1`: `security`
 
-**Status**: Ready
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-22（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 由主 agent 与 owner 协商裁决落地）。
@@ -186,12 +186,12 @@ func NewRouter(adapter coreadapter.CoreAdapter, secCfg *security.Config, token s
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-2.1.1 | TEST-2.1.1 | - | unit-test | Not Started |
-| AC2 | SCEN-2.1.2 | TEST-2.1.2 | - | unit-test | Not Started |
-| AC3 | SCEN-2.1.3 | TEST-2.1.3 | - | unit-test | Not Started |
-| AC4 | SCEN-2.1.4 | TEST-2.1.4 | - | unit-test | Not Started |
-| AC5 | SCEN-2.1.5 | TEST-2.1.5 | - | unit-test | Not Started |
-| AC6 | SCEN-2.1.6 | TEST-2.1.6 | - | unit-test | Not Started |
+| AC1 | SCEN-2.1.1 | TEST-2.1.1 | - | unit-test | Done |
+| AC2 | SCEN-2.1.2 | TEST-2.1.2 | - | unit-test | Done |
+| AC3 | SCEN-2.1.3 | TEST-2.1.3 | - | unit-test | Done |
+| AC4 | SCEN-2.1.4 | TEST-2.1.4 | - | unit-test | Done |
+| AC5 | SCEN-2.1.5 | TEST-2.1.5 | - | unit-test | Done |
+| AC6 | SCEN-2.1.6 | TEST-2.1.6 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -208,12 +208,44 @@ func NewRouter(adapter coreadapter.CoreAdapter, secCfg *security.Config, token s
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-23
+- **改动文件**：
+  - console-api/internal/security/bind.go（新增 — Config struct + LoadConfig + isLocalhostBind / env getenv 助手）
+  - console-api/internal/security/token.go（新增 — EnsureToken + resolveTokenPath + generateAndPersist：crypto/rand 32 byte + base64.RawURLEncoding + 0600 + stdout 一次性链接）
+  - console-api/internal/security/auth_middleware.go（新增 — Bearer / ?token=query+302+cookie / cookie 三路径 + subtle.ConstantTimeCompare + 白名单 /healthz /openapi.json）
+  - console-api/internal/security/cors.go（新增 — 自写 deny-all 默认 + 命中白名单回写该 origin，非 *）
+  - console-api/internal/security/readonly.go（新增 — Readonly=true 拦 POST/PUT/PATCH/DELETE → 403）
+  - console-api/internal/security/preview_toggle.go（新增 — type switch SearchResult/SourceChunk/MemoryItem 及指针/切片，清空 ChunkTextPreview/ContentPreview 返 shallow copy；未知类型 fail-closed）
+  - console-api/internal/security/allowlist.go（新增 — filepath.Clean 规范化 + 完全相等或 prefix+sep 边界对齐）
+  - console-api/internal/security/confirm.go（新增 — X-Confirm: yes header AND ?confirm=true query 双因子 412）
+  - console-api/internal/security/bind_test.go（新增 — TEST-2.1.1 3 子 + 共享 captureStderr/captureStdout/clearSecurityEnv helper）
+  - console-api/internal/security/token_test.go（新增 — TEST-2.1.2 EnsureToken 2 子 + AuthMiddleware 7 子）
+  - console-api/internal/security/cors_test.go（新增 — TEST-2.1.3 CORS 3 子 + Readonly 3 子）
+  - console-api/internal/security/preview_toggle_test.go（新增 — TEST-2.1.4 8 子）
+  - console-api/internal/security/allowlist_test.go（新增 — TEST-2.1.5 WorkspaceAllowed 5 子 + ConfirmMiddleware 4 子）
+  - console-api/internal/security/telemetry_test.go（新增 — TEST-2.1.6 3 子：静态扫描 + log capture + 401 不回显 token）
+  - console-api/internal/httpapi/router.go（修改 — NewRouter 签名扩展 (adapter, secCfg, token)；gin.Recovery + CORSMiddleware 全局；/healthz /openapi.json 公开；api := r.Group("/api/v1") + Auth + Readonly；R5 边界注合规）
+  - console-api/internal/httpapi/router_test.go（修改 — 加 newTestRouter + authedGET helper；5 个 TEST-1.3.* 调用迁到 helper，/api/v1/* 路径加 Bearer）
+  - console-api/cmd/console-api/main.go（修改 — 启动序 LoadConfig → EnsureToken → NewRouter → http.Server.ListenAndServe；保留 "listening on %s" log.Printf 供 phase-2 §6 smoke）
+  - docs/specs/tasks/task-2.1-security.md（流程字段 — 顶部 Status Ready→Done / §7 6 行 Not Started→Done / §10 6 项回填）
+- **commit 列表**：
+  - `3e4903c` test(security): 加 TEST-2.1.1~2.1.6 RED 覆盖 AC1-AC6 + §5.3 8 函数签名骨架
+  - `3a0e0b4` feat(security): 实现 §5.3 8 函数 + 7 模块 覆盖 AC1-AC6 全绿
+  - `dc2d1a7` refactor(httpapi): NewRouter 接入 security 中间件链 + main.go 装配 LoadConfig/EnsureToken/启动日志
+  - （随后）docs(spec): 回填 task-2.1 §10 Completion Notes + Status → Done — 自引用提交，hash 由 PR review 时核 git log
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: ✅（`bash tools/s2v-install.sh` → console-api `go mod download` + console-web `pnpm install` 均 up-to-date 返 rc=0；无新依赖触发 R7）
+  - typecheck: ✅（`bash tools/s2v-typecheck.sh` → `go vet ./...` 零问题；`tsc --noEmit` 零问题）
+  - unit-test: 19 passed / 0 failed（`bash tools/s2v-unit-test.sh`：console-api 6 包全 ok — coreadapter 5 函数 / httpapi TestRouter 5 子 / **security 9 函数 38 子覆盖 AC1-AC6** / store 3 包 3 函数；console-web `vitest run` 4 files 7 tests 全绿；tooling self-test 10/0；task-1.x 历史 ok 包均无回归 cached）
+- **剩余风险 / 未做项**：
+  - BasicAuth 未实装（§3 Out-of-Scope）：仅留 `BasicAuthUser/Pass` Config 字段位，未挂 middleware，v1.1 实装；本 task 已在 LoadConfig 加 env 读取与 Config 字段，v1.1 增量加 middleware 即可
+  - MaybeRedactPreview 未在任何 handler 调用：task-1.3 `/api/v1/health/core` handler 返 `CoreHealth` 无 preview 字段；preview redaction 由 task-4.1 search-lab 在 SearchResult / task-5.1 memory 在 MemoryItem / task-3.x 在 SourceChunk handler 挂（每个 handler 序列化前调 MaybeRedactPreview + 失败返 500 拒返数据）
+  - ConfirmMiddleware 未在任何业务路由挂载：本 task 仅交付 middleware，task-3.1 jobs 取消 / task-3.2 workspace 改配置 / task-5.1 memory 删除时在对应路由挂
+  - 静态扫描 TEST-2.1.6 基于 ban-list 字面（telemetry/analytics/sentry/datadog/segment/mixpanel/amplitude）+ outbound HTTP 调用模式（http.Get/Post/PostForm/DefaultClient.Do/NewRequest），非穷举；未来引入实际遥测 SDK 时需补 ban 规则
+  - Windows token 文件 0600 权限不严格校验（NTFS ACL 与 unix mode 语义不同，Go os.WriteFile 在 Windows 上 mode bit 受文件系统映射）；unix 平台严格校验；可接受范围内（v1.0 本地单用户 + Windows 默认用户独占权限）
+  - 团队多用户 / RBAC / 审计日志 / SSO / 短 TTL confirm token 状态机 / mTLS Core 认证（§3 Out-of-Scope）— v1.x 增量
+  - 跨平台 env separator 局限：CORS_ORIGINS / WORKSPACE_ALLOWLIST 用 `:` 分隔，Windows 用户传含 `:` 的绝对路径会被误切分；v1.x 可换换行/分号 separator（spec §5.3 注已点明）
+- **下游 task 影响**：
+  - task-2.2 observability（同 phase 后置 task）：在本 task 改造的 `NewRouter(adapter, secCfg, token)` 基础上**继续扩签**加 `hub` + `probe` 参数（task-2.2 §5.3）；SSE `/api/v1/events` + `/api/v1/health/core` 端点挂在 `/api/v1` group 继承 Auth + Readonly（curl 时需带 Bearer，phase-2 §6 smoke 已按此模式写命令）
+  - Phase 3-6 各 feature 业务端点：所有 `/api/v1/*` 路由自动继承 Auth + Readonly；破坏性操作（删 memory task-5.1 / 取消 job task-3.1 / 改 workspace 配置 task-3.2）加挂 `ConfirmMiddleware`；返 SearchResult (task-4.1) / MemoryItem (task-5.1) / SourceChunk (task-3.x preview / task-4.1 trace 下钻) handler 调 `MaybeRedactPreview`
+  - Phase 7 task-7.1 真实 CoreAdapter：本 task 安全收敛不变；Core 连接侧认证（mTLS / API key）由 task-7.1 / Core 配置项决定（PRD §Open Questions）
