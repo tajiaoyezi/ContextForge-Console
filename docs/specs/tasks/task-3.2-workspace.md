@@ -10,7 +10,7 @@
 **Related Phase**: Phase 3 (`docs/specs/phases/phase-3-workspace-index.md`)
 **Dependencies**: task-3.1（jobs——Workspaces 页索引状态/最近任务 + Index Jobs 页全量数据源）；Phase 2（task-2.1 服务端 root_path 白名单 `CONSOLE_API_WORKSPACE_ALLOWLIST`——CreateWorkspace 时校验 root_path 在白名单内才允许；task-2.1 ConfirmMiddleware 双因子——本 task PATCH config 挂；task-2.2 SSE 通道 + Core health BFF 端点）；task-1.5（console-web Next.js / pnpm / TanStack Query / RHF+Zod 已装配）
 
-> **D5 安全语义辨明**（PR #23 reviewer M-2 解）：本 task "workspace 内文件 allow/deny glob"（索引规则，落 `Workspace.config_snapshot`，决定 IndexJob 索引哪些文件）与 task-2.1 "服务端 root_path 白名单"（env `CONSOLE_API_WORKSPACE_ALLOWLIST` + `security.WorkspaceAllowed(rootPath)`，决定哪些 root_path 可被注册为 workspace）是**两个完全独立概念**，不复用同一变量、不共享同一字段、不共享同一 enforce 点。本 spec 内出现"allowlist/denylist"统指"workspace 内文件 glob"（即 `Workspace.config_snapshot.allowlist/denylist`）；task-2.1 那个统称"服务端 root_path 白名单"，避免混淆。
+> **D5 安全语义辨明**（PR #23 reviewer M-2 解）：本 task "workspace 内文件 allow/deny glob"（索引规则，落 `Workspace.config_snapshot`，决定 IndexJob 索引哪些文件）与 task-2.1 "服务端 root_path 白名单"（env `CONSOLE_API_WORKSPACE_ALLOWLIST` + `security.WorkspaceAllowed(secCfg, rootPath)`，决定哪些 root_path 可被注册为 workspace）是**两个完全独立概念**，不复用同一变量、不共享同一字段、不共享同一 enforce 点。本 spec 内出现"allowlist/denylist"统指"workspace 内文件 glob"（即 `Workspace.config_snapshot.allowlist/denylist`）；task-2.1 那个统称"服务端 root_path 白名单"，避免混淆。
 
 ## 1. Background
 
@@ -52,7 +52,7 @@ v1.0 Workspace 限定本地单用户。本 task 实现 `console-web/features/wor
 ## 4. Users / Actors
 
 - **本地开发者 / 平台工程师**（PRD 主要用户）：
-  1. 打开 Workspaces 页 → 点"创建/连接"→ 表单（name + root_path + 文件 allow/deny glob）→ POST `/api/v1/workspaces`（**BFF endpoint 由本 task 同期补**，经 `console-api/internal/coreadapter` → Mock Adapter；handler 内**先**用 `security.WorkspaceAllowed(rootPath)` 校验 root_path 在 task-2.1 服务端白名单内 — 不在则 403）
+  1. 打开 Workspaces 页 → 点"创建/连接"→ 表单（name + root_path + 文件 allow/deny glob）→ POST `/api/v1/workspaces`（**BFF endpoint 由本 task 同期补**，经 `console-api/internal/coreadapter` → Mock Adapter；handler 内**先**用 `security.WorkspaceAllowed(secCfg, rootPath)` 校验 root_path 在 task-2.1 服务端白名单内 — 不在则 403）
   2. 跳详情页或回列表 → 点"开始索引"→ POST `/api/v1/jobs`（task-3.1） → 跳 Index Jobs 页 → SSE 实时阶段进度
   3. 任务失败 → 详情面板看失败文件 + 错误明细 → 点"重试"（一键）或"取消"（二次确认 dialog 自动注入 `X-Confirm: yes` + `?confirm=true`）
   4. Core 离线 → `<CoreHealthPanel>` 显示 "offline + 最近成功时间 + 错误原因 + 重试" → 缓存的 workspace 列表 + jobs 历史仍可只读浏览（R5 异常流）
@@ -60,7 +60,7 @@ v1.0 Workspace 限定本地单用户。本 task 实现 `console-web/features/wor
 
 ## 5. Behavior Contract
 
-workspace 创建/连接/配置的请求-响应契约（对齐 `Workspace` must-have 字段）；**workspace 内文件 allow/deny glob** 编辑生效（属 `Workspace.config_snapshot` 索引规则；与 task-2.1 服务端 `CONSOLE_API_WORKSPACE_ALLOWLIST`（root_path 注册前置约束）是两个独立概念 — 顶部 Dependencies 段 D5 安全语义辨明）；CreateWorkspace handler 在落 store 前**先**调 `security.WorkspaceAllowed(rootPath)` 校验 root_path 在 task-2.1 服务端白名单内（不在则 403）；索引状态/最近任务展示（数据源 task-3.1 `/api/v1/jobs?workspace_id=...`）；Core health 页 UI 兑现 task-2.2 BFF 端点（R5 异常流）。
+workspace 创建/连接/配置的请求-响应契约（对齐 `Workspace` must-have 字段）；**workspace 内文件 allow/deny glob** 编辑生效（属 `Workspace.config_snapshot` 索引规则；与 task-2.1 服务端 `CONSOLE_API_WORKSPACE_ALLOWLIST`（root_path 注册前置约束）是两个独立概念 — 顶部 Dependencies 段 D5 安全语义辨明）；CreateWorkspace handler 在落 store 前**先**调 `security.WorkspaceAllowed(secCfg, rootPath)` 校验 root_path 在 task-2.1 服务端白名单内（不在则 403）；索引状态/最近任务展示（数据源 task-3.1 `/api/v1/jobs?workspace_id=...`）；Core health 页 UI 兑现 task-2.2 BFF 端点（R5 异常流）。
 
 ### 5.1 Required Reading
 - `docs/prds/contextforge-console.prd.md` §Implementation Phases Phase 3 验收 + §Technical Approach（页面 IA: Workspaces / Index Jobs / `Workspace` + `IndexJob` must-have 字段）+ §Core Capabilities（v1.0 限本地单用户）+ §User Flow 异常流 R5
@@ -245,13 +245,13 @@ export function CoreHealthPanel(): JSX.Element;  // 自管 query + retry
 - `console-api/internal/httpapi/router.go` — 在 task-3.1 改造基础上**额外注册** workspace 路由分组（task-3.2 BFF endpoint 本 task 一并补；adapter Mock 落地）：
   ```go
   api.GET("/workspaces", workspace.ListHandler(adapter))
-  api.POST("/workspaces", workspace.CreateHandler(adapter, secCfg))  // Readonly 拦写（task-2.1）；handler 内先 security.WorkspaceAllowed(rootPath) 校验
+  api.POST("/workspaces", workspace.CreateHandler(adapter, secCfg))  // Readonly 拦写（task-2.1）；handler 内先 security.WorkspaceAllowed(secCfg, rootPath) 校验
   api.GET("/workspaces/:id", workspace.GetHandler(adapter))
   // PATCH config 改文件索引规则 glob — 视为破坏性操作（影响后续 IndexJob 索引范围），挂 ConfirmMiddleware 双因子（D5 / PR #23 reviewer m-1）
   patchGroup := api.Group("", security.ConfirmMiddleware(secCfg))
   patchGroup.PATCH("/workspaces/:id/config", workspace.UpdateConfigHandler(adapter))
   ```
-  workspace handler 在 `console-api/internal/workspace/` 新建（极薄 — 直接代理到 `adapter.{List,Create,Get,UpdateConfig}Workspace`，对齐 D1 不绕过 adapter；CreateHandler 内先调 `security.WorkspaceAllowed(rootPath)` 校验 root_path 在 task-2.1 服务端白名单内，不在返 403）
+  workspace handler 在 `console-api/internal/workspace/` 新建（极薄 — 直接代理到 `adapter.{List,Create,Get,UpdateConfig}Workspace`，对齐 D1 不绕过 adapter；CreateHandler 内先调 `security.WorkspaceAllowed(secCfg, rootPath)` 校验 root_path 在 task-2.1 服务端白名单内，不在返 403）
 - `console-web/app/` — 注册 `/workspaces` `/workspaces/[id]` `/jobs` 路由
 - `console-web/app/layout.tsx` — Sidebar 加 "Workspaces" / "Index Jobs" / "Core Health" 链接（已 task-1.5 占位则填实）
 
@@ -262,7 +262,7 @@ export function CoreHealthPanel(): JSX.Element;  // 自管 query + retry
 <!-- 模式 A：init 已基于 PRD 推导完整写出。用户 review 发现偏差直接改内容，无需删本注释。严禁混合写法。 -->
 
 - [ ] **AC1** (PRD §Implementation Phases · Phase 3 验收): UI 可创建/连接本地（单用户）workspace
-- [ ] **AC2** (PRD §Technical Approach 页面 IA · Workspaces): 可配置 **workspace 内文件索引规则 glob** (`Workspace.config_snapshot.allowlist/denylist`)；与 task-2.1 **服务端 root_path 白名单** (`CONSOLE_API_WORKSPACE_ALLOWLIST`) **正交两概念**：前者是 workspace 内索引规则（决定 IndexJob 索引哪些文件，落 `Workspace.config_snapshot`），后者是 root_path 注册前置约束（CreateWorkspace handler 内先 `security.WorkspaceAllowed(rootPath)` 校验，不在白名单返 403）；PATCH `/workspaces/:id/config` 挂 ConfirmMiddleware 双因子（D5）
+- [ ] **AC2** (PRD §Technical Approach 页面 IA · Workspaces): 可配置 **workspace 内文件索引规则 glob** (`Workspace.config_snapshot.allowlist/denylist`)；与 task-2.1 **服务端 root_path 白名单** (`CONSOLE_API_WORKSPACE_ALLOWLIST`) **正交两概念**：前者是 workspace 内索引规则（决定 IndexJob 索引哪些文件，落 `Workspace.config_snapshot`），后者是 root_path 注册前置约束（CreateWorkspace handler 内先 `security.WorkspaceAllowed(secCfg, rootPath)` 校验，不在白名单返 403）；PATCH `/workspaces/:id/config` 挂 ConfirmMiddleware 双因子（D5）
 - [ ] **AC3** (PRD §Technical Approach 页面 IA · Workspaces): 可展示 workspace 索引状态与最近索引任务（数据源 task-3.1 jobs）
 - [ ] **AC4** (PRD §Core Capabilities / Out of Scope): v1.0 仅本地单用户 workspace；不实现团队级/多用户/权限隔离（v1.x）
 - [ ] **AC5** (PRD §Decisions Log D1): workspace 数据经 `console-api` + `coreadapter` Contract v1，前端不直连 Core
