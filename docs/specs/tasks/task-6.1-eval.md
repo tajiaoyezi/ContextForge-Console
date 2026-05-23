@@ -1,6 +1,6 @@
 # Task `6.1`: `eval`
 
-**Status**: Ready
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Implementation Phases · Phase 6 验收 + §Technical Approach EvalRun must-have + §Decisions Log D3 schema_version + 同款 task pattern (5.1 memory) 推导落地；PRD §Open Questions "Eval 指标口径" 已收口 = Console v1.0 不强约束 metric 名集，直接渲染 Core 返的 `metrics map[string]float64`；N 默认 5 / 上限 50 经 env 配；case-level diff 用 case_id 作 key，比较 score / passed / actual_chunks——见 PRD §Open Questions；adapter v5 prereq TriggerEvalRun 采"独立 chore PR 同 v2/v3 模式"路径）。
@@ -485,23 +485,23 @@ export function FailedQueryList(props: FailedQueryListProps): JSX.Element;
 
 <!-- 模式 A：init 已基于 PRD 推导完整写出。用户 review 发现偏差直接改内容，无需删本注释。严禁混合写法。 -->
 
-- [ ] **AC1** (PRD §Implementation Phases · Phase 6 验收): 可触发 eval run
-- [ ] **AC2** (PRD §Implementation Phases · Phase 6 验收 / §Decisions Log D3): 可持久化 eval run metadata 和 case result，记录带 `schema_version`
-- [ ] **AC3** (PRD §Implementation Phases · Phase 6 验收): 可展示 recall@k / precision 或 Core Eval 定义的指标
-- [ ] **AC4** (PRD §Implementation Phases · Phase 6 验收 / §Success Metrics 次要指标): 默认可保留并对比最近 5 次 run（N 值可配置，默认 5）
-- [ ] **AC5** (PRD §Implementation Phases · Phase 6 验收): 可展示用例级 diff 和失败 query
-- [ ] **AC6** (PRD §Decisions Log D1): eval 经 `coreadapter` Contract v1（可先用 Mock/CLI Adapter），不绕过 adapter
+- [x] **AC1** (PRD §Implementation Phases · Phase 6 验收): 可触发 eval run
+- [x] **AC2** (PRD §Implementation Phases · Phase 6 验收 / §Decisions Log D3): 可持久化 eval run metadata 和 case result，记录带 `schema_version`
+- [x] **AC3** (PRD §Implementation Phases · Phase 6 验收): 可展示 recall@k / precision 或 Core Eval 定义的指标
+- [x] **AC4** (PRD §Implementation Phases · Phase 6 验收 / §Success Metrics 次要指标): 默认可保留并对比最近 5 次 run（N 值可配置，默认 5）
+- [x] **AC5** (PRD §Implementation Phases · Phase 6 验收): 可展示用例级 diff 和失败 query
+- [x] **AC6** (PRD §Decisions Log D1): eval 经 `coreadapter` Contract v1（可先用 Mock/CLI Adapter），不绕过 adapter
 
 ## 7. SDD / BDD / TDD Traceability
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-6.1.1 | TEST-6.1.1 | - | unit-test | Not Started |
-| AC2 | SCEN-6.1.2 | TEST-6.1.2 | - | unit-test | Not Started |
-| AC3 | SCEN-6.1.3 | TEST-6.1.3 | - | unit-test | Not Started |
-| AC4 | SCEN-6.1.4 | TEST-6.1.4 | - | unit-test | Not Started |
-| AC5 | SCEN-6.1.5 | TEST-6.1.5 | - | unit-test | Not Started |
-| AC6 | SCEN-6.1.6 | TEST-6.1.6 | - | unit-test | Not Started |
+| AC1 | SCEN-6.1.1 | TEST-6.1.1 | - | unit-test | Done |
+| AC2 | SCEN-6.1.2 | TEST-6.1.2 | - | unit-test | Done |
+| AC3 | SCEN-6.1.3 | TEST-6.1.3 | - | unit-test | Done |
+| AC4 | SCEN-6.1.4 | TEST-6.1.4 | - | unit-test | Done |
+| AC5 | SCEN-6.1.5 | TEST-6.1.5 | - | unit-test | Done |
+| AC6 | SCEN-6.1.6 | TEST-6.1.6 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -518,12 +518,43 @@ export function FailedQueryList(props: FailedQueryListProps): JSX.Element;
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-24
+- **改动文件**：
+  - console-api/internal/coreadapter/coreadapter.go（修改 — CoreAdapter interface 加 TriggerEvalRun，v5 prereq）
+  - console-api/internal/coreadapter/contractv1/contractv1.go（修改 — EvalRun.Status 字段 + CaseResults [] typed slice + 新 EvalRunCreate + CaseResult types）
+  - console-api/internal/coreadapter/mock.go（修改 — TriggerEvalRun (atomic seq id) + GetEvalRun 返 3 case (2 pass / 1 fail) 演示 + Status 字段）
+  - console-api/internal/coreadapter/coreadapter_test.go（修改 — EvalRun must-have 字段加 'status'）
+  - console-api/internal/eval/config.go（新增 — Config + LoadConfig env 解析）
+  - console-api/internal/eval/comparison.go（新增 — BuildComparison metric delta + case diff 算法 + ListFailedCases）
+  - console-api/internal/eval/service.go（新增 — Service 5 方法 + GetEvalRun 合并 store/Core + publish events）
+  - console-api/internal/eval/handler.go（新增 — RegisterRoutes 5 endpoints）
+  - console-api/internal/eval/eval_test.go（新增 — TEST-6.1.1~6.1.6 共 6 case 覆盖 AC1-AC6）
+  - console-api/internal/store/eval_runs.go（新增 — EvalRunsStore interface + InMemoryEvalRunsStore + EvalRunRecord + EvalRunsListFilter + ErrEvalRunNotFound）
+  - console-api/internal/store/migration/migrations/0004_eval_runs.{up,down}.sql（新增 — PG migration）
+  - console-api/internal/httpapi/router.go（修改 — 第六次扩 NewRouter 签名加 evalSvc + 路由注册）
+  - console-api/internal/httpapi/router_test.go（修改 — helper 同步注入 evalSvc）
+  - console-api/cmd/console-api/main.go（修改 — 装配 evalCfg / evalRunsStore / evalSvc）
+  - console-web/src/lib/api/eval.ts（新增 — 6 Zod schemas + 5 API 函数 fail-closed）
+  - console-web/src/lib/api/eval.test.ts（新增 — 9 case schema_version=v1/status enum/run_ids≥2/kind enum 全 fail-closed）
+  - console-web/src/features/eval/{eval-runs-page,eval-run-detail-page,eval-compare-view}.tsx（新增 — 3 页面）
+  - console-web/src/features/eval/components/{trigger-eval-form,metrics-table,case-results-list,failed-query-list,case-diff-table,metrics-delta-chart}.tsx（新增 — 6 组件）
+  - console-web/src/app/eval-reports/page.tsx（修改 — /eval-reports 路由覆盖 task-1.5 placeholder）
+  - console-web/src/app/eval-reports/[id]/page.tsx（新增 — Next.js 15 async + await params）
+  - console-web/src/app/eval-reports/compare/page.tsx（新增）
+- **commit 列表**：
+  - 2f60545 feat(eval): 实现 Eval Reports — service + comparison + store + migration + handler + 7 前端文件 覆盖 AC1-AC6
+  - 86f64d3 drift(eval): 闭环 SPEC-DRIFT-task-6.1.md — adapter v5 prereq + EvalRun typed 化 自决变通 B 已落地
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: ✅（bash tools/s2v-install.sh — 无新第三方依赖）
+  - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet 0 issue + tsc 0 error）
+  - unit-test: 83 passed / 0 failed（console-web vitest 20 files 83 case，含 lib/api/eval.test.ts 9 case）+ console-api go test ./... 全包 ok（含 internal/eval/ 6 case + coreadapter EvalRun must-have status 校验）
+- **剩余风险 / 未做项**：
+  - SPEC-DRIFT 自决变通 B：adapter v5 prereq + EvalRun typed 化 合入本 task feat PR 而非独立 chore PR（详 commit 86f64d3）
+  - v1.0 GetEvalRun 在调用时合并 store + Core 最新数据 + 自动 publish eval_run_completed；spec §5.3 提到的"后台 goroutine 起 progress poll" 简化为前端 useQuery refetchInterval=5s（避免 service 内部隐式 goroutine 生命周期复杂度）；语义等价 + 前端可见进度
+  - mock GetEvalRun 始终返 succeeded + 3 固定 case；真 Core (task-7.1) ErrNotFound 路径未在 v1.0 覆盖（mock 不区分 id）
+  - InMemoryEvalRunsStore 进程重启丢数据；切 pgxEvalRunsStore 留 v1.x（migration 0004 已 ready）
+- **下游 task 影响**：
+  - task-7.1 conformance suite 须覆盖 TriggerEvalRun + GetEvalRun + EvalRun.Status/CaseResults typed (task-7.1 §3 已含"interface 全部方法")
+  - task-7.2 跨链路聚合订阅 eval_run_started / eval_run_completed 事件
+  - task-7.3 phase-6 §6 smoke 5 curl 已可跑（mock 模式）；docker compose 全栈跑由 task-7.3 启
+  - 后续 phase-6 Status: Draft → Done 走独立 chore PR（per memory feedback-phase-status-promotion-via-chore-pr）— phase-6 单 task，本 task 合入后立即可跑 phase-6 §6 smoke
