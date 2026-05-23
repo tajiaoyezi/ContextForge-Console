@@ -17,9 +17,11 @@
 package search
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -60,13 +62,22 @@ func searchHandler(adapter coreadapter.CoreAdapter, secCfg *security.Config, hub
 		}
 
 		// D1 / AC5：单一边界经 adapter.Search；构 contractv1.SearchRequest 同形
+		// config_snapshot：body map[string]any → contractv1 json.RawMessage 透传给 Core
+		// （nil / 空 map → nil RawMessage，Core 走兜底；非空 map → marshal 失败 fail-closed 拒返）
 		req := contractv1.SearchRequest{
 			Query:           body.Query,
 			WorkspaceID:     body.WorkspaceID,
 			AgentScope:      body.AgentScope,
 			RetrievalMethod: body.RetrievalMethod,
 			TopK:            body.TopK,
-			// config_snapshot 由 caller 透传给 Core（json.RawMessage；nil/空 map 走兜底）
+		}
+		if len(body.ConfigSnapshot) > 0 {
+			raw, mErr := json.Marshal(body.ConfigSnapshot)
+			if mErr != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "config_snapshot marshal failed", "detail": mErr.Error()})
+				return
+			}
+			req.ConfigSnapshot = raw
 		}
 		single, _, err := adapter.Search(c.Request.Context(), req)
 		if err != nil {
@@ -89,15 +100,26 @@ func searchHandler(adapter coreadapter.CoreAdapter, secCfg *security.Config, hub
 		// D4 / AC1-task-2.2：publish search_completed（次要指标落 task-7.2 跨链路聚合订阅）
 		// query_id 关联落 ObservabilityEvent.JobID（v1.0 复用 JobID 作 query 关联键；
 		// 真实 v1.x 扩 QueryID 字段时迁移此处）
+		//
+		// D5 / AC4 / R3（reviewer PR #52 Major fix）：Preview=false 时 message 字段不带
+		// query 原文 — 仅元数据（method / top_k / query_len） — 防 audit log / SSE 订阅
+		// 端 / task-7.2 跨链路聚合 store 间接泄敏感 query 文本（secure-by-default 边界）。
 		if hub != nil {
 			queryID := single.QueryID
+			var msg string
+			if secCfg != nil && secCfg.PreviewEnabled {
+				msg = fmt.Sprintf("query=%q method=%s top_k=%d",
+					body.Query, body.RetrievalMethod, body.TopK)
+			} else {
+				msg = fmt.Sprintf("method=%s top_k=%d query_len=%d",
+					body.RetrievalMethod, body.TopK, utf8.RuneCountInString(body.Query))
+			}
 			hub.Publish(contractv1.ObservabilityEvent{
 				EventID:   "evt-search-" + queryID,
 				EventType: "search_completed",
 				Severity:  "info",
 				Source:    "search",
-				Message: fmt.Sprintf("query=%q method=%s top_k=%d",
-					body.Query, body.RetrievalMethod, body.TopK),
+				Message:   msg,
 				Timestamp: time.Now(),
 				TraceID:   nil,
 				JobID:     &queryID,

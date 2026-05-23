@@ -13,6 +13,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -217,7 +219,7 @@ func TestSearchHandlerRejectsInvalidTopK(t *testing.T) {
 	r := newSearchRouter(adapter, secCfg, hub)
 
 	for _, k := range []int{0, -1, 51} {
-		t.Run("top_k="+itoa(k), func(t *testing.T) {
+		t.Run("top_k="+strconv.Itoa(k), func(t *testing.T) {
 			rec := postSearch(t, r, map[string]any{
 				"query":            "h",
 				"workspace_id":     "ws-mock-1",
@@ -231,25 +233,91 @@ func TestSearchHandlerRejectsInvalidTopK(t *testing.T) {
 	}
 }
 
-func itoa(i int) string {
-	// 简单 inline 避免 import strconv，仅 test 用
-	if i == 0 {
-		return "0"
+// TEST-4.1.4c (reviewer PR #52 Major fix): Preview=false 时 hub.Publish message
+// 字段不应含 query 原文（D5 / R3 防 audit log / SSE 订阅端泄露敏感 query）。
+func TestSearchHandlerPublishHidesQueryWhenPreviewDisabled(t *testing.T) {
+	adapter := &callCounterAdapter{MockAdapter: coreadapter.NewMockAdapter()}
+	secCfg := &security.Config{PreviewEnabled: false}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	hub := observability.NewHub(ctx, observability.WithTickerInterval(time.Hour))
+	// 订阅 hub 拿 publish 事件
+	client := hub.Subscribe()
+	defer hub.Unsubscribe(client)
+
+	r := newSearchRouter(adapter, secCfg, hub)
+	const sensitive = "我的银行密码是 hunter2"
+	rec := postSearch(t, r, map[string]any{
+		"query":            sensitive,
+		"workspace_id":     "ws-mock-1",
+		"retrieval_method": "hybrid",
+		"top_k":            2,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("期望 200，实际 %d body=%s", rec.Code, rec.Body.String())
 	}
-	neg := i < 0
-	if neg {
-		i = -i
+
+	// 拿最新 search_completed event（短超时避 flaky）
+	deadline := time.After(500 * time.Millisecond)
+	var got contractv1.ObservabilityEvent
+	for {
+		select {
+		case <-deadline:
+			t.Fatalf("未收到 search_completed 事件")
+		case ev, ok := <-client.Send:
+			if !ok {
+				t.Fatalf("hub client closed prematurely")
+			}
+			if ev.EventType != "search_completed" {
+				continue
+			}
+			got = ev
+			if strings.Contains(got.Message, sensitive) {
+				t.Fatalf("D5 违反：Preview=false 时 hub message 含 query 原文：%q", got.Message)
+			}
+			// 必须含 query_len 元数据（不带原文也要可追溯）
+			if !strings.Contains(got.Message, "query_len=") {
+				t.Fatalf("期望 message 含 query_len=N 元数据，实际 %q", got.Message)
+			}
+			return
+		}
 	}
-	var buf [20]byte
-	pos := len(buf)
-	for i > 0 {
-		pos--
-		buf[pos] = byte('0' + i%10)
-		i /= 10
+}
+
+// TEST-4.1.4d: Preview=true 时 hub.Publish message 含 query 原文（preview 开关已显式开启）
+func TestSearchHandlerPublishIncludesQueryWhenPreviewEnabled(t *testing.T) {
+	adapter := &callCounterAdapter{MockAdapter: coreadapter.NewMockAdapter()}
+	secCfg := &security.Config{PreviewEnabled: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	hub := observability.NewHub(ctx, observability.WithTickerInterval(time.Hour))
+	client := hub.Subscribe()
+	defer hub.Unsubscribe(client)
+
+	r := newSearchRouter(adapter, secCfg, hub)
+	const q = "hello world"
+	_ = postSearch(t, r, map[string]any{
+		"query":            q,
+		"workspace_id":     "ws-mock-1",
+		"retrieval_method": "hybrid",
+		"top_k":            2,
+	})
+	deadline := time.After(500 * time.Millisecond)
+	for {
+		select {
+		case <-deadline:
+			t.Fatalf("未收到 search_completed 事件")
+		case ev, ok := <-client.Send:
+			if !ok {
+				t.Fatalf("hub client closed prematurely")
+			}
+			if ev.EventType != "search_completed" {
+				continue
+			}
+			if !strings.Contains(ev.Message, q) {
+				t.Fatalf("PreviewEnabled=true 时 message 应含 query 原文，实际 %q", ev.Message)
+			}
+			return
+		}
 	}
-	if neg {
-		pos--
-		buf[pos] = '-'
-	}
-	return string(buf[pos:])
 }

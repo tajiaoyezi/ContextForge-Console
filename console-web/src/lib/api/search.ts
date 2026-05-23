@@ -34,7 +34,7 @@ export const SearchResultSchema = z.object({
   rank_before_rerank: z.number().int(),
   rank_after_rerank: z.number().int().nullable(),
   retrieval_method: z.string(),
-  reason: z.string(),
+  reason: z.string().nullable(),
   citation: CitationSchema.nullable(),
 });
 export type SearchResult = z.infer<typeof SearchResultSchema>;
