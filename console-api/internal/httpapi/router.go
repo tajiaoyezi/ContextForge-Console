@@ -17,15 +17,17 @@ import (
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/jobs"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/memory"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/observability"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/security"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/workspace"
 )
 
 // NewRouter 装配 console-api BFF 的 gin engine（task-1.3 §5.3 + task-2.1
-// §5.3 + task-2.2 §5.3 + task-3.1 §5.3 + task-3.2 §5.3）：依赖注入
-// coreadapter.CoreAdapter + security.Config + token + observability.Hub +
-// observability.HealthProbe + jobs.Service。中间件挂载顺序：
+// §5.3 + task-2.2 §5.3 + task-3.1 §5.3 + task-3.2 §5.3 + task-5.1 §5.3）：
+// 依赖注入 coreadapter.CoreAdapter + security.Config + token +
+// observability.Hub + observability.HealthProbe + jobs.Service +
+// memory.Service（task-5.1 第五次扩 — 详见下方 R5 边界注）。中间件挂载顺序：
 //
 //   - gin.Recovery 全局兜底 panic
 //   - CORSMiddleware 全局（默认 deny-all，命中白名单回写 origin）
@@ -40,14 +42,18 @@ import (
 //     CreateHandler 内 security.WorkspaceAllowed 服务端 root_path 白名单 enforce；
 //     PATCH /:id/config 子 group 挂 ConfirmMiddleware 双因子改 workspace 内
 //     文件 glob 索引规则 — D5 两概念正交语义辨明）
+//   - /api/v1/memory/* + /api/v1/memory-ops/* memory 治理（task-5.1 AC1-AC6；
+//     list/get/pin/history 不挂 ConfirmMiddleware；deprecate / soft-delete
+//     破坏性子 group 挂 ConfirmMiddleware 双因子 — 详见 memory.RegisterRoutes）
 //
 // 后续 feature route 挂在 `api := r.Group("/api/v1")` 之下，自动继承 Auth +
 // Readonly；破坏性路由额外挂 security.ConfirmMiddleware 实现双因子确认。
 //
-// R5 边界注（task-3.2 §5.3）：NewRouter 签名**不再扩展**（task-3.1 已扩
-// jobsSvc 为最末次签名变更）；本 task workspace handler 复用现有 adapter +
-// secCfg 注入参数，仅在 api group 内新挂 4 个路由 — 属 task-1.3 §10 下游影响
-// "Phase 2-3+ 在 BFF 骨架上挂载，不重写骨架"授权范围。
+// R5 边界注（task-5.1 §5.3 第五次扩）：task-3.2 §5.3 写 "NewRouter 签名**不再
+// 扩展**" 是写时假设；task-5.1 §5.3 显式覆盖该约定 — 加 memSvc 为第 7 参数（
+// memory 治理服务依赖注入 + 单测可注入替身，与 jobsSvc 同款 D1 唯一边界注入
+// 模式）。本扩展属 task-1.3 §10 下游影响 "Phase 2-5+ 在 BFF 骨架上挂载，不
+// 重写骨架" 授权范围。
 func NewRouter(
 	adapter coreadapter.CoreAdapter,
 	secCfg *security.Config,
@@ -55,6 +61,7 @@ func NewRouter(
 	hub *observability.Hub,
 	probe *observability.HealthProbe,
 	jobsSvc *jobs.Service,
+	memSvc *memory.Service,
 ) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
@@ -105,6 +112,13 @@ func NewRouter(
 	api.GET("/workspaces/:id", workspace.GetHandler(adapter))
 	patchGroup := api.Group("", security.ConfirmMiddleware(secCfg))
 	patchGroup.PATCH("/workspaces/:id/config", workspace.UpdateConfigHandler(adapter))
+
+	// task-5.1 AC1-AC6：memory 治理（GET /memory + GET /memory/:id +
+	// POST /memory/:id/{pin,deprecate,soft-delete} + GET /memory-ops/history）。
+	// deprecate / soft-delete 破坏性子 group 内挂 ConfirmMiddleware 双因子；
+	// pin / list / get / history 不挂（pin 非破坏 / 后三只读）。
+	// 详见 internal/memory/handler.go:RegisterRoutes。
+	memory.RegisterRoutes(api, memSvc, secCfg)
 
 	return r
 }
