@@ -1,0 +1,8 @@
+# 默认 owner
+* @tajiaoyezi
+
+# spec 改动需主 agent + owner 双 review
+docs/specs/ @tajiaoyezi
+docs/decisions/ @tajiaoyezi
+docs/prds/ @tajiaoyezi
+AGENTS.md @tajiaoyezi
