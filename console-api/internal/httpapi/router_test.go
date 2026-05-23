@@ -60,7 +60,11 @@ func newTestRouter(adapter coreadapter.CoreAdapter) *gin.Engine {
 	evalRunsStore := store.NewInMemoryEvalRunsStore()
 	evalCfg := &eval.Config{DefaultRecentN: 5, MaxRecentN: 50, ProgressPollInterval: time.Hour}
 	evalSvc := eval.NewService(adapter, evalRunsStore, hub, evalCfg)
-	return httpapi.NewRouter(adapter, &security.Config{}, testToken, hub, probe, jobsSvc, memSvc, evalSvc)
+	// task-7.2 §5.3 第七次扩 aggregator：observability.NewAggregator
+	// 装配（router_test 只验路由装配一致性；不测 aggregator 业务逻辑 — 后者
+	// 由 internal/observability 单测覆盖）。
+	aggregator := observability.NewAggregator(hub, &observability.AggConfig{Buffer: 10, TTL: time.Minute})
+	return httpapi.NewRouter(adapter, &security.Config{}, testToken, hub, probe, jobsSvc, memSvc, evalSvc, aggregator)
 }
 
 func doGET(t *testing.T, r *gin.Engine, path string) *httptest.ResponseRecorder {
