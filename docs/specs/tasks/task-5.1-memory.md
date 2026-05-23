@@ -1,6 +1,6 @@
 # Task `5.1`: `memory`
 
-**Status**: In Progress
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Technical Approach `MemoryItem` must-have 字段 + §Implementation Phases · Phase 5 验收 + §Open Questions（Memory 治理数据策略 已收口 v1.0 仅 soft delete）推导落地，与 owner 协商裁决）。
@@ -345,12 +345,12 @@ func NewRouter(
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-5.1.1 | TEST-5.1.1 | - | unit-test | Not Started |
-| AC2 | SCEN-5.1.2 | TEST-5.1.2 | - | unit-test | Not Started |
-| AC3 | SCEN-5.1.3 | TEST-5.1.3 | - | unit-test | Not Started |
-| AC4 | SCEN-5.1.4 | TEST-5.1.4 | - | unit-test | Not Started |
-| AC5 | SCEN-5.1.5 | TEST-5.1.5 | - | unit-test | Not Started |
-| AC6 | SCEN-5.1.6 | TEST-5.1.6 | - | unit-test | Not Started |
+| AC1 | SCEN-5.1.1 | TEST-5.1.1 | - | unit-test | Done |
+| AC2 | SCEN-5.1.2 | TEST-5.1.2 | - | unit-test | Done |
+| AC3 | SCEN-5.1.3 | TEST-5.1.3 | - | unit-test | Done |
+| AC4 | SCEN-5.1.4 | TEST-5.1.4 | - | unit-test | Done |
+| AC5 | SCEN-5.1.5 | TEST-5.1.5 | - | unit-test | Done |
+| AC6 | SCEN-5.1.6 | TEST-5.1.6 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -368,12 +368,44 @@ func NewRouter(
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-23
+- **改动文件**：
+  - 后端 console-api（13 文件）：
+    - 新建 `internal/memory/` 包 4 文件：`service.go` / `handler.go` / `history.go` / `scope.go`
+    - 新建 `internal/memory/memory_test.go`（TEST-5.1.1~5.1.6 + 1 ParseScope 共 8 套件 / ~22 子用例）
+    - 新建 `internal/store/memory_ops.go`（MemoryOpsStore + InMemoryMemoryOpsStore + Record/List/GetByID + ErrMemoryOpNotFound + MemoryOpRecord + MemoryOpsFilter）
+    - 新建 `internal/store/memory_ops_test.go`（5 套件 / 14 子用例）
+    - 新建 `internal/store/migration/migrations/0003_memory_ops.up.sql` + `0003_memory_ops.down.sql`
+    - 改 `internal/httpapi/router.go`（NewRouter 第五次扩 `memSvc *memory.Service` + memory.RegisterRoutes 装配 + doc comment 同步 + R5 边界注覆盖 task-3.2 "不再扩展" 约定）
+    - 改 `internal/httpapi/router_test.go`（newTestRouter 注入 memSvc）
+    - 改 `cmd/console-api/main.go`（顶部 task-5.1 § + 装配 memOpsStore + memSvc + 传 NewRouter）
+  - 前端 console-web（14 文件）：
+    - 新建 `lib/api/memory.ts`（MemoryItemSchema + listMemory/getMemory/pinMemory/deprecateMemory/softDeleteMemory，破坏性 mutation 自动注入 confirm:true）
+    - 新建 `lib/api/memory.test.ts`（9 用例覆盖 Schema fail-closed + confirm 注入）
+    - 新建 `lib/api/memory-ops.ts`（MemoryOperationSchema + listOperationHistory + OpsHistoryFilter）
+    - 新建 `features/memory/` 3 页面 + 4 组件：`memory-list-page.tsx` / `memory-detail-page.tsx` / `memory-ops-history-page.tsx` + `components/memory-scope-filter.tsx` / `memory-list-item.tsx` / `memory-source-preview.tsx` / `operation-history-list.tsx`（复用 task-3.2 `features/workspace/components/confirm-dialog.tsx`）
+    - 新建 `features/memory/` 3 测试文件（`memory-list-page.test.tsx` 2 用例 + `memory-detail-page.test.tsx` 6 用例 + `memory-ops-history-page.test.tsx` 3 用例）
+    - 新建 `app/memory/page.tsx` + `app/memory/[id]/page.tsx` + `app/memory/ops-history/page.tsx` 3 路由 wrapper
+    - 改 `app/memory-ops/page.tsx`（task-1.5 placeholder → redirect('/memory/ops-history') 保持 URL 兼容）
+    - 改 `components/layout/sidebar.tsx`（加 Memory nav item 8 → 9 项）
+    - 改 `components/layout/sidebar.test.tsx`（同步 9 项 expectations）
+- **commit 列表**：
+  - d0666db docs(spec): task-5.1 进入实施 (Status: Ready → In Progress)
+  - bb6197f test(memory): 加 TEST-5.1.1~5.1.6 + Vitest 前端 5+ RED 覆盖 AC1-AC6 + §5.3 可编译骨架
+  - 3d03654 feat(memory): 实现 Service 6 方法 + handler PreviewMiddleware 收敛 覆盖 AC1-AC6 全绿
+  - （本 commit）docs(spec): 回填 task-5.1 §10 Completion Notes + Status → Done
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: PASS（`bash tools/s2v-install.sh` — go mod download + pnpm install 全绿）
+  - typecheck: PASS（`bash tools/s2v-typecheck.sh` — go vet + tsc --noEmit 全过）
+  - unit-test: PASS（`bash tools/s2v-unit-test.sh` — 后端全包 12 包绿；前端 Vitest 13 文件 / 43 项全绿；任务 1.x / 2.x / 3.x 无回归）
+- **剩余风险 / 未做项**：
+  - **hard delete v1.0 不实现**（spec §3 Out-of-Scope；env `CONSOLE_API_MEMORY_HARD_DELETE_ENABLED=true` 开启 + 再次 ConfirmMiddleware 留 v1.x）
+  - **InMemoryMemoryOpsStore v1.0 fallback**（migration 0003 schema 已就位；切 pgxMemoryOpsStore 留 v1.x，同 task-3.1 InMemoryJobsStore 模式）
+  - **bulk operations** 批量 pin/deprecate/soft-delete v1.x（v1.0 单 memory 单操作）
+  - **memory item 历史 diff / 版本树** v1.x（v1.0 只看当前 + operation history 列表）
+  - **真实 HTTP/gRPC Core Adapter** Phase 7 task-7.1（本 task 经 Mock Adapter 跑）
+- **下游 task 影响**：
+  - **phase-5 memory-ops**：本 task 是 phase 唯一 P0 task；主 agent 在主 repo 跑 phase-5 §6 端到端 smoke 全套 → Phase 5 Ready → Done（独立 chore PR 同 PR #44 chore/phase-3-done 模式）
+  - **task-7.1 real Core Adapter**：必须实现 4 memory 方法（GetMemory / PinMemory / DeprecateMemory / SoftDeleteMemory）+ conformance test 覆盖 Mock 同款行为（无副作用 pin / 状态机 deprecate / soft_delete TTL）
+  - **task-7.2 跨链路统计聚合**：本 task ListOperationHistory + schema_version='v1' 落地是 "核心用户完成 ≥ 1 种 memory 治理操作" 次要指标统计的数据基础
+  - **task-1.4 store PG pool 暴露**：完成后 InMemoryMemoryOpsStore 切 pgxMemoryOpsStore（migration 0003 已就位）— v1.x 计划项
