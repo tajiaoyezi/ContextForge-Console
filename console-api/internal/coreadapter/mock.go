@@ -216,7 +216,7 @@ func (m *MockAdapter) TriggerIndex(ctx context.Context, workspaceID string) (con
 	defer m.mu.Unlock()
 	m.nextID++
 	jobID := fmt.Sprintf("job-mock-%d", m.nextID)
-	now := time.Now()
+	started := mockTime
 	job := contractv1.IndexJob{
 		JobID:           jobID,
 		WorkspaceID:     workspaceID,
@@ -228,9 +228,9 @@ func (m *MockAdapter) TriggerIndex(ctx context.Context, workspaceID string) (con
 		FailedFiles:     0,
 		SkippedFiles:    0,
 		ErrorMessage:    nil,
-		StartedAt:       &now,
+		StartedAt:       &started,
 		FinishedAt:      nil,
-		LastHeartbeatAt: &now,
+		LastHeartbeatAt: &started,
 		Availability:    complete("IndexJob"),
 	}
 	m.jobs[jobID] = job
@@ -247,9 +247,9 @@ func (m *MockAdapter) CancelIndex(ctx context.Context, jobID string) error {
 	if job.Status == "cancelled" || job.Status == "succeeded" || job.Status == "failed" {
 		return fmt.Errorf("job %s already in terminal state %s", jobID, job.Status)
 	}
-	now := time.Now()
+	finished := mockTime.Add(time.Minute)
 	job.Status = "cancelled"
-	job.FinishedAt = &now
+	job.FinishedAt = &finished
 	m.jobs[jobID] = job
 	return nil
 }
@@ -271,7 +271,6 @@ func (m *MockAdapter) CreateWorkspace(ctx context.Context, req contractv1.Worksp
 	defer m.mu.Unlock()
 	m.nextID++
 	wsID := fmt.Sprintf("ws-mock-%d", m.nextID)
-	now := time.Now()
 	cfg, _ := json.Marshal(map[string]any{
 		"allowlist": req.Allowlist,
 		"denylist":  req.Denylist,
@@ -282,8 +281,8 @@ func (m *MockAdapter) CreateWorkspace(ctx context.Context, req contractv1.Worksp
 		RootPath:       req.RootPath,
 		Status:         "ready",
 		ConfigSnapshot: cfg,
-		CreatedAt:      now,
-		UpdatedAt:      now,
+		CreatedAt:      mockTime,
+		UpdatedAt:      mockTime,
 		Availability:   complete("Workspace"),
 	}
 	m.workspaces[wsID] = ws
@@ -302,7 +301,7 @@ func (m *MockAdapter) UpdateConfigWorkspace(ctx context.Context, id string, allo
 		"denylist":  denylist,
 	})
 	ws.ConfigSnapshot = cfg
-	ws.UpdatedAt = time.Now()
+	ws.UpdatedAt = mockTime.Add(time.Minute)
 	m.workspaces[id] = ws
 	return ws, nil
 }
