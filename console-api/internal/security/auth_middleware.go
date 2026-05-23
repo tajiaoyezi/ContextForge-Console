@@ -16,12 +16,14 @@ var authWhitelist = map[string]struct{}{
 	"/openapi.json": {},
 }
 
-// AuthMiddleware 是 Bearer token 校验 gin middleware（§5.3 / AC2）：
-//   - 白名单 /healthz /openapi.json 跳过校验
-//   - Authorization: Bearer <token> 主路径（subtle.ConstantTimeCompare 防 timing attack）
-//   - ?token=<token> query 首次访问：命中 → set cookie + 302 重定向到去 query 的 URL
-//   - cookie console_api_token 路径（首次重定向之后）
-//   - 失败返 401 {"error":"unauthorized"}
+// AuthMiddleware 是 Bearer token 校验 gin middleware（§5.3 / AC2）。
+// 校验顺序（与实际代码一致 — m-1 follow-up 修注释漂移）：
+//  1. 白名单 /healthz /openapi.json 跳过校验
+//  2. 空 expected token 守门（纵深防御 m-2）→ 401
+//  3. ?token=<token> query 首次访问：命中 → set cookie + 302 去 query 重定向到去 query 的 URL
+//  4. cookie console_api_token 路径（首次重定向之后）
+//  5. Authorization: Bearer <token> 主路径（subtle.ConstantTimeCompare 防 timing attack）
+//  6. 全部未命中 → 401 {"error":"unauthorized"}
 //
 // 与 AC6 衔接：token 不进 log（middleware 不打 token 字面到 log；只在 stdout
 // 首启链接打一次）；401 响应体不含 server-side token 字面（响应固定 unauthorized）。
