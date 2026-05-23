@@ -1,0 +1,88 @@
+// Package coreadapter — task-7.1 §5.3 adapter config + factory。
+package coreadapter
+
+import (
+	"os"
+	"strings"
+	"time"
+)
+
+// AdapterMode 枚举（D8 四 adapter 形态之一；CLI 留 v1.x）。
+type AdapterMode string
+
+const (
+	ModeMock AdapterMode = "mock"
+	ModeHTTP AdapterMode = "http"
+	ModeGRPC AdapterMode = "grpc"
+	ModeCLI  AdapterMode = "cli"
+)
+
+// Config adapter 配置（env 加载；缺省走默认值，保 v1.0 默认 mock 不破）。
+type Config struct {
+	Mode         AdapterMode
+	HTTPBaseURL  string
+	HTTPTimeout  time.Duration
+	GRPCAddr     string
+	AuthMode     string // "token" / "mtls" / "trusted-network"（PRD §Open Questions 收口 v1.0 默认 trusted-network）
+	AuthToken    string
+	MTLSCertPath string
+	MTLSKeyPath  string
+	MTLSCAPath   string
+}
+
+// LoadConfig 从 env 加载 adapter 配置。env 解析失败 → 用默认值。
+func LoadConfig() (*Config, error) {
+	cfg := &Config{
+		Mode:        ModeMock,
+		HTTPTimeout: 30 * time.Second,
+		AuthMode:    "trusted-network", // PRD §Open Questions 收口默认
+	}
+	if v := strings.TrimSpace(os.Getenv("CONSOLE_API_CORE_MODE")); v != "" {
+		switch AdapterMode(v) {
+		case ModeMock, ModeHTTP, ModeGRPC, ModeCLI:
+			cfg.Mode = AdapterMode(v)
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("CONSOLE_API_CORE_HTTP_BASE_URL")); v != "" {
+		cfg.HTTPBaseURL = v
+	}
+	if v := strings.TrimSpace(os.Getenv("CONSOLE_API_CORE_HTTP_TIMEOUT")); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			cfg.HTTPTimeout = d
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("CONSOLE_API_CORE_GRPC_ADDR")); v != "" {
+		cfg.GRPCAddr = v
+	}
+	if v := strings.TrimSpace(os.Getenv("CONSOLE_API_CORE_AUTH_MODE")); v != "" {
+		cfg.AuthMode = v
+	}
+	cfg.AuthToken = os.Getenv("CONSOLE_API_CORE_AUTH_TOKEN")
+	cfg.MTLSCertPath = os.Getenv("CONSOLE_API_CORE_MTLS_CERT")
+	cfg.MTLSKeyPath = os.Getenv("CONSOLE_API_CORE_MTLS_KEY")
+	cfg.MTLSCAPath = os.Getenv("CONSOLE_API_CORE_MTLS_CA")
+	return cfg, nil
+}
+
+// NewCoreAdapter 工厂：按 cfg.Mode 返对应 adapter（D8 四 adapter 形态切换点）。
+//   - ModeMock → NewMockAdapter()
+//   - ModeHTTP → NewHTTPAdapter(cfg)（cfg.HTTPBaseURL 必填）
+//   - ModeGRPC → NewGRPCAdapter(cfg)（v1.0 scaffold-only；所有方法 ErrNotImplemented —
+//     SPEC-DRIFT-task-7.1 自决变通 B 路径，详 commit message）
+//   - ModeCLI → 返 ErrNotImplemented（v1.x；spec §3 Out-of-Scope）
+func NewCoreAdapter(cfg *Config) (CoreAdapter, error) {
+	if cfg == nil {
+		return nil, ErrNotImplemented
+	}
+	switch cfg.Mode {
+	case ModeMock:
+		return NewMockAdapter(), nil
+	case ModeHTTP:
+		return NewHTTPAdapter(cfg)
+	case ModeGRPC:
+		return NewGRPCAdapter(cfg)
+	case ModeCLI:
+		return nil, ErrNotImplemented
+	}
+	return NewMockAdapter(), nil // 兜底默认 Mock
+}

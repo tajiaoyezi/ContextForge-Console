@@ -65,7 +65,17 @@ func main() {
 		log.Fatalf("security.EnsureToken: %v", err)
 	}
 
-	adapter := coreadapter.NewMockAdapter()
+	// task-7.1 §5.3 装配：经 NewCoreAdapter(coreCfg) 工厂按 env
+	// CONSOLE_API_CORE_MODE 选 mock / http / grpc / cli adapter（D8 四 adapter
+	// 形态切换点）；默认 mock 保 v1.0 默认行为不破（feature 模块零感切换）。
+	coreCfg, err := coreadapter.LoadConfig()
+	if err != nil {
+		log.Fatalf("coreadapter.LoadConfig: %v", err)
+	}
+	adapter, err := coreadapter.NewCoreAdapter(coreCfg)
+	if err != nil {
+		log.Fatalf("coreadapter.NewCoreAdapter (mode=%s): %v", coreCfg.Mode, err)
+	}
 
 	// task-2.2 §5.3 装配：ctx 生命周期管理 SSE Hub + Health Probe 两个 goroutine。
 	// 进程退出时 cancel → hub ticker 停 + 清理订阅者 client.Done，probe.Run 退出。
