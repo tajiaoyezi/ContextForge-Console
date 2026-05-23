@@ -1,6 +1,6 @@
 # Task `3.2`: `workspace`
 
-**Status**: Ready
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Technical Approach 页面 IA + Contract v1 must-have 字段 + §Implementation Phases · Phase 3 验收推导落地，与 owner 协商裁决）。
@@ -271,11 +271,11 @@ export function CoreHealthPanel(): JSX.Element;  // 自管 query + retry
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-3.2.1 | TEST-3.2.1 | - | unit-test | Not Started |
-| AC2 | SCEN-3.2.2 | TEST-3.2.2 | - | unit-test | Not Started |
-| AC3 | SCEN-3.2.3 | TEST-3.2.3 | - | unit-test | Not Started |
-| AC4 | SCEN-3.2.4 | TEST-3.2.4 | - | unit-test | Not Started |
-| AC5 | SCEN-3.2.5 | TEST-3.2.5 | - | unit-test | Not Started |
+| AC1 | SCEN-3.2.1 | TEST-3.2.1 | - | unit-test | Done |
+| AC2 | SCEN-3.2.2 | TEST-3.2.2 | - | unit-test | Done |
+| AC3 | SCEN-3.2.3 | TEST-3.2.3 | - | unit-test | Done |
+| AC4 | SCEN-3.2.4 | TEST-3.2.4 | - | unit-test | Done |
+| AC5 | SCEN-3.2.5 | TEST-3.2.5 | - | unit-test | Done |
 
 ## 8. Risks
 
@@ -292,12 +292,35 @@ export function CoreHealthPanel(): JSX.Element;  // 自管 query + retry
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
+- **完成日期**：2026-05-23
+- **改动文件**：
+  - 新增前端 lib/api：`console-web/src/lib/api/_fetch.ts`（apiFetch + apiFetchVoid + SchemaValidationError + confirm:true 自动注入双因子）/ `workspace.ts` / `jobs.ts` / `sse.ts`（EventSource + Zod fail-closed + reconnect-on-error 指数退避）/ `core-health.ts`
+  - 新增前端 components：`console-web/src/features/workspace/components/{job-status-badge,job-stage-progress,failed-files-list,confirm-dialog,core-health-panel}.tsx`
+  - 新增前端 pages：`console-web/src/features/workspace/{workspaces-page,workspace-detail-page,index-jobs-page}.tsx`
+  - 新增前端 app 路由 wrapper：`console-web/src/app/jobs/page.tsx` + `console-web/src/app/workspaces/[id]/page.tsx`；覆盖 placeholder `console-web/src/app/workspaces/page.tsx`
+  - 新增前端测试：`workspaces-page.test.tsx` / `workspace-detail-page.test.tsx` / `index-jobs-page.test.tsx` / `scope-no-multitenancy.test.tsx` / `lib/api/api-bff-prefix.test.ts`
+  - 新增后端：`console-api/internal/workspace/handler.go`（4 函数极薄代理 adapter，CreateHandler 内 `security.WorkspaceAllowed` 服务端 root_path 白名单 enforce）+ `handler_test.go`（4 TEST-3.2-be 覆盖白名单 403 / 200 + ConfirmMiddleware 412/200 + List/Get D1 唯一边界）
+  - 修改：`console-api/internal/httpapi/router.go`（第四次扩 — 4 workspace 路由注册 + PATCH 子 group 挂 ConfirmMiddleware；NewRouter **签名不变**，复用现有 adapter+secCfg）/ `console-api/internal/httpapi/router_test.go`（TEST-1.3.4 路由数 9→13）/ `console-web/src/components/layout/sidebar.tsx`（/index-jobs → /jobs URL 改）
+  - 删除：`console-web/src/app/index-jobs/page.tsx`（task-1.5 placeholder，task-3.2 按 spec §3+§5.3 用 /jobs URL）
+- **commit 列表**：
+  - `4024328` test(workspace): 加 TEST-3.2.1~3.2.5 前端 + TEST-3.2-be-1~be-4 后端 RED 覆盖 AC1-AC5
+  - `533aad8` feat(workspace): 实现 §5.3 前端 3 页面 + 5 共享组件 + 4 lib/api + 后端极薄 4 handler 覆盖 AC1-AC5 全绿
+  - `e4b81ff` refactor(httpapi,console-web): NewRouter 第四次扩 workspace 4 路由 + Sidebar 加 /jobs 链接
 - **§9 Verification 结果**：
-  - install: `<TBD-after-impl>`
-  - typecheck: `<TBD-after-impl>`
-  - unit-test: `<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+  - install: ✅（bash tools/s2v-install.sh — console-api go mod download + console-web pnpm install 全过；无新第三方依赖）
+  - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet ./... + tsc --noEmit 全过）
+  - unit-test: ✅ console-api 34 top-level passed / 0 failed（9 包：coreadapter 5 + httpapi 1 含 5 子 + jobs 6 + observability 5 + security 9 + store/migration 1 + store/redis 1 + store/schemaversion 2 + workspace 4）+ console-web 23 vitest passed / 0 failed（9 文件含 task-1.5 既有 7 + task-3.2 新 16）+ tooling self-test 10 passed；task-1.x + task-2.1 + task-2.2 + task-3.1 单测无回归
+- **剩余风险 / 未做项**：
+  - 团队级 workspace / 多用户 / 权限隔离 / SSO（v1.x；PRD §Core Capabilities Out of Scope）
+  - 真实 HTTP/gRPC Core Adapter 接入（Phase 7 task-7.1；本 task 经 Mock Adapter 跑测）
+  - chunk/embed/retrieval 参数 UI（Phase 4 task-4.1）
+  - 1000+ 任务虚拟滚动 / 深度筛选-排序-分组（v1.x；v1.0 普通分页）
+  - workspace 路径浏览器 / 自动扫描盘符 / 拖拽创建（v1.x；v1.0 用户手输 root_path）
+  - workspace 全局上下文切换（v1.x；v1.0 每页独立读 workspace_id）
+  - console-web 国际化 i18n（v1.x）
+  - tailwind-merge / clsx utility（task-1.5 §10 已注未装；本 task 直接用 Tailwind 类不用 cn() utility 避免引依赖）
+- **下游 task 影响**：
+  - task-4.1 search-lab UI 在 `features/workspace` 同款 lib/api fetch wrapper（apiFetch + Zod schema fail-closed）+ EventSource SSE pattern 基础上加 search lib（消费 `coreadapter.Search` BFF endpoint，事件类型扩 retrieval_trace 等）
+  - task-5.1 memory-ops / task-6.1 eval-reports 复用同款 fetch wrapper + ConfirmDialog 组件 + RHF/Zod 表单 pattern
+  - task-7.2 跨链路聚合可在 IndexJobsPage SSE 订阅 pattern 基础上扩 5 链路 event_type 派分；消费 `Workspace.config_snapshot` + `IndexJob.trigger_source` 字段统计次要指标
+  - phase-3 §6 端到端 smoke：AC-P3-1..7（含 POST /workspaces 创建 + trigger_source=console + SSE job_progress + cancel 双因子 412/200 + retry 新 jobID + console-web build 含 /workspaces 和 /jobs 路由）由 task-3.1 + task-3.2 共同兑现；主 agent 在本 task merge 前在主 repo 跑全套 smoke 验证

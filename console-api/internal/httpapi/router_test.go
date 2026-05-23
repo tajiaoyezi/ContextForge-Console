@@ -146,22 +146,26 @@ func TestRouter(t *testing.T) {
 		}
 	})
 
-	// SCEN-1.3.4 / AC4（task-3.1 加 5 个 /api/v1/jobs/* 端点 → 9 条路由）
-	t.Run("TEST-1.3.4: NewRouter 返回非 nil *gin.Engine 且注册 9 条路由（task-3.1 加 5 个 /api/v1/jobs/*）", func(t *testing.T) {
+	// SCEN-1.3.4 / AC4（task-3.2 加 4 个 /api/v1/workspaces/* 端点 → 13 条路由）
+	t.Run("TEST-1.3.4: NewRouter 返回非 nil *gin.Engine 且注册 13 条路由（task-3.2 加 4 个 /api/v1/workspaces/*）", func(t *testing.T) {
 		var r *gin.Engine = newTestRouter(coreadapter.NewMockAdapter())
 		if r == nil {
 			t.Fatal("NewRouter 返回 nil *gin.Engine")
 		}
 		want := map[string]bool{
-			"GET /healthz":                   false,
-			"GET /openapi.json":              false,
-			"GET /api/v1/health/core":        false,
-			"GET /api/v1/events":             false, // task-2.2 §5.3 SSE 端点
-			"POST /api/v1/jobs":              false, // task-3.1 §5.3 create
-			"POST /api/v1/jobs/:id/cancel":   false, // task-3.1 §5.3 cancel (+ ConfirmMiddleware)
-			"POST /api/v1/jobs/:id/retry":    false, // task-3.1 §5.3 retry
-			"GET /api/v1/jobs":               false, // task-3.1 §5.3 list
-			"GET /api/v1/jobs/:id":           false, // task-3.1 §5.3 get
+			"GET /healthz":                              false,
+			"GET /openapi.json":                         false,
+			"GET /api/v1/health/core":                   false,
+			"GET /api/v1/events":                        false, // task-2.2 §5.3 SSE 端点
+			"POST /api/v1/jobs":                         false, // task-3.1 §5.3 create
+			"POST /api/v1/jobs/:id/cancel":              false, // task-3.1 §5.3 cancel (+ ConfirmMiddleware)
+			"POST /api/v1/jobs/:id/retry":               false, // task-3.1 §5.3 retry
+			"GET /api/v1/jobs":                          false, // task-3.1 §5.3 list
+			"GET /api/v1/jobs/:id":                      false, // task-3.1 §5.3 get
+			"GET /api/v1/workspaces":                    false, // task-3.2 §5.3 list
+			"POST /api/v1/workspaces":                   false, // task-3.2 §5.3 create (+ security.WorkspaceAllowed)
+			"GET /api/v1/workspaces/:id":                false, // task-3.2 §5.3 get
+			"PATCH /api/v1/workspaces/:id/config":       false, // task-3.2 §5.3 update config (+ ConfirmMiddleware)
 		}
 		for _, ri := range r.Routes() {
 			key := ri.Method + " " + ri.Path

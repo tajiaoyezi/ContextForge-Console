@@ -19,12 +19,13 @@ import (
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/jobs"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/observability"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/security"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/workspace"
 )
 
 // NewRouter 装配 console-api BFF 的 gin engine（task-1.3 §5.3 + task-2.1
-// §5.3 + task-2.2 §5.3 + task-3.1 §5.3）：依赖注入 coreadapter.CoreAdapter +
-// security.Config + token + observability.Hub + observability.HealthProbe +
-// jobs.Service。中间件挂载顺序：
+// §5.3 + task-2.2 §5.3 + task-3.1 §5.3 + task-3.2 §5.3）：依赖注入
+// coreadapter.CoreAdapter + security.Config + token + observability.Hub +
+// observability.HealthProbe + jobs.Service。中间件挂载顺序：
 //
 //   - gin.Recovery 全局兜底 panic
 //   - CORSMiddleware 全局（默认 deny-all，命中白名单回写 origin）
@@ -35,14 +36,18 @@ import (
 //     直读 adapter.Health 为 probe.Snapshot；路径不变避免破坏 caller）
 //   - /api/v1/jobs/* jobs 编排（task-3.1 AC1-AC6；cancel 路由内层挂
 //     ConfirmMiddleware 双因子）
+//   - /api/v1/workspaces/* workspace BFF（task-3.2 AC1-AC5；
+//     CreateHandler 内 security.WorkspaceAllowed 服务端 root_path 白名单 enforce；
+//     PATCH /:id/config 子 group 挂 ConfirmMiddleware 双因子改 workspace 内
+//     文件 glob 索引规则 — D5 两概念正交语义辨明）
 //
 // 后续 feature route 挂在 `api := r.Group("/api/v1")` 之下，自动继承 Auth +
 // Readonly；破坏性路由额外挂 security.ConfirmMiddleware 实现双因子确认。
 //
-// R5 边界注（task-3.1 §5.3）：NewRouter 签名第三次扩展自 task-2.2（jobsSvc
-// 注入；/api/v1/jobs/* 5 端点 + cancel 双因子），由 task-3.1 §3 "装配点修改"
-// 明示授权；task-1.3 §10 下游影响已注明"Phase 2-3+ 在本 BFF 骨架上挂载，不重
-// 写骨架"。
+// R5 边界注（task-3.2 §5.3）：NewRouter 签名**不再扩展**（task-3.1 已扩
+// jobsSvc 为最末次签名变更）；本 task workspace handler 复用现有 adapter +
+// secCfg 注入参数，仅在 api group 内新挂 4 个路由 — 属 task-1.3 §10 下游影响
+// "Phase 2-3+ 在 BFF 骨架上挂载，不重写骨架"授权范围。
 func NewRouter(
 	adapter coreadapter.CoreAdapter,
 	secCfg *security.Config,
@@ -90,11 +95,16 @@ func NewRouter(
 	// 详见 internal/jobs/handler.go:RegisterRoutes。
 	jobs.RegisterRoutes(api, jobsSvc, secCfg)
 
-	// 编译期断言：adapter 参数在 NewRouter 内不直接用（task-2.2 后 health 路由
-	// 经 probe-based，adapter 已由 main.go 注入 probe + jobsSvc 内部）；保留参数
-	// 是为后续 feature route（search / memory / eval）直接经 adapter 取数所需，
-	// 不破坏 caller 期望。
-	_ = adapter
+	// task-3.2 AC1-AC5：workspace BFF（极薄 handler 直接代理 adapter，D1 唯一
+	// 边界）。CreateHandler 内先调 security.WorkspaceAllowed(secCfg, rootPath)
+	// 校验服务端 root_path 白名单（task-2.1 D5 — 不在 → 403 不调 adapter）。
+	// PATCH /workspaces/:id/config 改 workspace 内文件 glob 索引规则视为破坏性
+	// → 子 group 挂 ConfirmMiddleware 双因子。
+	api.GET("/workspaces", workspace.ListHandler(adapter))
+	api.POST("/workspaces", workspace.CreateHandler(adapter, secCfg))
+	api.GET("/workspaces/:id", workspace.GetHandler(adapter))
+	patchGroup := api.Group("", security.ConfirmMiddleware(secCfg))
+	patchGroup.PATCH("/workspaces/:id/config", workspace.UpdateConfigHandler(adapter))
 
 	return r
 }
