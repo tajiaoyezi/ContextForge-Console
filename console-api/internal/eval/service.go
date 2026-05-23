@@ -75,16 +75,19 @@ func (s *Service) GetEvalRun(ctx context.Context, runID string) (contractv1.Eval
 	if merged.SchemaVersion == "" {
 		merged.SchemaVersion = stored.SchemaVersion
 	}
-	// 若 Core 已完成（status non-running）且与 store 不一致 → 更新 store + publish
-	if merged.Status != stored.Status {
-		newRec := evalRunToRecord(merged)
-		newRec.SchemaVersion = stored.SchemaVersion
-		newRec.CreatedAt = stored.CreatedAt
-		_ = s.store.Update(ctx, newRec)
-		if merged.Status == "succeeded" || merged.Status == "failed" || merged.Status == "cancelled" {
-			publishEvent(s.hub, "eval_run_completed", merged.EvalRunID,
-				fmt.Sprintf("status=%s workspace=%s", merged.Status, merged.WorkspaceID))
-		}
+	// 总是 Update store（reviewer PR #55 FIX-1）— 不只 status 变化，metrics /
+	// case_results 渐进刷新（running 状态多次 poll）也立即写回 store，避免 store
+	// 长期持有过期数据；InMemory 写代价小。Update 失败兜底用 stored 数据返。
+	newRec := evalRunToRecord(merged)
+	newRec.SchemaVersion = stored.SchemaVersion
+	newRec.CreatedAt = stored.CreatedAt
+	_ = s.store.Update(ctx, newRec)
+	// status 变化到终态时 publish eval_run_completed（保留原逻辑 — 终态事件不应
+	// 重复 publish）
+	if merged.Status != stored.Status &&
+		(merged.Status == "succeeded" || merged.Status == "failed" || merged.Status == "cancelled") {
+		publishEvent(s.hub, "eval_run_completed", merged.EvalRunID,
+			fmt.Sprintf("status=%s workspace=%s", merged.Status, merged.WorkspaceID))
 	}
 	return merged, nil
 }
@@ -213,7 +216,9 @@ func publishEvent(hub *observability.Hub, eventType, runID, message string) {
 	}
 	runIDCopy := runID // ObservabilityEvent.JobID 是 *string
 	hub.Publish(contractv1.ObservabilityEvent{
-		EventID:   "evt-eval-" + runID,
+		// EventID 拼 eventType 后缀避免 started + completed 同 ID 撞键（reviewer
+		// PR #55 FIX-2）— 防 Hub 端 dedupe 时丢 event。
+		EventID:   "evt-eval-" + runID + "-" + eventType,
 		EventType: eventType,
 		Severity:  "info",
 		Source:    "eval",
