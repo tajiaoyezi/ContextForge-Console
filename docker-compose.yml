@@ -1,0 +1,95 @@
+# task-7.3 §5.3 — docker compose 一键起核心服务（D7 ADR-007 兑现 + AC1）
+#
+# 5 服务：postgres / redis / core-mock / console-api / console-web
+# v1.0 默认本地 localhost bind（D5 secure-by-default）+ healthcheck + depends_on。
+#
+# 用法：
+#   cp .env.example .env
+#   docker compose up -d
+#   docker compose ps  # 等所有服务 healthy
+#   open http://localhost:3000
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-contextforge_console}
+      POSTGRES_USER: ${POSTGRES_USER:-console}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-console}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # 自动跑 migration 文件（v1.0：0001~0004 已 ready；按字母序）
+      - ./console-api/internal/store/migration/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-console}']
+      interval: 5s
+      retries: 10
+      start_period: 10s
+    restart: on-failure
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+    restart: on-failure
+
+  core-mock:
+    # v1.0 默认占位 — 由 console-api 同进程提供 Mock Adapter（CONSOLE_API_CORE_MODE=mock），
+    # 不必单独跑 mock server。本服务保留接口位 v1.x 用户用 HTTP/gRPC Adapter 接真 Core。
+    # 用户替换镜像 + env 指向自家 Core HTTP 端点即可（CONSOLE_API_CORE_MODE=http + BASE_URL）
+    image: alpine:3
+    command: ['sh', '-c', 'echo "core-mock placeholder (mock mode in-process at console-api); v1.x 替换为真 Core 镜像"; tail -f /dev/null']
+    healthcheck:
+      # placeholder healthcheck 总过；切真 Core 时改为 wget /healthz
+      test: ['CMD', 'true']
+      interval: 5s
+      retries: 3
+    restart: on-failure
+
+  console-api:
+    build:
+      context: ./console-api
+      dockerfile: Dockerfile
+    environment:
+      CONSOLE_API_ADDR: '0.0.0.0:8080'
+      CONSOLE_API_CORE_MODE: ${CONSOLE_API_CORE_MODE:-mock}
+      CONSOLE_API_CORE_HTTP_BASE_URL: ${CONSOLE_API_CORE_HTTP_BASE_URL:-}
+      CONSOLE_API_TOKEN_PATH: /token/console-token
+      CONSOLE_API_PREVIEW: ${CONSOLE_API_PREVIEW:-false}
+      CONSOLE_API_READONLY: ${CONSOLE_API_READONLY:-false}
+      CONSOLE_API_CORS_ORIGINS: ${CONSOLE_API_CORS_ORIGINS:-http://localhost:3000}
+      DATABASE_URL: postgres://${POSTGRES_USER:-console}:${POSTGRES_PASSWORD:-console}@postgres:5432/${POSTGRES_DB:-contextforge_console}
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - console-token:/token
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      core-mock: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '-', 'http://localhost:8080/healthz']
+      interval: 5s
+      retries: 10
+      start_period: 15s
+    restart: on-failure
+    ports:
+      # 仅暴露 localhost（D5 secure-by-default；外部访问需配置反代）
+      - '127.0.0.1:8080:8080'
+
+  console-web:
+    build:
+      context: ./console-web
+      dockerfile: Dockerfile
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8080}
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      console-api: { condition: service_healthy }
+    restart: on-failure
+
+volumes:
+  postgres-data: {}
+  console-token: {}
