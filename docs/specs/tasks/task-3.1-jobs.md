@@ -1,15 +1,14 @@
 # Task `3.1`: `jobs`
 
-> ⚠️ **Status: Draft** — 含两类待处理项，**禁止进入实施阶段**。进入前：1) 填空 `<TBD-by-user>`；2) 审核 §6/§7/§9；3) Status 改 `Ready`。Agent 见 Draft 必须停下提示。详见 `docs/s2v/standard.md` §10.5.1。
-
-**Status**: Draft
+**Status**: Ready
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
+> Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Technical Approach Contract v1 must-have 字段 + §Implementation Phases · Phase 3 验收 + 关键模块边界推导落地，与 owner 协商裁决）。
 
 **Priority**: P0
-**Owner**: `<TBD-by-user>`
+**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
 **Related Phase**: Phase 3 (`docs/specs/phases/phase-3-workspace-index.md`)
-**Dependencies**: Phase 2（task-2.1 security / task-2.2 observability——任务进度经 SSE 推送）
+**Dependencies**: Phase 2（task-2.1 security——`/api/v1/jobs/*` 受 Auth/Readonly/Confirm middleware 保护；task-2.2 observability——任务进度经 `Hub.Publish` SSE 推送）；task-1.4 store（IndexJob metadata 持久化经 PostgreSQL + migration）
 
 ## 1. Background
 
@@ -22,30 +21,228 @@
 ## 3. Scope
 
 ### In Scope
-- `<TBD-by-user>`（建议：`internal/jobs` 状态机 + trigger_source 埋点 + 阶段进度/失败文件 SSE 事件 + 取消/重试 + 单测）
+
+- `console-api/internal/jobs/` 新建包，含 5 个职责模块（同包，不同文件）：
+
+  | 模块 | 文件 | 职责 |
+  |---|---|---|
+  | state machine | `state_machine.go` | `IndexJobState` 5 个状态 (queued / running / succeeded / failed / cancelled) + `CanTransition(from, to)` 合法转移规则（queued → running/cancelled；running → succeeded/failed/cancelled；终态不可再转）|
+  | service | `service.go` | `Service` 编排核心：`CreateIndexJob` / `CancelIndexJob` / `RetryIndexJob` / `ListIndexJobs` / `GetIndexJob`；`trigger_source` 落库（Console 创建 → `"console"`，reconcile 发现的外部任务 → `"core"` 等区分）|
+  | progress publisher | `progress.go` | 经 `observability.Hub.Publish` 推 parse/chunk/embed/index 阶段进度 + 失败文件 + 错误明细，事件结构对齐 `contractv1.ObservabilityEvent` must-have 字段（`event_type` ∈ {job_created, job_progress, job_failed, job_succeeded, job_cancelled, job_stale}）|
+  | reconciler | `reconcile.go` | 后台 reconcile loop（R5 缓解）：每 30s（env 可调）调 `adapter.ListActiveIndexJobs()` 对账 store 与 Core 差异；心跳超过 TTL（默认 60s）的 running 任务标记 `stale` → publish 事件；处理 Core 重启后任务状态恢复 |
+  | handler | `handler.go` | Gin handler 注册：`POST /api/v1/jobs`（创建）/ `POST /api/v1/jobs/:id/cancel`（取消，挂 `ConfirmMiddleware` 双因子）/ `POST /api/v1/jobs/:id/retry`（重试）/ `GET /api/v1/jobs`（列表，filter by workspace_id / status / page / size）/ `GET /api/v1/jobs/:id`（详情）|
+
+- `console-api/internal/store/jobs.go` 新建：IndexJob metadata 持久化经 PostgreSQL（schema 含 `trigger_source` 列；migration 文件 `migrations/00X_jobs.sql`；repository pattern `JobsStore` interface + `pgxJobsStore` impl）
+
+- **装配点改动**：
+  - `internal/httpapi/router.go` `NewRouter()` 加 `jobsSvc *jobs.Service` 参数（在 task-2.1/2.2 改造的 `(adapter, secCfg, token, hub, probe)` 基础上扩 `jobsSvc`）；`api.Use(security.ConfirmMiddleware(secCfg))` 在 cancel 路由分组挂；其余 jobs 路由经 Auth/Readonly middleware 链
+  - `cmd/console-api/main.go` 启动序：`jobsStore := store.NewJobsStore(db)` → `jobsSvc := jobs.NewService(adapter, jobsStore, hub, cfg)` → `reconciler := jobs.NewReconciler(jobsSvc)` → `go reconciler.Run(ctx)`
+
+- 配置：env 为主（`CONSOLE_API_JOBS_*`）；jobs config 默认值：`ReconcileInterval=30s`、`HeartbeatTTL=60s`
+
+- Go 单测（`go test ./...`，经 `tools/s2v-unit-test.sh` 的 console-api 腿）覆盖 §6 AC1-AC6
 
 ### Out Of Scope
-- `<TBD-by-user>`（建议排除：workspace 连接 UI——见 task-3.2；真实 Core Adapter——见 Phase 7）
+
+- console-web Index Jobs 页 UI 实装 — 由 task-3.2 一并交付（PRD §Implementation Phases 验收的 UI 部分；phase-3 §6 smoke 收尾跑通时兑现）
+- workspace 连接 / Workspaces 页 UI / `Workspace` BFF endpoint — 见 task-3.2
+- 真实 HTTP / gRPC Core Adapter 实施 — Phase 7 task-7.1；本 task 经 Mock Adapter（task-1.2）跑
+- 跨 5 链路（jobs/search/memory/eval/agent）状态/错误日志/指标聚合 — task-7.2
+- 索引算法 / 分块策略 / embedding 模型选型 — Core 范畴，Console 只编排不重实现（反指标）
+- 复杂任务编排（DAG / 依赖任务 / fan-out）— v1.x；v1.0 单 workspace 单 index job 串行触发
+- 任务历史长期归档 / cold storage — v1.x；v1.0 store 保留全量 metadata + Redis 缓存最近活跃任务
+- 多用户队列 / 任务配额 / 限流 — v1.x 团队场景
 
 ## 4. Users / Actors
 
-- `<TBD-by-user>`：`<TBD-by-user>`
+- **本地开发者 / 平台工程师**（PRD 主要用户）：经 console-web Workspaces 页（task-3.2）选 workspace → 点"开始索引"→ jobs handler `POST /api/v1/jobs` 触发 `Service.CreateIndexJob`（`trigger_source="console"`）→ console-web Index Jobs 页（task-3.2）经 SSE 实时看 parse/chunk/embed/index 阶段进度 → 失败时点"重试"（`POST /jobs/:id/retry`）或"取消"（`POST /jobs/:id/cancel`，需 `X-Confirm: yes` header + `?confirm=true` query 双因子）
+- **后续 feature 模块**（task-7.2 跨链路聚合）：消费 `Service.ListIndexJobs(filter)` + `trigger_source` 埋点统计 Console 触发占比（次要指标 ≥80%）+ reconciler 状态对账
+- **运维 / health 探针**：Core 不可达时 jobs handler 立即返 503（不挂起请求），reconcile loop 在 Core 恢复后自动对账 + 标记 stale 任务
 
 ## 5. Behavior Contract
 
-Job 状态机 queued→running→succeeded/failed/cancelled；进度/失败事件经 SSE；以 Core 为权威源 + reconcile/心跳/TTL（R5）。
+Job 状态机 `queued → running → succeeded / failed / cancelled`（终态不可再转）；进度/失败事件经 SSE 推送（结构对齐 `ObservabilityEvent` must-have 字段）；以 Core 为权威源 + reconcile/心跳/TTL（R5）；`trigger_source` 落库支撑次要指标统计。
 
 ### 5.1 Required Reading
-- `docs/prds/contextforge-console.prd.md` §Implementation Phases Phase 3 验收 + §Technical Approach（`IndexJob` must-have 字段）+ §Success Metrics（trigger_source 触发率）
-- `docs/decisions/adr-001-coreadapter-single-boundary.md`（D1）+ `docs/decisions/adr-008-contract-v1-adapters.md`（D8）
-- `docs/specs/tasks/task-2.2-observability.md`（上游：SSE 基础设施）+ `docs/specs/tasks/task-1.2-coreadapter.md`（Contract v1）
+- `docs/prds/contextforge-console.prd.md` §Implementation Phases Phase 3 验收 + §Technical Approach（`IndexJob` must-have 字段 13 项 + 关键模块边界）+ §Success Metrics（trigger_source 触发率次要指标）+ §Technical Risks R5
+- `docs/decisions/adr-001-coreadapter-single-boundary.md`（D1）+ `docs/decisions/adr-008-contract-v1-adapters.md`（D8）+ `docs/decisions/adr-003-postgres-redis-persistence.md`（D3）
+- 上游 spec：`docs/specs/tasks/task-1.2-coreadapter.md`（Contract v1 + IndexJob struct + adapter.{Trigger,Cancel,Get,List}Index 方法集）+ `docs/specs/tasks/task-1.4-store.md`（store / migration / pgx）+ `docs/specs/tasks/task-2.1-security.md`（Auth/Readonly/Confirm middleware）+ `docs/specs/tasks/task-2.2-observability.md`（`Hub.Publish` SSE 通道）
 - 对应 BDD：`test/features/jobs.feature`
 
 ### 5.2 Imports
-- `<TBD-by-user>`
+
+- **Go 标准库**：`context`、`database/sql`、`encoding/json`、`errors`、`fmt`、`net/http`、`sync`、`time`
+- **已有第三方**（task-1.3/1.4 R7 加入，本 task **不新增**）：`github.com/gin-gonic/gin`、`github.com/jackc/pgx/v5`（依 task-1.4 实际选型；如 task-1.4 用 `lib/pq` / `database/sql` 标准库则随之）
+- **Console 内部**：
+  - `internal/coreadapter`（经 `adapter.TriggerIndex(ctx, workspaceID)` / `adapter.CancelIndex(ctx, jobID)` / `adapter.GetIndexJob(ctx, jobID)` / `adapter.ListActiveIndexJobs(ctx)` — 方法集由 task-1.2 contractv1 提供 / 未提供则本 task 经 R7 协议补 Mock Adapter）
+  - `internal/coreadapter/contractv1`（`IndexJob` struct + `ObservabilityEvent` struct）
+  - `internal/observability`（`Hub.Publish` 推阶段进度事件）
+  - `internal/security`（jobs handler 受 `AuthMiddleware` / `ReadonlyMiddleware` 保护；cancel 路由额外挂 `ConfirmMiddleware`）
+  - `internal/store`（`JobsStore` interface 经 task-1.4 store layer 实现）
+- **不引入**：
+  - 任何外部 job queue lib（`machinery` / `asynq` / `river` 等）— v1.0 单进程 + Redis 轻量队列（task-1.4）足够；引入新 lib 触发 R7
+  - state machine DSL lib（`looplab/fsm` 等）— 5 状态机手写 `CanTransition()` 更可控、零依赖
+
+> 本 task 无新第三方依赖；如发现需新增 → 写 `NEEDS-DEP-task-3.1.md` 走 R7。
 
 ### 5.3 函数签名
-- `<TBD-by-user>`
+
+**包内核心类型 + 12 个函数 / 方法**（精确签名由实施 agent 在 RED 阶段按本骨架落地）。
+
+```go
+package jobs
+
+import (
+    "context"
+    "time"
+
+    "github.com/gin-gonic/gin"
+
+    "<module-path>/console-api/internal/coreadapter"
+    "<module-path>/console-api/internal/coreadapter/contractv1"
+    "<module-path>/console-api/internal/observability"
+    "<module-path>/console-api/internal/security"
+    "<module-path>/console-api/internal/store"
+)
+
+// ────────── State Machine ──────────
+
+// IndexJobState 任务状态枚举（PRD §Implementation Phases · Phase 3 验收 5 个值）
+type IndexJobState string
+
+const (
+    StateQueued    IndexJobState = "queued"
+    StateRunning   IndexJobState = "running"
+    StateSucceeded IndexJobState = "succeeded"
+    StateFailed    IndexJobState = "failed"
+    StateCancelled IndexJobState = "cancelled"
+)
+
+// CanTransition 合法转移规则
+//   - queued → running / cancelled
+//   - running → succeeded / failed / cancelled
+//   - 终态 (succeeded / failed / cancelled) 不可再转
+func CanTransition(from, to IndexJobState) bool
+
+// ────────── Service ──────────
+
+// Config jobs 服务配置（env 加载）
+type Config struct {
+    ReconcileInterval time.Duration // 默认 30s；env CONSOLE_API_JOBS_RECONCILE_INTERVAL
+    HeartbeatTTL      time.Duration // 默认 60s 无心跳视为 stale (R5)；env CONSOLE_API_JOBS_HEARTBEAT_TTL
+}
+
+// LoadConfig 从 env 加载 jobs 配置（带默认值）
+func LoadConfig() (*Config, error)
+
+// Service jobs 编排服务
+type Service struct {
+    adapter coreadapter.CoreAdapter
+    store   store.JobsStore
+    hub     *observability.Hub
+    cfg     *Config
+}
+
+// NewService 建服务（注入 adapter / store / hub / cfg）
+func NewService(adapter coreadapter.CoreAdapter, jobsStore store.JobsStore, hub *observability.Hub, cfg *Config) *Service
+
+// CreateIndexJob 创建索引任务
+//   - 经 adapter.TriggerIndex(ctx, workspaceID) 触发 Core 入口
+//   - trigger_source 由 caller 注入（handler 注入 "console"，reconciler 发现外部任务时填 "core"）
+//   - 落 store：status="queued" + 完整 metadata
+//   - publish ObservabilityEvent (event_type="job_created", source="jobs", job_id=新 jobID)
+func (s *Service) CreateIndexJob(ctx context.Context, workspaceID, triggerSource string) (contractv1.IndexJob, error)
+
+// CancelIndexJob 取消任务
+//   - 校验 CanTransition(current.Status, StateCancelled)
+//   - 经 adapter.CancelIndex(ctx, jobID)
+//   - 落 store：status="cancelled"
+//   - publish ObservabilityEvent (event_type="job_cancelled")
+func (s *Service) CancelIndexJob(ctx context.Context, jobID string) error
+
+// RetryIndexJob 重试失败任务
+//   - 校验原任务 status==failed
+//   - 新建 jobID（trigger_source="console-retry"，关联 retry_of=原 jobID 字段在 metadata 落库）
+//   - 调 adapter.TriggerIndex + 落 store + publish
+func (s *Service) RetryIndexJob(ctx context.Context, failedJobID string) (contractv1.IndexJob, error)
+
+// ListFilter 列表过滤
+type ListFilter struct {
+    WorkspaceID string
+    Status      string
+    Page        int // 1-based；0 视为 1
+    Size        int // 默认 20；上限 100
+}
+
+// ListIndexJobs 列表（经 store 读 metadata，含完整 IndexJob must-have 字段）
+func (s *Service) ListIndexJobs(ctx context.Context, filter ListFilter) ([]contractv1.IndexJob, error)
+
+// GetIndexJob 详情
+//   - 经 store 读 + 经 adapter.GetIndexJob() 拉最新 Core 状态合并（Core 权威源 + store 缓存）
+//   - 合并优先级：Core 字段覆盖 store 字段（除 trigger_source / created_at 等不可变字段）
+func (s *Service) GetIndexJob(ctx context.Context, jobID string) (contractv1.IndexJob, error)
+
+// ────────── Reconciler ──────────
+
+// Reconciler 后台 reconcile loop (R5 缓解：Core 权威源 + 心跳/TTL 检测)
+type Reconciler struct {
+    svc *Service
+}
+
+// NewReconciler 建 reconciler
+func NewReconciler(svc *Service) *Reconciler
+
+// Run 启动 reconcile 主循环（阻塞，由 main.go 在 goroutine 起；ctx Done 时退出）
+//   - 每 cfg.ReconcileInterval 调 adapter.ListActiveIndexJobs() 对账 store 与 Core 差异
+//   - 心跳超过 cfg.HeartbeatTTL 的 running 任务 → 落 store last_heartbeat_at 不变 + publish job_stale
+//   - 处理 Core 重启后的状态恢复：Core 已结束但 store 仍 running 的任务 → 同步终态 + publish
+func (r *Reconciler) Run(ctx context.Context)
+
+// ────────── Handlers ──────────
+
+// RegisterRoutes 路由注册（router.go 在 /api/v1 group 调用）
+//   - 进 group：已挂 AuthMiddleware + ReadonlyMiddleware（task-2.1）
+//   - 本函数额外在 cancel 路由挂 ConfirmMiddleware（双因子 header+query 412）
+//   - POST /api/v1/jobs           CreateIndexJob handler（trigger_source 注入 "console"）
+//   - POST /api/v1/jobs/:id/cancel CancelIndexJob handler (+ ConfirmMiddleware)
+//   - POST /api/v1/jobs/:id/retry RetryIndexJob handler
+//   - GET  /api/v1/jobs           ListIndexJobs handler（query: workspace_id / status / page / size）
+//   - GET  /api/v1/jobs/:id       GetIndexJob handler
+func RegisterRoutes(rg *gin.RouterGroup, svc *Service, secCfg *security.Config)
+```
+
+**装配点改动**（修改 task-2.1/2.2 已挂载的 `internal/httpapi/router.go`）：
+
+```go
+// 改前（task-2.2）:
+//   func NewRouter(adapter coreadapter.CoreAdapter, secCfg *security.Config, token string, hub *observability.Hub, probe *observability.HealthProbe) *gin.Engine
+
+// 改后（task-3.1）:
+func NewRouter(
+    adapter coreadapter.CoreAdapter,
+    secCfg *security.Config,
+    token string,
+    hub *observability.Hub,
+    probe *observability.HealthProbe,
+    jobsSvc *jobs.Service,
+) *gin.Engine {
+    // ...task-2.1/2.2 同款 middleware 链 + 端点...
+    api := r.Group("/api/v1")
+    api.Use(security.AuthMiddleware(secCfg, token))
+    api.Use(security.ReadonlyMiddleware(secCfg))
+
+    api.GET("/events", observability.SSEHandler(hub))
+    api.GET("/health/core", observability.HealthHandler(probe))
+
+    jobs.RegisterRoutes(api, jobsSvc, secCfg)  // 新增
+
+    return r
+}
+```
+
+`cmd/console-api/main.go` 同步：在 task-2.2 `hub/probe` 启动后加 `jobs.LoadConfig()` → `store.NewJobsStore(db)` → `jobs.NewService(...)` → `jobs.NewReconciler(svc)` → `go reconciler.Run(ctx)` → `NewRouter(..., jobsSvc)`。
+
+> **R5 边界注**：本节扩展 `NewRouter` 签名同 task-2.1/2.2 同款理由（task-1.3 §10 明确"Phase 2-3+ 在骨架上挂载"），合规。
 
 ## 6. Acceptance Criteria
 
