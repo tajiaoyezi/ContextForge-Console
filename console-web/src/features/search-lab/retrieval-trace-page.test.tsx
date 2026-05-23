@@ -81,7 +81,7 @@ describe("TEST-4.2.1: RetrievalTracePage 渲染 (AC1 / AC5)", () => {
     render(<RetrievalTracePage params={{ query_id: "q-empty" }} />, { wrapper });
     await waitFor(() => {
       // 至少有一个 "Core 未提供" 占位 渲染（candidate 或 rerank）
-      const placeholders = screen.queryAllByText(/Core 未提供|无数据/i);
+      const placeholders = screen.queryAllByText(/Core 未提供/);
       expect(placeholders.length).toBeGreaterThan(0);
     });
   });

@@ -52,7 +52,10 @@ for i in $(seq 1 "$ITER"); do
   echo "$ms" >> /tmp/search-bench.times.txt
 done
 
-# 算 P50 / P95 / P99 / mean（pure awk，跨平台）
+# 算 P50 / P95 / P99 / mean — 先用 sort -n 预排序（POSIX 通用，BusyBox/macOS BSD/git-bash mawk 均兼容）
+# 再用 awk 按已排序行号取 P50/P95/P99（不依赖 gawk asort）
+sort -n /tmp/search-bench.times.txt > /tmp/search-bench.sorted.txt
+
 mkdir -p docs/benchmarks
 {
   echo "# Search Lab BFF Baseline — $DATE"
@@ -69,19 +72,20 @@ mkdir -p docs/benchmarks
   awk '
     { a[NR]=$1; s+=$1; n++ }
     END {
-      asort(a);
+      if (n == 0) { print "| (no samples) | - |"; exit 1 }
       mean = s/n;
-      p50 = a[int(n*0.5)];
-      p95 = a[int(n*0.95)];
-      p99 = a[int(n*0.99)];
+      # 数组已由 sort -n 预排序，按行号取 — 不依赖 gawk asort
+      p50_idx = int(n*0.5); if (p50_idx < 1) p50_idx = 1;
+      p95_idx = int(n*0.95); if (p95_idx < 1) p95_idx = 1;
+      p99_idx = int(n*0.99); if (p99_idx < 1) p99_idx = 1;
       printf "| mean | %.1f |\n", mean;
-      printf "| P50  | %.1f |\n", p50;
-      printf "| P95  | %.1f |\n", p95;
-      printf "| P99  | %.1f |\n", p99;
+      printf "| P50  | %.1f |\n", a[p50_idx];
+      printf "| P95  | %.1f |\n", a[p95_idx];
+      printf "| P99  | %.1f |\n", a[p99_idx];
       printf "| max  | %.1f |\n", a[n];
       printf "| min  | %.1f |\n", a[1];
     }
-  ' /tmp/search-bench.times.txt
+  ' /tmp/search-bench.sorted.txt
   echo ""
   echo "## 阈值与上下文 (PRD §Constraints / R2)"
   echo ""

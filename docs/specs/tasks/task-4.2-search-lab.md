@@ -86,7 +86,8 @@ retrieval trace 展示对齐 `RetrievalTrace` must-have 字段；rerank 前后�
   - `internal/security`（trace handler 受 `AuthMiddleware` 保护；trace 数据**不**含 chunk_text_preview，无需 `MaybeRedactPreview`）
   - `internal/observability`（`Hub.Publish(event_type=retrieval_trace_step)` 可选，本 task 不要求 — 流式推送留 task-7.2）
 - **前端已有第三方**（task-1.5 R7 加入，本 task **新增** 1 个）：
-  - 已有：`next` / `react` / `@tanstack/react-query` / `react-hook-form` / `zod` / `tailwindcss` / `monaco-editor` 复用（task-4.1 已实装）
+  - 已有：`next` / `react` / `@tanstack/react-query` / `react-hook-form` / `zod` / `tailwindcss`
+    - ⚠️ Monaco 在 task-4.1 SPEC-DRIFT 自决变通 B 中**延期未引入**（reviewer PR #52 FIX backlog 接受；详 task-4.1 §10 / commit 3b40adf）；本 task 同款延续 — `<TraceStepCard>` 折叠/展开正文用 `<pre>` 而非 Monaco readonly；`<SourceChunkPreview>` 复用 task-4.1 `<pre>` 实现。Monaco 升级时机推至 v1.x / task-7.3 集成；组件 API 三参数稳定，未来切换零调用方改动
   - **新增**：`@tanstack/react-virtual`（虚拟滚动；触发 R7 / `NEEDS-DEP-task-4.2.md` 写明：v1.0 仅 Search Lab top_k > 50 时启用；与 D2 ADR-002 `TanStack Table + 虚拟化` 一致 — D2 已锁 TanStack 系列）
 - **前端 console-web 内部**：
   - `lib/api/_fetch.ts` + `lib/api/search.ts`（task-3.2 + 4.1 已建）

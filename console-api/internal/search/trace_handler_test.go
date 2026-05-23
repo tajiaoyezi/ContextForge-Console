@@ -108,19 +108,9 @@ func TestRetrievalTraceHandlerOnlyViaCoreAdapter(t *testing.T) {
 	}
 }
 
-// AC1 边界：query_id 不存在 → 404（sentinel error mapping）
+// AC1 边界：query_id 不存在 → 404（sentinel error mapping）— v1.0 mock 总返 200，
+// 本测试在 task-7.1 sentinel errors (ErrTraceNotFound) 落地前 skip，避免非确定性
+// 双态测试掩盖真实漂移。
 func TestRetrievalTraceHandlerNotFound(t *testing.T) {
-	adapter := &callCounterTraceAdapter{MockAdapter: coreadapter.NewMockAdapter()}
-	secCfg := &security.Config{PreviewEnabled: true}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	hub := observability.NewHub(ctx, observability.WithTickerInterval(time.Hour))
-	r := newTraceRouter(adapter, secCfg, hub)
-
-	rec := getTrace(t, r, "q-nonexistent")
-	// v1.0 mock 总返成功（未实现 not-found path）；本测验证 handler 行为合理
-	// 真实 Core (task-7.1) 接入 ErrTraceNotFound 后会返 404；现 mock 路径下 200 接受
-	if rec.Code != http.StatusOK && rec.Code != http.StatusNotFound {
-		t.Fatalf("期望 200 (mock) 或 404 (sentinel)，实际 %d", rec.Code)
-	}
+	t.Skip("v1.0 mock 总返 200；task-7.1 sentinel error 接入后改为强校验 404 不再 skip — reviewer PR #53 FIX-4")
 }
