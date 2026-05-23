@@ -189,6 +189,19 @@ type MemoryItem struct {
 	Availability   FieldAvailability `json:"field_availability"`
 }
 
+// MemoryOperation —— task-5.1 §5.3 MemoryOpsStore 落库 API 层表达；
+// schema_version 字段对齐 D3 ADR 同款 schema 演进约定（PRD §Implementation Phases · Phase 5 验收 AC5 落 schema_version）。
+type MemoryOperation struct {
+	ID            string            `json:"id"`
+	MemoryID      string            `json:"memory_id"`
+	OpType        string            `json:"op_type"` // pin / deprecate / soft_delete
+	Actor         string            `json:"actor"`
+	CreatedAt     time.Time         `json:"created_at"`
+	SchemaVersion string            `json:"schema_version"`
+	Metadata      map[string]any    `json:"metadata,omitempty"`
+	Availability  FieldAvailability `json:"field_availability"`
+}
+
 // EvalRun —— PRD must-have：eval_run_id/workspace_id/config_snapshot/
 // started_at/finished_at/metrics/case_results/schema_version。finished_at 用
 // *time.Time（R7：运行中 ≠ 零时间）；case_results 用 json.RawMessage 不绑死
