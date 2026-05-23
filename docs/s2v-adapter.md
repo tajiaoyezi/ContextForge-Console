@@ -178,7 +178,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 
 如工具输出格式不同，在此文档补充判读规则示例。
 
-### Coverage 未达标处理（task agent 行为约束）
+### Coverage 未达标处理（主 Agent 行为约束）
 
 | 实测 vs 阈值 | 应当 | 禁止 |
 |---|---|---|
@@ -208,16 +208,19 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 
 ## Workflow
 
-- **Collaboration Tier**: `team`
-  <!-- 必填值：solo | team。决定 git 协作严格度。详见 s2v full-standard.md §4.5 -->
-  <!-- 重要：Tier 仅影响 git 协作层（branch / PR / worktree / merge gate），
+- **Collaboration Tier**: `solo-autonomous`（2026-05-23 由 `team` 切换 — PR #50）
+  <!-- s2v full-standard §4.5 原生定义 solo / team 二档；solo-autonomous 是本项目扩展 — solo（单主 Agent）+ subagent 形态（reviewer / Explore / 调研）+ autonomous 跨 turn 自动模式（如 Claude Code /goal）。git 协作严格度同 team（worktree + PR + merge gate 全保留），区别仅 worker 角色形态。-->
+  <!-- 重要：Tier 仅影响协作角色形态 + git 协作层（branch / PR / worktree / merge gate），
        不影响 S2V 核心（SDD / BDD / TDD / §2.5 三段 commit / ADR / Verification / 追踪表 / 卡住协议）—— 所有 tier 必守 -->
   Overrides:
-    - `lockfile-protect: false`
-      <!-- R7 §可 override 明文支持；适用：① 项目 polyglot greenfield 首次建依赖基线（task-1.5 首建 console-web/package.json + pnpm-lock.yaml；task-1.2 首建 console-api/go.mod + go.sum），R7 默认假设（lockfile 已存在，task agent 只是想"加一个新依赖"）不适用；② 主 agent 与 task agent 同人（kimi），完全互信场景。-->
-      <!-- 撤销条件：未来引入跨人协作 / 外部贡献者时，本项必须改回 true 并强制走 chore/dep-* 独立 PR 处置依赖。-->
-      <!-- 留痕：NEEDS-DEP-task-1.5.md ③ 裁决归档；SPEC-DRIFT-task-1.5.md 已对应消化。-->
-    - 其余字段（branch / PR / worktree / merge gate）采用 team 档默认值
+    - `lockfile-protect: true`
+      <!-- R7 启用：主 Agent 实施 task / feat PR 时不直接在同 PR 内改 lockfile；改 lockfile 走独立 chore/dep-* PR（保 clean PR review boundary + 依赖与业务变更分离审计）。详 AGENTS.md §2 R7。-->
+      <!-- 历史：2026-05-23 前曾为 false（polyglot greenfield 首建依赖基线豁免），现项目基线已稳定，切回 true。-->
+    - `subagent-spawning: allowed-readonly`
+      <!-- solo-autonomous 形态：主 Agent 可 spawn subagent 跑 read-only 任务（reviewer / Explore / 调研 / WebSearch）；subagent 不写代码、不持 worktree、不开 PR。详 AGENTS.md §9.5。-->
+    - `worker-form: main-agent-self`
+      <!-- 实施 worker = 主 Agent 自身（不存在外部 session）。详 AGENTS.md §9.1 角色名册。-->
+    - 其余字段（branch / PR / worktree / merge gate）采用 team 档默认值（PR-only / worktree 隔离 / 主 repo HEAD lock）
 
 ---
 
@@ -228,15 +231,15 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 > **Status 取值**：与 spec 顶部 Status 共用 standard.md §10.5.1 状态机 — 合法值 `Draft / Ready / In Progress / Done / Blocked / Waived`。
 > ⚠️ 不要写 "not started"、"TODO"、"待开始" 等 — 不在状态机内，会让 PREFLIGHT Ready Gate 误判。
 
-| # | Phase | Phase Spec | Status | Tasks | Worktree（仅 team）|
-|---|---|---|---|---|---|
-| 1 | foundation | docs/specs/phases/phase-1-foundation.md | Done | 5 | ContextForge-Console-wt-foundation |
-| 2 | platform-baseline | docs/specs/phases/phase-2-platform-baseline.md | Done | 2 | ContextForge-Console-wt-platform-baseline |
-| 3 | workspace-index | docs/specs/phases/phase-3-workspace-index.md | Done | 2 | ContextForge-Console-wt-workspace-index |
-| 4 | search-lab | docs/specs/phases/phase-4-search-lab.md | Draft | 2 | ContextForge-Console-wt-search-lab |
-| 5 | memory-ops | docs/specs/phases/phase-5-memory-ops.md | Done | 1 | ContextForge-Console-wt-memory-ops |
-| 6 | eval-reports | docs/specs/phases/phase-6-eval-reports.md | Draft | 1 | ContextForge-Console-wt-eval-reports |
-| 7 | integration | docs/specs/phases/phase-7-integration.md | Draft | 3 | ContextForge-Console-wt-integration |
+| # | Phase | Phase Spec | Status | Tasks |
+|---|---|---|---|---|
+| 1 | foundation | docs/specs/phases/phase-1-foundation.md | Done | 5 |
+| 2 | platform-baseline | docs/specs/phases/phase-2-platform-baseline.md | Done | 2 |
+| 3 | workspace-index | docs/specs/phases/phase-3-workspace-index.md | Done | 2 |
+| 4 | search-lab | docs/specs/phases/phase-4-search-lab.md | Draft | 2 |
+| 5 | memory-ops | docs/specs/phases/phase-5-memory-ops.md | Done | 1 |
+| 6 | eval-reports | docs/specs/phases/phase-6-eval-reports.md | Draft | 1 |
+| 7 | integration | docs/specs/phases/phase-7-integration.md | Draft | 3 |
 
 > 该索引由 `/s2v-add phase <name>` 自动追加；手动修改时保持一致。
 
@@ -246,24 +249,26 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 >
 > **Status 取值**：同 §Phase 状态索引（standard.md §10.5.1：`Draft / Ready / In Progress / Done / Blocked / Waived`）。
 
-| Task | 模块 | Spec 文件 | Status | 依赖 / Phase 内顺序 | Worktree（仅 team）|
-|---|---|---|---|---|---|
-| 1.1 | tooling | docs/specs/tasks/task-1.1-tooling.md | Done | Phase1 #1 / 依赖 - | ContextForge-Console-wt-task-1.1 |
-| 1.2 | coreadapter | docs/specs/tasks/task-1.2-coreadapter.md | Done | Phase1 #2 / 依赖 1.1 | ContextForge-Console-wt-task-1.2 |
-| 1.3 | console-api | docs/specs/tasks/task-1.3-console-api.md | Done | Phase1 #3 / 依赖 1.1,1.2 | ContextForge-Console-wt-task-1.3 |
-| 1.4 | store | docs/specs/tasks/task-1.4-store.md | Done | Phase1 #4 / 依赖 1.1,1.3 | ContextForge-Console-wt-task-1.4 |
-| 1.5 | console-web | docs/specs/tasks/task-1.5-console-web.md | Done | Phase1 #5 / 依赖 1.1,1.3 | ContextForge-Console-wt-task-1.5 |
-| 2.1 | security | docs/specs/tasks/task-2.1-security.md | Done | Phase2 #1 / 依赖 P1 | ContextForge-Console-wt-task-2.1 |
-| 2.2 | observability | docs/specs/tasks/task-2.2-observability.md | Done | Phase2 #2 / 依赖 P1,2.1 | ContextForge-Console-wt-task-2.2 |
-| 3.1 | jobs | docs/specs/tasks/task-3.1-jobs.md | Done | Phase3 #1 / 依赖 P2 | ContextForge-Console-wt-task-3.1 |
-| 3.2 | workspace | docs/specs/tasks/task-3.2-workspace.md | Done | Phase3 #2 / 依赖 3.1,P2 | ContextForge-Console-wt-task-3.2 |
-| 4.1 | search-lab | docs/specs/tasks/task-4.1-search-lab.md | Draft | Phase4 #1 / 依赖 P2 | ContextForge-Console-wt-task-4.1 |
-| 4.2 | search-lab | docs/specs/tasks/task-4.2-search-lab.md | Draft | Phase4 #2 / 依赖 4.1 | ContextForge-Console-wt-task-4.2 |
-| 5.1 | memory | docs/specs/tasks/task-5.1-memory.md | Done | Phase5 #1 / 依赖 P2 | ContextForge-Console-wt-task-5.1 |
-| 6.1 | eval | docs/specs/tasks/task-6.1-eval.md | Draft | Phase6 #1 / 依赖 P2 | ContextForge-Console-wt-task-6.1 |
-| 7.1 | coreadapter | docs/specs/tasks/task-7.1-coreadapter.md | Draft | Phase7 #1 / 依赖 P3-6,1.2 | ContextForge-Console-wt-task-7.1 |
-| 7.2 | observability | docs/specs/tasks/task-7.2-observability.md | Draft | Phase7 #2 / 依赖 7.1,2.2 | ContextForge-Console-wt-task-7.2 |
-| 7.3 | integration | docs/specs/tasks/task-7.3-integration.md | Draft | Phase7 #3 / 依赖 7.1,7.2 | ContextForge-Console-wt-task-7.3 |
+| Task | 模块 | Spec 文件 | Status | 依赖 / Phase 内顺序 |
+|---|---|---|---|---|
+| 1.1 | tooling | docs/specs/tasks/task-1.1-tooling.md | Done | Phase1 #1 / 依赖 - |
+| 1.2 | coreadapter | docs/specs/tasks/task-1.2-coreadapter.md | Done | Phase1 #2 / 依赖 1.1 |
+| 1.3 | console-api | docs/specs/tasks/task-1.3-console-api.md | Done | Phase1 #3 / 依赖 1.1,1.2 |
+| 1.4 | store | docs/specs/tasks/task-1.4-store.md | Done | Phase1 #4 / 依赖 1.1,1.3 |
+| 1.5 | console-web | docs/specs/tasks/task-1.5-console-web.md | Done | Phase1 #5 / 依赖 1.1,1.3 |
+| 2.1 | security | docs/specs/tasks/task-2.1-security.md | Done | Phase2 #1 / 依赖 P1 |
+| 2.2 | observability | docs/specs/tasks/task-2.2-observability.md | Done | Phase2 #2 / 依赖 P1,2.1 |
+| 3.1 | jobs | docs/specs/tasks/task-3.1-jobs.md | Done | Phase3 #1 / 依赖 P2 |
+| 3.2 | workspace | docs/specs/tasks/task-3.2-workspace.md | Done | Phase3 #2 / 依赖 3.1,P2 |
+| 4.1 | search-lab | docs/specs/tasks/task-4.1-search-lab.md | Draft | Phase4 #1 / 依赖 P2 |
+| 4.2 | search-lab | docs/specs/tasks/task-4.2-search-lab.md | Draft | Phase4 #2 / 依赖 4.1 |
+| 5.1 | memory | docs/specs/tasks/task-5.1-memory.md | Done | Phase5 #1 / 依赖 P2 |
+| 6.1 | eval | docs/specs/tasks/task-6.1-eval.md | Draft | Phase6 #1 / 依赖 P2 |
+| 7.1 | coreadapter | docs/specs/tasks/task-7.1-coreadapter.md | Draft | Phase7 #1 / 依赖 P3-6,1.2 |
+| 7.2 | observability | docs/specs/tasks/task-7.2-observability.md | Draft | Phase7 #2 / 依赖 7.1,2.2 |
+| 7.3 | integration | docs/specs/tasks/task-7.3-integration.md | Draft | Phase7 #3 / 依赖 7.1,7.2 |
+
+> Worktree 列已删（旧 team tier 多 agent 预建 worktree 池约定不再适用 — solo-autonomous tier 下主 Agent 按需 per-task / per-chore 建 worktree，命名 `ContextForge-Console-wt-<scope>/`，详 AGENTS.md §1）。
 
 ## ADR 索引
 
@@ -304,39 +309,40 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 
 ---
 
-### 派工模板（仅 team 档使用）
+### Task 实施流程（solo-autonomous tier）
 
-`solo` 档不需要派工 — 单人 / 单 agent 直接在主 repo 上工作。
-
-`team` 档使用此精确 prompt 格式（避免 agent 自创 task spec + 衔接 PR-only 流程）：
+`solo-autonomous` tier 下主 Agent 自己实施每个 task / chore。**实施前**按以下顺序自查：
 
 ```
-[派工目标] task-<X.Y>（spec: docs/specs/tasks/task-<X.Y>-<name>.md）
-[Worktree] <worktree-path>（按 AGENTS.md §1 拓扑）
-[Branch]   <branch-name>
+[实施目标] task-<X.Y>（spec: docs/specs/tasks/task-<X.Y>-<name>.md）
+[Worktree] ../ContextForge-Console-wt-<scope>/（主 Agent 按需 git worktree add）
+[Branch]   feat/task-<X.Y>-<name>（或 chore/<scope>）
 
-进入 worktree 后请：
-  1. 跑 AGENTS.md §3 step 0-3 的环境校验 + 基线测试
-  2. 按顺序读：AGENTS.md / 本 adapter / 该 task spec / 该 spec §5 Required Reading 列出的上游 spec / 对应 .feature 文件
+进入 worktree 后：
+  1. 跑 AGENTS.md §3 step 0-3 环境校验 + 基线绿
+  2. 按顺序读：AGENTS.md / 本 adapter / 该 task spec / spec §5 Required Reading 上游 spec / 对应 .feature 文件
   3. 严格按 task spec §6 AC + §5 Behavior Contract + §7 追踪表执行
-  4. RED → GREEN → REFACTOR 三段 commit（按 AGENTS §2.5 节律 + scope 约定）
-  5. 每次 commit 后立即跑 R3 grep 校验 [branch]
-  6. 完成后 push branch（如有 remote）+ 在 spec §10 Completion Notes 回填 6 项
-  7. 通知主 agent 跑 §4 phase smoke gate → merge PR
+  4. RED → GREEN → REFACTOR 三段 commit（按 AGENTS §2.5 节律）
+  5. 每次 commit 后跑 R3 grep 校验 [branch]
+  6. 完成后 push branch + spec §10 Completion Notes 回填 6 项
+  7. 自跑 §4 phase smoke gate → push + open PR → spawn reviewer subagent → merge
 
 【硬约束】
-- ✅ **允许**修改 task spec 的"流程字段"（按状态机推进）：
+- ✅ **允许**修改 task spec 的"流程字段"：
   - 顶部 `Status` 行（`Ready → In Progress → Done` / `Blocked` / `Waived`）
-  - §7 追踪表的 Status 列（标 `Test Red` / `Verified` / `Done` 等）
+  - §7 追踪表的 Status 列
   - §10 Completion Notes（完工时按 6 项回填）
-- ❌ **禁止**修改 task spec 的"业务契约字段"（这些是主 agent / 用户的领域）：
+- ❌ **禁止**修改 task spec 的"业务契约字段"（用户的领域）：
   - §1 Background / §2 Goal / §3 Scope&Out-of-Scope / §4 Actors
-  - §5 Behavior Contract（含 §5.1 Required Reading / §5.2 Imports / §5.3 函数签名）
+  - §5 Behavior Contract（§5.1/5.2/5.3）
   - §6 Acceptance Criteria
   - §8 Risks / §9 Verification Plan
-  - 如果发现这些字段写错或需要改，**写 SPEC-DRIFT-task-X.Y.md** 让主 agent 决定，不要私自改
-- ❌ 禁止新建任何 task spec（要新 task → 让主 agent 跑 `/s2v-add task <name>`）
-- ❌ 禁止改 package.json / 锁文件（R7：写 NEEDS-DEP-task-X.Y.md 求助）
-- ❌ 禁止 cd 主 repo / push 到 main / 自己 merge PR（R6）
-- ⚠️ 卡住 → 写 BLOCKED-task-X.Y.md（AGENTS §8）→ 退出等主 agent
+  - 发现需改 → **写 SPEC-DRIFT-task-X.Y.md** + AskUserQuestion 让用户决定，**不私自改**
+- ❌ 禁止新建 task spec（要新 task → 跑 `/s2v-add task <name>`）
+- ❌ 禁止在 task / feat PR 内改 lockfile（R7：切独立 chore/dep-* 处理）
+- ❌ 禁止 cd 主 repo（除 §4 Gate 5 merge 期间）/ push master / 自 merge PR（R6）
+- ⚠️ 卡住 → 写 BLOCKED-task-X.Y.md（AGENTS §8）→ 选 §8 决策路径 A/B/C/D
+- ⚠️ Subagent 仅 spawn read-only 类（reviewer / Explore / 调研 / WebSearch）— 详 AGENTS.md §9.5
 ```
+
+> 历史 `派工模板（仅 team 档使用）` 段（2026-05-23 前）含"agent 在另一终端 / 用户人工转 prompt"约定，已废 — 见 PR #50 切 tier。
