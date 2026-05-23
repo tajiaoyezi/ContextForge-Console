@@ -3,8 +3,9 @@
 **Status**: Done
 
 > Status 取值同 `docs/s2v/standard.md` §10.5.1 状态机：Draft / Ready / In Progress / Done / Blocked / Waived。
-> 完成日期：2026-05-22。5 task 全 Done（1.1/1.2/1.3/1.4/1.5）+ §6 端到端 smoke 全 3 步过（unit-test + console-api healthz/openapi 3.0.3 + console-web build 8 routes）。解锁 Phase 2 platform-baseline。
-> Follow-up：issue #14 (DEFER-1 migration.Version 修复) 须在 task-3.1/3.2 实施前闭。
+> Ready Gate 通过日期：2026-05-22（首 phase 无前置；§6 端到端 smoke 当时填实可执行命令，参 phase-2 §6 同款 set -euo pipefail + 跨平台 stdout grep 方案）。
+> Done Gate 通过日期：2026-05-22（5 task 全 Done + §6 端到端 smoke 全 3 步过：unit-test 绿 + /healthz 200 + /openapi.json 3.0.3 + console-web pnpm build 8 routes。本 chore PR `chore/phase-1-checklist-backfill` 2026-05-23 补勾 §6 + §8 checkbox 纸面审计痕迹与实质同步 — 早期 phase 收尾尚未建立"checkbox 全勾"规范，由 Phase 2/3/5 chore PR 形成规范后回溯补齐）。解锁 Phase 2 platform-baseline。
+> Follow-up：issue #14 (DEFER-1 migration.Version 修复) 已在 task-3.1 实施时验证关闭。
 
 **Related PRD**: `docs/prds/contextforge-console.prd.md` §Implementation Phases (Phase 1)
 **Depends on**: -（无前置，基础设施）
@@ -50,13 +51,13 @@
 
 **阶段级验收清单**（每项 unchecked = phase 未收尾；对应 PRD §Implementation Phases · Phase 1 验收标准）：
 
-- [ ] **AC-P1-1** console-web 能打开基础布局（task-1.5 / `pnpm build` 通过 + sidebar/header/8 路由占位渲染）
-- [ ] **AC-P1-2** console-api `/healthz` 可访问（task-1.3 / `curl` 返回 200）
-- [ ] **AC-P1-3** Mock Adapter 可返回 workspace/search/memory/eval 假数据（task-1.2 / Mock test PASS）
-- [ ] **AC-P1-4** OpenAPI 文档可生成（task-1.3 / `/openapi.json` 含 `"openapi": "3.x"`）
-- [ ] **AC-P1-5** Postgres migration 可执行（task-1.4 / `migration.Up/Down/Version` 单测 PASS）
-- [ ] **AC-P1-6** Redis 连接可用（task-1.4 / `redis.Ping` 单测 PASS）
-- [ ] **AC-P1-7** Contract v1 must-have 字段清单完成首版（task-1.2 / `coreadapter/contractv1` 12 对象 schema）
+- [x] **AC-P1-1** console-web 能打开基础布局（task-1.5 / `pnpm build` 通过 + sidebar/header/8 路由占位渲染）
+- [x] **AC-P1-2** console-api `/healthz` 可访问（task-1.3 / `curl` 返回 200）
+- [x] **AC-P1-3** Mock Adapter 可返回 workspace/search/memory/eval 假数据（task-1.2 / Mock test PASS）
+- [x] **AC-P1-4** OpenAPI 文档可生成（task-1.3 / `/openapi.json` 含 `"openapi": "3.x"`）
+- [x] **AC-P1-5** Postgres migration 可执行（task-1.4 / `migration.Up/Down/Version` 单测 PASS）
+- [x] **AC-P1-6** Redis 连接可用（task-1.4 / `redis.Ping` 单测 PASS）
+- [x] **AC-P1-7** Contract v1 must-have 字段清单完成首版（task-1.2 / `coreadapter/contractv1` 12 对象 schema）
 
 **端到端 smoke 可执行命令**（按序跑，set -euo pipefail，任一失败即 BLOCK）：
 
@@ -99,9 +100,9 @@ echo "✅ Phase 1 端到端 smoke 全过"
 
 ## 8. Phase Definition of Done
 
-- [ ] 本 phase 所有 task spec Status = Done（或按 §12.3 规范 Waived）
-- [ ] §6 阶段级 AC + 端到端 smoke 已由用户填实且全过（`s2v_preflight_phase` 通过）
-- [ ] 涉及模块 §9 Verification 全绿（unit-test 强制；`tools/` 聚合脚本可跑）
-- [ ] Contract v1 must-have 字段清单首版已落库并被 Mock Adapter 单测覆盖
-- [ ] 关联 ADR（D1/D6/D8）无未决冲突
-- [ ] PR 已按 team R6 PR-only 合入主干（feature branch 回收）
+- [x] 本 phase 所有 task spec Status = Done（或按 §12.3 规范 Waived）
+- [x] §6 阶段级 AC + 端到端 smoke 已由用户填实且全过（`s2v_preflight_phase` 通过）
+- [x] 涉及模块 §9 Verification 全绿（unit-test 强制；`tools/` 聚合脚本可跑）
+- [x] Contract v1 must-have 字段清单首版已落库并被 Mock Adapter 单测覆盖
+- [x] 关联 ADR（D1/D6/D8）无未决冲突
+- [x] PR 已按 team R6 PR-only 合入主干（feature branch 回收）
