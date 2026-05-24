@@ -252,6 +252,51 @@ curl -sS $BASE_URL/v1/health | jq '{status,contract_version,error_reason}'
 
 ---
 
+## 6. 切换完成证据（2026-05-24，主 Agent /goal 一气呵成）
+
+> **状态**：✅ 切 http 模式真接 ContextForge v0.7.0 daemon 完成；console-web 真显 BFF 数据。
+> 证据汇总落 `_dispatch/2026-05-24/` 目录。
+
+### 6.1 全流程通过项
+
+| Step | 项 | 状态 | 证据 |
+|---|---|---|---|
+| 0 | pre-flight 检查 | ✅ | Docker 29.4.1 / alpine:3 OK / H: 盘 1929 GB |
+| 1 | .env 配 http 模式 | ✅ | CORE_MODE=http / BASE_URL=http://contextforge:48181 / CONTEXTFORGE_REPO_PATH=H:/devlopment/code/contextforge |
+| 2 | docker build contextforge | ✅ (5 次 build 后) | `_dispatch/2026-05-24/cf-build.log`；详见 §6.3 ContextForge stale follow-up |
+| 3 | curl 22-endpoint smoke | ✅ | `_dispatch/2026-05-24/cf-curl-smoke.txt`：全 connectivity OK，W4/M4/M5 X-Confirm 412 ✓，错误码契约一致 |
+| 4 | rebuild console-api + console-web | ✅ | 全 6 容器 up + healthy |
+| 5 | console-api conformance regression | ✅ | TestMockConformance + TestHTTPConformance 全 PASS（HTTPAdapter X-Confirm 注入不退化） |
+| 6 | chrome --headless 截 11 PNG | ✅ | `_dispatch/2026-05-24/cf-http-walkthrough/01-dashboard.png` ~ `11-memory-detail.png` |
+| 7 | 视觉验证 3 关键点 | ✅ | dashboard.png 显「核心 · 在线」绿（Sidebar）+「SSE · 10」绿（Topbar）+ workspaces.png 显 `smoke-ws /tmp/smoke ready` 真实数据 |
+
+### 6.2 切 http 模式必备 patches（本 PR 落地）
+
+1. **`docker-compose.yml`** contextforge service env 加 `CONSOLE_API_FALLBACK_INMEM=1`
+   - 理由：ContextForge v0.7.0 Dockerfile CMD 只起 REST proxy（无 Rust gRPC core 进程）；不加此 env 则 daemon `/v1/health` 返 503 → healthcheck 永远不过
+2. **`.env.example`** `CONSOLE_API_CORS_ORIGINS` 改 `;` 分隔
+   - 理由：`splitListEnv` 默认 sep `:` 会把 `http://localhost:3000` 误分成 3 段；CORS middleware 拒绝跨源 → 前端 client fetch BFF 全 401
+   - 长期 fix：走单独 PR 修 `splitListEnv` 单值无 separator 时返 `[]string{s}`
+
+### 6.3 ContextForge 团队 follow-up（4 处 Dockerfile stale）
+
+切换过程中主 Agent 已 patch 落 `H:/devlopment/code/contextforge/` 内（**未 commit**，待 ContextForge 团队 review），详见 `_dispatch/2026-05-24/cf-build-error.md`：
+
+| # | stale 项 | 主 Agent 临时 patch | ContextForge 团队建议 fix |
+|---|---|---|---|
+| 1 | 顶级缺 `.dockerignore` | 写本地 `.dockerignore` 排除 `target/` 9.3 GB | 接收并 ship 到 master |
+| 2 | Dockerfile `golang:1.22-bullseye` < `go.mod 1.26` | 改 `golang:1.26-bookworm` | bump 到 1.26+，注意 1.26 dropped bullseye 必须 bookworm |
+| 3 | Dockerfile `rust:1.82-bullseye` < transitive deps 要 ≥ 1.88 | 改 `rust:1.93-slim-bookworm` | bump 到 1.88+；ship `rust-toolchain.toml` 锁版本 |
+| 4 | Dockerfile CMD 缺 gRPC core 进程 / `--fallback-inmem` | Console 侧 docker-compose 加 `CONSOLE_API_FALLBACK_INMEM=1` 规避 | ship 2 进程 image / supervisord / 默认 CMD 加 `--fallback-inmem` |
+
+### 6.4 已知遗留（不阻塞，留 follow-up）
+
+- **Dashboard hard-coded mock fixture**：`console-web/src/app/page.tsx` 第 4-5 行注释 "Mock 数据是静态 — 真接 BFF (SSE / getAggregated 等) 留下游 PR"；KPI 65,613 等数字不论 mock / http 模式都显
+- **S2/S3 endpoint 在 inmem-fallback 模式返 503**：daemon 起 fallback inmem 时 TraceStore / SourceChunkStore 没 wire → 503 SERVICE_UNAVAILABLE；属 contractv1 定义合法码（Console HTTPAdapter callJSON 5xx → ErrCoreUnavailable），不影响切换
+- **`console-api/internal/security/bind.go::splitListEnv` 单值 fallback `:` bug**：本 PR 用 `;` 在 .env.example workaround，源码 fix 走单独 PR
+
+---
+
 ## 附 A：ContextForge daemon 启动速查
 
 ```bash
