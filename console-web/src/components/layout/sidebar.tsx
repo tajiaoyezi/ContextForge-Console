@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 
 import { cn } from "@/lib/utils";
+import { getCoreHealth } from "@/lib/api/core-health";
 import { NAV_ITEMS } from "./nav";
 import { HealthDot } from "./health-dot";
 
@@ -102,22 +104,58 @@ function BrandMark() {
   );
 }
 
-/** Core health card — PR 2 mock 静态显示；PR 7 wire up getCoreHealth() + 跳 settings 交互。
+/** Core health card — 真接 BFF /api/v1/health/core（reskin 后接真数据）。
  * PR 2 用 <div> 而非 <Link>/<button>：避免被 sidebar.test (TEST-1.5.5 锁定 8 link) 误算入；
  * useRouter 也会因为 test 里 `vi.mock("next/navigation")` 完全替换模块而 undefined。
+ * 接 BFF 后 sidebar.test 必须用 QueryProvider 包裹 render。
  */
 function CoreHealthCard() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["core-health"],
+    queryFn: getCoreHealth,
+    refetchInterval: 15_000,
+    retry: 1,
+  });
+
+  // 4 状态：loading / online / offline-or-unknown / error
+  let tone: "ok" | "warn" | "err" | "idle" = "idle";
+  let label = "加载中…";
+  let sub = "—";
+  if (isLoading) {
+    tone = "idle";
+    label = "核心 · 加载中";
+    sub = "正在拉取健康状态";
+  } else if (isError) {
+    tone = "err";
+    label = "核心 · 错误";
+    sub = "BFF 不可达";
+  } else if (data) {
+    if (data.status === "online") {
+      tone = "ok";
+      label = "核心 · 在线";
+      sub = data.last_success ? new Date(data.last_success).toLocaleTimeString() : "—";
+    } else if (data.status === "offline") {
+      tone = "err";
+      label = "核心 · 离线";
+      sub = data.last_error || "未知错误";
+    } else {
+      tone = "warn";
+      label = "核心 · 未知";
+      sub = "—";
+    }
+  }
+
   return (
     <div
       role="status"
       aria-label="核心服务连接状态"
       className="flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-2)] p-2"
     >
-      <HealthDot tone="ok" pulse />
+      <HealthDot tone={tone} pulse={tone === "ok"} />
       <div className="flex min-w-0 flex-col leading-tight">
-        <span className="text-[12px] font-medium">核心 · 在线</span>
-        <span className="mono truncate text-[11px] text-[var(--fg-3)]">
-          mock (进程内)
+        <span className="text-[12px] font-medium">{label}</span>
+        <span className="mono truncate text-[11px] text-[var(--fg-3)]" title={sub}>
+          {sub}
         </span>
       </div>
     </div>
