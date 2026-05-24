@@ -11,7 +11,7 @@ type Crumb = { label: string; href?: string };
 
 function deriveCrumbs(pathname: string): Crumb[] {
   if (pathname === "/" || pathname === "") {
-    return [{ label: "Dashboard" }];
+    return [{ label: "仪表盘" }];
   }
   // /jobs → root + Index Jobs
   // /search-lab/trace/abc123 → root + Search Lab + trace + abc123
@@ -35,7 +35,7 @@ export function Breadcrumb() {
   const crumbs = deriveCrumbs(pathname);
   return (
     <nav
-      aria-label="Breadcrumb"
+      aria-label="面包屑导航"
       className="flex items-center gap-1.5 text-[12.5px] text-[var(--fg-3)]"
     >
       {crumbs.map((c, i) => (

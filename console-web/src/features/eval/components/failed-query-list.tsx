@@ -10,7 +10,7 @@ export function FailedQueryList({ cases }: FailedQueryListProps) {
   if (failed.length === 0) {
     return (
       <p className="text-xs italic text-gray-500" data-testid="failed-query-empty">
-        无失败 case（全部 passed）
+        无失败用例（全部通过）
       </p>
     );
   }

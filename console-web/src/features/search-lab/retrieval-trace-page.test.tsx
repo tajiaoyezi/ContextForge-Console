@@ -56,8 +56,8 @@ describe("TEST-4.2.1: RetrievalTracePage 渲染 (AC1 / AC5)", () => {
     expect(screen.getByText(/cross-encoder-rerank/)).toBeInTheDocument();
     // scope_filter_result
     expect(screen.getByText(/scope=global/)).toBeInTheDocument();
-    // final_context_count: 10 — 用 Final Context label 锚定
-    expect(screen.getByText(/Final Context:/)).toBeInTheDocument();
+    // final_context_count: 10 — 用最终上下文 label 锚定（i18n 2026-05-24）
+    expect(screen.getByText(/最终上下文/)).toBeInTheDocument();
   });
 
   it("AC4 R7: candidate_generation_steps 空时显 'Core 未提供' graceful degrade", async () => {
@@ -80,8 +80,8 @@ describe("TEST-4.2.1: RetrievalTracePage 渲染 (AC1 / AC5)", () => {
 
     render(<RetrievalTracePage params={{ query_id: "q-empty" }} />, { wrapper });
     await waitFor(() => {
-      // 至少有一个 "Core 未提供" 占位 渲染（candidate 或 rerank）
-      const placeholders = screen.queryAllByText(/Core 未提供/);
+      // 至少有一个 "核心未提供" 占位渲染（candidate 或 rerank；i18n 2026-05-24）
+      const placeholders = screen.queryAllByText(/核心未提供|Core 未提供/);
       expect(placeholders.length).toBeGreaterThan(0);
     });
   });

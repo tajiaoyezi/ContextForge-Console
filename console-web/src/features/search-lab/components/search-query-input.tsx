@@ -40,9 +40,9 @@ export function SearchQueryInput({
           htmlFor="query"
           className="mb-1 flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
         >
-          Query
+          查询 query
           <span className="mono text-[10px] normal-case tracking-normal text-[var(--fg-4)]">
-            · ⌘↩ to run
+            · ⌘↩ 执行
           </span>
         </label>
         <Textarea
@@ -61,7 +61,7 @@ export function SearchQueryInput({
 
       <fieldset>
         <legend className="mb-1 text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]">
-          Retrieval Method
+          检索方法 retrieval method
         </legend>
         <div className="flex rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-2)] p-0.5">
           {METHODS.map((m) => (
@@ -106,7 +106,7 @@ export function SearchQueryInput({
             htmlFor="workspace_id"
             className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
           >
-            Workspace
+            工作区 workspace
           </label>
           <Input
             id="workspace_id"
@@ -127,7 +127,7 @@ export function SearchQueryInput({
           htmlFor="agent_scope"
           className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
         >
-          Agent Scope <span className="text-[var(--fg-4)] normal-case">(可选)</span>
+          代理范围 agent scope <span className="text-[var(--fg-4)] normal-case">(可选)</span>
         </label>
         <Input
           id="agent_scope"

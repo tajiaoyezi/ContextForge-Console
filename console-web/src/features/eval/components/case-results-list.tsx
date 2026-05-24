@@ -10,7 +10,7 @@ export function CaseResultsList({ cases, onCaseClick }: CaseResultsListProps) {
   if (cases.length === 0) {
     return (
       <p className="text-xs italic text-gray-500" data-testid="case-results-empty">
-        无 case_results（运行中 / 或 dataset 为空）
+        无用例结果（运行中 / 或数据集为空）
       </p>
     );
   }
@@ -33,7 +33,7 @@ export function CaseResultsList({ cases, onCaseClick }: CaseResultsListProps) {
                   : "bg-red-100 text-red-800"
               }`}
             >
-              {c.passed ? "passed" : "failed"}
+              {c.passed ? "通过" : "失败"}
             </span>
           </button>
         </li>

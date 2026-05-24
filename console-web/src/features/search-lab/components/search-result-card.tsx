@@ -35,16 +35,16 @@ export function SearchResultCard({ result }: SearchResultCardProps) {
           before={result.rank_before_rerank}
           after={result.rank_after_rerank}
         />
-        <span className="mono">method: {result.retrieval_method}</span>
+        <span className="mono">方法：{result.retrieval_method}</span>
         <span className="mono">
-          lines {result.line_start}-{result.line_end}
+          行 {result.line_start}-{result.line_end}
         </span>
         <Link
           href={`/search-lab/trace/${encodeURIComponent(result.query_id)}`}
           className="ml-auto flex items-center gap-1 text-[var(--accent)] hover:text-[var(--accent-hi)]"
           data-testid="trace-link"
         >
-          retrieval trace
+          召回链路
           <ArrowRight size={11} />
         </Link>
       </div>

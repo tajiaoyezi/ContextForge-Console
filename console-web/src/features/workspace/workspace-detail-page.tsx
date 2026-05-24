@@ -74,7 +74,7 @@ export default function WorkspaceDetailPage({ params }: WorkspaceDetailPageProps
   }
 
   if (isLoading) return <div data-testid="workspace-detail-page">加载中…</div>;
-  if (!ws) return <div data-testid="workspace-detail-page">未找到 workspace</div>;
+  if (!ws) return <div data-testid="workspace-detail-page">未找到工作区</div>;
 
   return (
     <div data-testid="workspace-detail-page" className="space-y-6">
@@ -87,14 +87,14 @@ export default function WorkspaceDetailPage({ params }: WorkspaceDetailPageProps
 
       <section className="rounded border p-4">
         <h2 className="mb-3 font-semibold">
-          workspace 内文件索引规则（allow / deny glob）
+          工作区内文件索引规则（allow / deny glob）
         </h2>
         <p className="mb-3 text-xs text-gray-500">
-          决定 IndexJob 索引哪些文件；与 root_path 注册前置约束（服务端 enforce）正交两概念
+          决定索引任务索引哪些文件；与根路径注册前置约束（服务端 enforce）正交两概念
         </p>
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <h3 className="mb-2 text-sm font-medium">Allow</h3>
+            <h3 className="mb-2 text-sm font-medium">允许 allow</h3>
             <ul className="mb-2 space-y-1">
               {allowlist.map((g, i) => (
                 <li key={`a-${i}-${g}`} className="flex items-center gap-2 text-sm">
@@ -128,7 +128,7 @@ export default function WorkspaceDetailPage({ params }: WorkspaceDetailPageProps
             </div>
           </div>
           <div>
-            <h3 className="mb-2 text-sm font-medium">Deny</h3>
+            <h3 className="mb-2 text-sm font-medium">拒绝 deny</h3>
             <ul className="mb-2 space-y-1">
               {denylist.map((g, i) => (
                 <li key={`d-${i}-${g}`} className="flex items-center gap-2 text-sm">
@@ -200,8 +200,8 @@ export default function WorkspaceDetailPage({ params }: WorkspaceDetailPageProps
 
       <ConfirmDialog
         open={confirmOpen}
-        title="修改 workspace 内文件索引规则"
-        body="此操作会影响后续 IndexJob 的索引范围。确认提交？"
+        title="修改工作区内文件索引规则"
+        body="此操作会影响后续索引任务的索引范围。确认提交？"
         onConfirm={() => updateMut.mutate()}
         onCancel={() => setConfirmOpen(false)}
       />

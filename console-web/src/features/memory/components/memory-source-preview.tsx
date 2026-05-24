@@ -15,16 +15,16 @@ export function MemorySourcePreview({ memory }: MemorySourcePreviewProps) {
     <div data-testid="memory-source-preview" className="space-y-2 rounded border p-3">
       <div className="grid grid-cols-2 gap-2 text-sm">
         <div>
-          <span className="text-xs font-medium text-gray-500">Source Type：</span>
+          <span className="text-xs font-medium text-gray-500">来源类型：</span>
           <span className="font-mono">{memory.source_type}</span>
         </div>
         <div>
-          <span className="text-xs font-medium text-gray-500">Source Ref：</span>
+          <span className="text-xs font-medium text-gray-500">来源引用：</span>
           <span className="font-mono">{memory.source_ref}</span>
         </div>
       </div>
       <div>
-        <div className="mb-1 text-xs font-medium text-gray-500">Content Preview</div>
+        <div className="mb-1 text-xs font-medium text-gray-500">内容预览</div>
         {hasPreview ? (
           <pre
             data-testid="memory-content-preview"
@@ -37,7 +37,7 @@ export function MemorySourcePreview({ memory }: MemorySourcePreviewProps) {
             data-testid="memory-preview-disabled"
             className="rounded bg-gray-100 p-2 text-xs italic text-gray-500"
           >
-            Preview 已禁用（CONSOLE_API_PREVIEW=false；启用后由后端 MaybeRedactPreview 透传原始内容）
+            预览已禁用（CONSOLE_API_PREVIEW=false；启用后由后端 MaybeRedactPreview 透传原始内容）
           </div>
         )}
       </div>

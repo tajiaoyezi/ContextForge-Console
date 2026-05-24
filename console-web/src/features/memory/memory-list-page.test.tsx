@@ -65,8 +65,8 @@ describe("TEST-5.1.1-fe: MemoryListPage 列表 (AC1)", () => {
     await waitFor(() => {
       expect(screen.getByText("mem-mock-1")).toBeInTheDocument();
     });
-    // status badge 渲染 active 文本（badge 由 MemoryListItem 渲染）
-    const activeBadges = screen.getAllByText("active");
+    // status badge 渲染 active 文本（badge 由 MemoryListItem 渲染；i18n 后 → "活跃"）
+    const activeBadges = screen.getAllByText(/活跃|active/i);
     expect(activeBadges.length).toBeGreaterThanOrEqual(1);
   });
 });

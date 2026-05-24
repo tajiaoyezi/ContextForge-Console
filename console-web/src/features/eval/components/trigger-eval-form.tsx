@@ -29,10 +29,10 @@ export function TriggerEvalForm({ onSubmit, isPending }: TriggerEvalFormProps) {
       className="space-y-3 rounded-lg border border-gray-200 bg-white p-4"
       data-testid="trigger-eval-form"
     >
-      <h2 className="text-sm font-medium">Trigger Eval Run</h2>
+      <h2 className="text-sm font-medium">触发评测运行</h2>
       <div>
         <label htmlFor="ws" className="block text-xs font-medium text-gray-700">
-          Workspace ID
+          工作区 ID
         </label>
         <input
           id="ws"
@@ -47,13 +47,13 @@ export function TriggerEvalForm({ onSubmit, isPending }: TriggerEvalFormProps) {
       </div>
       <div>
         <label htmlFor="dataset" className="block text-xs font-medium text-gray-700">
-          Dataset Ref (可选)
+          数据集引用（可选）
         </label>
         <input
           id="dataset"
           type="text"
           className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-sm"
-          placeholder="suite-smoke / leave empty"
+          placeholder="suite-smoke / 留空"
           {...register("dataset_ref")}
         />
       </div>
@@ -63,7 +63,7 @@ export function TriggerEvalForm({ onSubmit, isPending }: TriggerEvalFormProps) {
         className="rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:bg-blue-300"
         data-testid="trigger-eval-submit"
       >
-        {isPending ? "提交中..." : "Trigger"}
+        {isPending ? "提交中..." : "触发"}
       </button>
     </form>
   );

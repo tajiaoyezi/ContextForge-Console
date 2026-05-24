@@ -19,8 +19,8 @@ const fontMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ContextForge Console",
-  description: "ContextForge management console",
+  title: "ContextForge 控制台",
+  description: "ContextForge 管理控制台",
 };
 
 export default function RootLayout({

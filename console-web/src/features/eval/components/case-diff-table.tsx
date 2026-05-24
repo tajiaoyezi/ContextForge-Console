@@ -12,10 +12,10 @@ export function CaseDiffTable({ regressions, fixes, stableCount }: CaseDiffTable
     <div className="grid grid-cols-2 gap-4" data-testid="case-diff-table">
       <section>
         <h3 className="text-sm font-medium text-red-800">
-          Regressions ({regressions.length})
+          回归（{regressions.length}）
         </h3>
         {regressions.length === 0 ? (
-          <p className="text-xs italic text-gray-500">无 regression</p>
+          <p className="text-xs italic text-gray-500">无回归</p>
         ) : (
           <ul className="space-y-1">
             {regressions.map((d) => (
@@ -33,10 +33,10 @@ export function CaseDiffTable({ regressions, fixes, stableCount }: CaseDiffTable
       </section>
       <section>
         <h3 className="text-sm font-medium text-green-800">
-          Fixes ({fixes.length})
+          修复（{fixes.length}）
         </h3>
         {fixes.length === 0 ? (
-          <p className="text-xs italic text-gray-500">无 fix</p>
+          <p className="text-xs italic text-gray-500">无修复</p>
         ) : (
           <ul className="space-y-1">
             {fixes.map((d) => (
@@ -53,7 +53,7 @@ export function CaseDiffTable({ regressions, fixes, stableCount }: CaseDiffTable
         )}
       </section>
       <p className="col-span-2 text-xs italic text-gray-500">
-        stable (无变化): {stableCount}
+        稳定（无变化）：{stableCount}
       </p>
     </div>
   );

@@ -47,9 +47,9 @@ describe("TEST-3.2.3: IndexJobsPage 列表 + 详情 + SSE 订阅 (AC3)", () => {
       expect(screen.getByText("job-1")).toBeInTheDocument();
       // status badge
       expect(screen.getAllByTestId("job-status-badge").length).toBeGreaterThan(0);
-      // stage progress 含 stage 名 + 数字
+      // stage progress 含 stage 名 + 数字（i18n 后 "parse" → "解析"）
       const progress = screen.getAllByTestId("job-stage-progress")[0];
-      expect(progress.textContent).toContain("parse");
+      expect(progress.textContent).toMatch(/解析|parse/i);
       expect(progress.textContent).toContain("5");
       expect(progress.textContent).toContain("100");
     });
