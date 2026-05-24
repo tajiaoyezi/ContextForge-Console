@@ -1,0 +1,24 @@
+# Docker build 跳过：依赖与产物在容器内 pnpm install + next build 重生成，
+# 宿主拷贝会覆盖 pnpm 在容器内装的 store（hardlink 失效 → Cannot find module 'next/dist/bin/next'）。
+node_modules
+.next
+.next/cache
+
+# Vitest / TS 中间产物
+coverage
+*.tsbuildinfo
+
+# pnpm / npm 日志
+.pnpm-debug.log*
+npm-debug.log*
+
+# IDE / OS
+.DS_Store
+.idea
+.vscode
+*.swp
+
+# Docker 自身配置 / 文档（容器内不需要）
+Dockerfile
+.dockerignore
+README.md
