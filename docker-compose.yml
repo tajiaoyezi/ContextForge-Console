@@ -64,6 +64,11 @@ services:
       - contextforge-data:/data
     environment:
       CONTEXTFORGE_DATA_DIR: /data
+      # ContextForge v0.7.0 Dockerfile CMD 只起 REST proxy 不起 Rust gRPC core；
+      # 必须设此 env，daemon 才落 in-memory MemStore 模式（ADR-016 §D4），/v1/health 返 200。
+      # 否则 fallback unset → /v1/health 503 → healthcheck 永远不过。
+      # ContextForge v0.8+ 修复 Dockerfile 起 2 进程后可移除此 env。
+      CONSOLE_API_FALLBACK_INMEM: '1'
     healthcheck:
       # ContextForge Dockerfile 装了 curl 故走 curl /v1/health
       test: ['CMD', 'curl', '-fsS', 'http://localhost:48181/v1/health']
