@@ -1,22 +1,24 @@
 // task-3.2 §5.3 — WorkspacesPage：列表 + 创建/连接表单（RHF + Zod）+ 列表行
-// 索引状态 badge + 最近索引任务摘要 + 链到详情。
-//
-// D5 语义辨明：表单的 allowlist/denylist 是 workspace 内文件索引规则 glob（属
-// Workspace.config_snapshot）；root_path 校验由后端 CreateHandler 调
-// security.WorkspaceAllowed enforce 服务端白名单（403 if not allowed），前端
-// 仅显示错误。
+//   索引状态 badge + 最近索引任务摘要 + 链到详情。
+// v1.0 redesign (PR #74): PageHead + 列表 + 创建表单 visually reskin 用 design tokens；
+//   保 form label "Name" / "Root Path" / submit button "创建" + data-testid="workspaces-page" 保 test 契约。
 "use client";
 
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Plus } from "lucide-react";
+
 import {
   listWorkspaces,
   createWorkspace,
   WorkspaceCreateSchema,
   type WorkspaceCreate,
 } from "@/lib/api/workspace";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { CoreHealthPanel } from "./components/core-health-panel";
 
 export default function WorkspacesPage() {
@@ -49,79 +51,119 @@ export default function WorkspacesPage() {
   };
 
   return (
-    <div data-testid="workspaces-page" className="space-y-6">
-      <h1 className="text-2xl font-bold">Workspaces</h1>
-      <CoreHealthPanel />
+    <div
+      data-testid="workspaces-page"
+      className="-m-6 flex h-[calc(100vh-3rem)] flex-col"
+    >
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
+        <div>
+          <h1 className="text-[15px] font-semibold leading-tight">Workspaces</h1>
+          <p className="text-[11px] text-[var(--fg-3)]">
+            本地单用户 workspace · 索引根路径 · 状态 / 最近任务
+          </p>
+        </div>
+      </header>
 
-      <section className="rounded border p-4">
-        <h2 className="mb-3 font-semibold">创建 / 连接 Workspace</h2>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
-          <div>
-            <label htmlFor="ws-name" className="block text-sm font-medium">
-              Name
-            </label>
-            <input
-              id="ws-name"
-              {...register("name")}
-              className="mt-1 block w-full rounded border px-2 py-1"
-            />
-            {errors.name && (
-              <p className="mt-1 text-xs text-red-600">{errors.name.message}</p>
-            )}
-          </div>
-          <div>
-            <label htmlFor="ws-root" className="block text-sm font-medium">
-              Root Path
-            </label>
-            <input
-              id="ws-root"
-              {...register("root_path")}
-              className="mt-1 block w-full rounded border px-2 py-1"
-            />
-            {errors.root_path && (
-              <p className="mt-1 text-xs text-red-600">{errors.root_path.message}</p>
-            )}
-          </div>
-          <button
-            type="submit"
-            disabled={createMut.isPending}
-            className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {createMut.isPending ? "创建中..." : "创建"}
-          </button>
-          {createMut.isError && (
-            <p className="text-xs text-red-600">
-              错误：{(createMut.error as Error).message}
-            </p>
-          )}
-        </form>
-      </section>
+      <div className="scroll-y flex-1 p-4">
+        <div className="mx-auto flex max-w-4xl flex-col gap-4">
+          <CoreHealthPanel />
 
-      <section className="rounded border p-4">
-        <h2 className="mb-3 font-semibold">Workspaces 列表</h2>
-        {isLoading ? (
-          <p>正在加载…</p>
-        ) : workspaces && workspaces.length > 0 ? (
-          <ul className="divide-y">
-            {workspaces.map((ws) => (
-              <li key={ws.workspace_id} className="py-2">
-                <Link
-                  href={`/workspaces/${ws.workspace_id}`}
-                  className="font-medium text-blue-700 hover:underline"
+          <section className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
+            <header className="border-b border-[var(--line-1)] px-4 py-3">
+              <h2 className="text-[13px] font-medium">创建 / 连接 Workspace</h2>
+              <p className="text-[11px] text-[var(--fg-3)]">
+                Name + Root Path 由 BFF 调 security.WorkspaceAllowed 服务端白
+                名单 enforce（403 if not allowed）。
+              </p>
+            </header>
+            <form
+              onSubmit={handleSubmit(onSubmit)}
+              className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2"
+            >
+              <div>
+                <label
+                  htmlFor="ws-name"
+                  className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
                 >
-                  {ws.name}
-                </Link>
-                <span className="ml-2 font-mono text-xs text-gray-500">{ws.root_path}</span>
-                <span className="ml-2 inline-block rounded bg-gray-100 px-2 py-0.5 text-xs">
-                  {ws.status}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-gray-500">暂无 workspace</p>
-        )}
-      </section>
+                  Name
+                </label>
+                <Input id="ws-name" {...register("name")} />
+                {errors.name && (
+                  <p className="mt-1 text-[11px] text-[var(--err)]">
+                    {errors.name.message}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label
+                  htmlFor="ws-root"
+                  className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
+                >
+                  Root Path
+                </label>
+                <Input id="ws-root" className="mono" {...register("root_path")} />
+                {errors.root_path && (
+                  <p className="mt-1 text-[11px] text-[var(--err)]">
+                    {errors.root_path.message}
+                  </p>
+                )}
+              </div>
+              <div className="md:col-span-2 flex items-center gap-3">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  disabled={createMut.isPending}
+                >
+                  <Plus size={13} />
+                  {createMut.isPending ? "创建中..." : "创建"}
+                </Button>
+                {createMut.isError && (
+                  <p className="text-[11px] text-[var(--err)]">
+                    错误：{(createMut.error as Error).message}
+                  </p>
+                )}
+              </div>
+            </form>
+          </section>
+
+          <section className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
+            <header className="border-b border-[var(--line-1)] px-4 py-3">
+              <h2 className="text-[13px] font-medium">Workspaces 列表</h2>
+            </header>
+            {isLoading ? (
+              <p className="p-4 text-[12px] text-[var(--fg-3)]">正在加载…</p>
+            ) : workspaces && workspaces.length > 0 ? (
+              <ul className="divide-y divide-[var(--line-1)]">
+                {workspaces.map((ws) => (
+                  <li
+                    key={ws.workspace_id}
+                    className="flex items-center gap-3 px-4 py-2.5 text-[12px]"
+                  >
+                    <Link
+                      href={`/workspaces/${ws.workspace_id}`}
+                      className="font-medium text-[var(--accent)] hover:text-[var(--accent-hi)]"
+                    >
+                      {ws.name}
+                    </Link>
+                    <span className="mono text-[11px] text-[var(--fg-3)]">
+                      {ws.root_path}
+                    </span>
+                    <Badge
+                      tone={ws.status === "active" ? "ok" : "idle"}
+                      className="ml-auto"
+                    >
+                      {ws.status}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="p-4 text-[12px] text-[var(--fg-3)]">暂无 workspace</p>
+            )}
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
