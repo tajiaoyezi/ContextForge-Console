@@ -130,3 +130,40 @@ node node_modules/next/dist/bin/next start -p 3777
 # 另开终端：浏览器 127.0.0.1:3777 走 8 页
 # 或 chrome --headless 截图自动化：见 _dispatch/2026-05-24/ 中实际命令
 ```
+
+---
+
+## v1 i18n 中文化完成记录（2026-05-24）
+
+参考稿原 HTML 用混合中英文（label 多英）。`console-web/` 实施后追加一轮 i18n，全 UI 显示文本由英文 → 中文，**通过 [PR #76](https://github.com/tajiaoyezi/ContextForge-Console/pull/76) 一次性 merge**。
+
+### 改动范围
+
+48 个文件（42 source + 6 test），覆盖：
+
+- **Layout shell** — Sidebar 8 nav label + BrandMark 副标 + CoreHealthCard + UserRow；Topbar Breadcrumb + CmdK trigger + SSE pill + 通知 + 主题切换
+- **8 页核心 + 二级页** — PageHead 标题与副标 / 按钮 / placeholder / form label / 卡片说明 / 空态文案 / 错误诊断分类全 zh-CN
+- **Enum value → 中文 label 映射**（保 API 原 enum value 不变，仅显示时映射）：
+  - JobStatus: queued/running/succeeded/failed/cancelled → 排队中/运行中/已完成/已失败/已取消
+  - JobStage: parse/chunk/embed/index → 解析/分块/嵌入/索引
+  - LinkBadge: jobs/search/memory/eval/agent → 任务/搜索/记忆/评测/代理
+  - MemoryStatus: active/deprecated/soft_deleted → 活跃/已弃用/已软删除
+  - OpType: pin/deprecate/soft_delete → 置顶/弃用/软删除
+  - EvalStatus: succeeded/running/failed/cancelled → 已完成/运行中/已失败/已取消
+- **Metadata** — `<title>` "ContextForge 控制台" / `<meta description>` "ContextForge 管理控制台"
+
+### Scope 边界
+
+✅ 改：UI 显示文本（chrome 文本 / aria-label / placeholder / metadata）
+❌ 不动：路由路径 / 组件名 / 变量 / data-testid / Tailwind class / 代码注释 / mock data ID / API enum value 本身 / 算法名 (lexical-bm25 等) / protocol value (scope=global 等)
+
+### 测试同步
+
+6 个 test 文件 assertion 同步改：sidebar.test (8 aria-label 直接中文) / page.test (Dashboard → 仪表盘) / index-jobs (parse → `/解析|parse/i` OR) / retrieval-trace (Final Context → 最终上下文 + "Core 未提供" → OR) / memory-list (active → `/活跃|active/i`) / memory-ops-history (3 op_type → OR 正则)。
+
+### 实证
+
+- 21 test files / 88 cases 全过（3 次中间 baseline + 1 次最终）
+- next build 17 路由全过
+- docker rebuild console-web → 8 页 chrome --headless 截图 PNG（`_dispatch/2026-05-24/i18n-walkthrough/` 不入 git）
+- Dashboard 截图实测匹配设计稿：暗色 + 仪表盘标题 + 5 KPI（活跃任务/已索引块/记忆条目/平均召回率@10）+ 最近索引任务 + 最近搜索查询 + 核心召回趋势 + 实时事件（信息/警告/错误 sev badge 中文化）
