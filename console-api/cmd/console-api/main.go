@@ -42,6 +42,8 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter"
@@ -54,7 +56,33 @@ import (
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/store"
 )
 
+// runHealthz 是 distroless 容器内 HEALTHCHECK 用的 self-probe — distroless image 无
+// wget/curl/sh，docker-compose.yml HEALTHCHECK 直接 exec 同一 binary 走此分支命中
+// /healthz。BindAddr 中的 0.0.0.0 替换为 127.0.0.1 做本机回环探测。
+func runHealthz() int {
+	addr := os.Getenv("CONSOLE_API_ADDR")
+	if addr == "" {
+		addr = "127.0.0.1:8080"
+	}
+	addr = strings.Replace(addr, "0.0.0.0", "127.0.0.1", 1)
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Get("http://" + addr + "/healthz")
+	if err != nil {
+		log.Printf("healthz: %v", err)
+		return 1
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		log.Printf("healthz: status %d", resp.StatusCode)
+		return 1
+	}
+	return 0
+}
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "healthz" {
+		os.Exit(runHealthz())
+	}
 	cfg, err := security.LoadConfig()
 	if err != nil {
 		log.Fatalf("security.LoadConfig: %v", err)
