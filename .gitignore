@@ -11,6 +11,11 @@ vendor/
 *.tmp
 .DS_Store
 
+# 环境配置（含 secret / token / DB DSN — 永不入库；.env.example 是公开模板可入库）
+.env
+.env.*
+!.env.example
+
 # S2V fixture 是测试事实源 —— 必须入库，豁免上面的通用忽略（*.log/*.tmp 等）
 # （D-3：日志/数据类项目 fixture 常用 .log/.csv，被 *.log 吞 → /s2v-add 静默脱 track）
 !test/fixtures/
