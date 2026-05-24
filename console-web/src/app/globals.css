@@ -1,1 +1,164 @@
 @import "tailwindcss";
+
+/* ContextForge Console — design tokens
+ * 移植自 docs/design/claude-design-v1-2026-05-24.html
+ * 调子：dev-tool / 高密度 / dark-first
+ * 字体：Inter (UI) + JetBrains Mono (code/numbers)
+ * 主色：indigo + cyan，状态：绿/琥珀/红
+ */
+
+:root {
+  /* === Dark (default) === */
+  --bg-0: oklch(0.15 0.008 255);
+  --bg-1: oklch(0.185 0.009 255);
+  --bg-2: oklch(0.215 0.010 255);
+  --bg-3: oklch(0.255 0.011 255);
+  --bg-inset: oklch(0.13 0.008 255);
+
+  --line-1: oklch(0.27 0.011 255);
+  --line-2: oklch(0.33 0.012 255);
+  --line-focus: oklch(0.62 0.16 265);
+
+  --fg-1: oklch(0.965 0.004 255);
+  --fg-2: oklch(0.78 0.006 255);
+  --fg-3: oklch(0.60 0.008 255);
+  --fg-4: oklch(0.46 0.010 255);
+
+  --accent: oklch(0.66 0.17 265);
+  --accent-hi: oklch(0.74 0.16 265);
+  --accent-soft: oklch(0.33 0.10 265 / 0.35);
+  --accent-fg: oklch(0.98 0.01 265);
+
+  --cyan: oklch(0.78 0.12 220);
+  --cyan-soft: oklch(0.35 0.08 220 / 0.30);
+
+  --ok: oklch(0.74 0.15 152);
+  --ok-soft: oklch(0.35 0.08 152 / 0.30);
+  --warn: oklch(0.80 0.15 80);
+  --warn-soft: oklch(0.40 0.10 80 / 0.30);
+  --err: oklch(0.68 0.21 27);
+  --err-soft: oklch(0.36 0.13 27 / 0.32);
+  --idle: oklch(0.55 0.008 255);
+  --idle-soft: oklch(0.28 0.008 255 / 0.6);
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+
+  --shadow-pop: 0 4px 24px -4px rgba(0,0,0,0.55), 0 0 0 1px var(--line-1);
+  --shadow-overlay: 0 10px 40px -6px rgba(0,0,0,0.65), 0 0 0 1px var(--line-2);
+}
+
+[data-theme="light"] {
+  --bg-0: oklch(0.985 0.003 255);
+  --bg-1: oklch(1 0 0);
+  --bg-2: oklch(0.975 0.004 255);
+  --bg-3: oklch(0.945 0.005 255);
+  --bg-inset: oklch(0.965 0.004 255);
+
+  --line-1: oklch(0.90 0.006 255);
+  --line-2: oklch(0.82 0.008 255);
+  --line-focus: oklch(0.55 0.17 265);
+
+  --fg-1: oklch(0.18 0.012 255);
+  --fg-2: oklch(0.36 0.012 255);
+  --fg-3: oklch(0.50 0.012 255);
+  --fg-4: oklch(0.62 0.010 255);
+
+  --accent: oklch(0.50 0.18 265);
+  --accent-hi: oklch(0.43 0.20 265);
+  --accent-soft: oklch(0.92 0.06 265 / 0.7);
+  --accent-fg: oklch(0.99 0.005 265);
+
+  --cyan: oklch(0.55 0.13 220);
+  --cyan-soft: oklch(0.92 0.06 220 / 0.7);
+
+  --ok: oklch(0.50 0.15 150);
+  --ok-soft: oklch(0.92 0.06 150 / 0.6);
+  --warn: oklch(0.58 0.15 75);
+  --warn-soft: oklch(0.93 0.08 80 / 0.7);
+  --err: oklch(0.52 0.22 27);
+  --err-soft: oklch(0.93 0.07 27 / 0.7);
+  --idle: oklch(0.55 0.008 255);
+  --idle-soft: oklch(0.92 0.005 255);
+
+  --shadow-pop: 0 4px 18px -6px rgba(20,30,55,0.18), 0 0 0 1px var(--line-1);
+  --shadow-overlay: 0 12px 36px -8px rgba(20,30,55,0.22), 0 0 0 1px var(--line-2);
+}
+
+/* Tailwind 4 theme alias — design tokens 暴露成 utility class
+ * 使 `bg-bg-1` `text-fg-2` `border-line-1` `text-accent` `bg-ok-soft` 等 utility 可用
+ * 同时保留直接 var(--bg-1) 形式（设计稿组件可零改动复用）
+ */
+@theme inline {
+  --color-bg-0: var(--bg-0);
+  --color-bg-1: var(--bg-1);
+  --color-bg-2: var(--bg-2);
+  --color-bg-3: var(--bg-3);
+  --color-bg-inset: var(--bg-inset);
+
+  --color-line-1: var(--line-1);
+  --color-line-2: var(--line-2);
+  --color-line-focus: var(--line-focus);
+
+  --color-fg-1: var(--fg-1);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-fg-4: var(--fg-4);
+
+  --color-accent: var(--accent);
+  --color-accent-hi: var(--accent-hi);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+
+  --color-cyan: var(--cyan);
+  --color-cyan-soft: var(--cyan-soft);
+
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-err: var(--err);
+  --color-err-soft: var(--err-soft);
+  --color-idle: var(--idle);
+  --color-idle-soft: var(--idle-soft);
+
+  --radius-sm: var(--radius-sm);
+  --radius: var(--radius);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+}
+
+/* Base reset + 全局排版 */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg-0);
+  color: var(--fg-1);
+  font-family: var(--font-ui, "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: 13px;
+  line-height: 1.45;
+  font-feature-settings: "cv11", "ss01", "ss03";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: var(--accent-soft); color: var(--fg-1); }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+/* mono 字体 + tabular nums — 给代码 / id / 数字 / 日志 */
+.mono { font-family: var(--font-mono, "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace); font-feature-settings: "zero", "ss01"; }
+.num  { font-family: var(--font-mono, "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace); font-variant-numeric: tabular-nums; }
+
+/* 自定义滚动条 — 暗色调子 */
+.scroll-y { overflow-y: auto; }
+.scroll-y::-webkit-scrollbar { width: 10px; height: 10px; }
+.scroll-y::-webkit-scrollbar-track { background: transparent; }
+.scroll-y::-webkit-scrollbar-thumb {
+  background: var(--line-1);
+  border-radius: 999px;
+  border: 2px solid var(--bg-0);
+}
+.scroll-y::-webkit-scrollbar-thumb:hover { background: var(--line-2); }
