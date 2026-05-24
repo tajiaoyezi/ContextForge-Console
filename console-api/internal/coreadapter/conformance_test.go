@@ -241,10 +241,11 @@ func runConformance(t *testing.T, adapter coreadapter.CoreAdapter, opts conformO
 		if opts.SkipCtxPropagation {
 			t.Skip("Mock 同步函数不感知 ctx — HTTPAdapter 跑此子测")
 		}
-		// 1 microsecond timeout 几乎肯定超时
-		timedout, cancel := context.WithTimeout(ctx, 1*time.Microsecond)
+		// timeout 5ms + sleep 20ms 给 deadline 4x 缓冲，避免 CI runner 调度抖动
+		// 曾在 master push run 4e79231 flake — 1µs/2µs 不足以穿透 go runtime 抖动
+		timedout, cancel := context.WithTimeout(ctx, 5*time.Millisecond)
 		defer cancel()
-		time.Sleep(2 * time.Microsecond) // 确保 deadline 已过
+		time.Sleep(20 * time.Millisecond)
 		_, err := adapter.GetWorkspace(timedout, "ws-mock-1")
 		if err == nil {
 			t.Fatalf("已 timeout ctx 应返 error，实际 nil")
