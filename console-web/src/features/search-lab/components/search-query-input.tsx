@@ -1,9 +1,12 @@
-// task-4.1 §5.3 <SearchQueryInput>：query textarea + retrieval_method radio +
-// top_k slider + workspace_id input + agent_scope optional input。
-//
-// 字段 mapping by RHF register；form 校验由父 <SearchLabPage> 的 zodResolver 拦截。
+// task-4.1 §5.3 <SearchQueryInput>：query textarea + retrieval_method + top_k + workspace_id + agent_scope。
+// v1.0 redesign (PR #69): 视觉重做用 design tokens；label / input id / submit button text 保不变保 TEST-4.1.1 / 4.1.1d 契约。
+"use client";
+
 import type { UseFormRegister, FieldErrors } from "react-hook-form";
+import { Zap } from "lucide-react";
 import type { SearchRequest } from "@/lib/api/search";
+import { Button } from "@/components/ui/button";
+import { Input, Textarea } from "@/components/ui/input";
 
 export interface SearchQueryInputProps {
   register: UseFormRegister<SearchRequest>;
@@ -12,99 +15,138 @@ export interface SearchQueryInputProps {
   isLoading: boolean;
 }
 
-export function SearchQueryInput({ register, errors, onSubmit, isLoading }: SearchQueryInputProps) {
+const METHODS = ["vector", "keyword", "hybrid"] as const;
+
+export function SearchQueryInput({
+  register,
+  errors,
+  onSubmit,
+  isLoading,
+}: SearchQueryInputProps) {
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
         onSubmit();
       }}
-      className="space-y-3 rounded-lg border border-gray-200 bg-white p-4"
+      onKeyDown={(e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") onSubmit();
+      }}
+      className="flex flex-col gap-3"
       data-testid="search-query-input"
     >
       <div>
-        <label htmlFor="query" className="block text-xs font-medium text-gray-700">
+        <label
+          htmlFor="query"
+          className="mb-1 flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
+        >
           Query
+          <span className="mono text-[10px] normal-case tracking-normal text-[var(--fg-4)]">
+            · ⌘↩ to run
+          </span>
         </label>
-        <textarea
+        <Textarea
           id="query"
-          rows={3}
-          className="mt-1 w-full rounded border border-gray-300 px-2 py-1 font-mono text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+          rows={4}
+          className="mono"
           placeholder="为什么 XXX 搜不到 / 或检索关键词"
           {...register("query")}
         />
         {errors.query ? (
-          <p className="mt-1 text-xs text-red-600" role="alert">
+          <p className="mt-1 text-[11px] text-[var(--err)]" role="alert">
             {errors.query.message}
           </p>
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label htmlFor="workspace_id" className="block text-xs font-medium text-gray-700">
-            Workspace ID
-          </label>
-          <input
-            id="workspace_id"
-            type="text"
-            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
-            placeholder="ws-mock-1"
-            {...register("workspace_id")}
-          />
-          {errors.workspace_id ? (
-            <p className="mt-1 text-xs text-red-600">{errors.workspace_id.message}</p>
-          ) : null}
-        </div>
-        <div>
-          <label htmlFor="agent_scope" className="block text-xs font-medium text-gray-700">
-            Agent Scope (可选)
-          </label>
-          <input
-            id="agent_scope"
-            type="text"
-            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
-            placeholder="agent-id / session / project / global"
-            {...register("agent_scope")}
-          />
-        </div>
-      </div>
-
       <fieldset>
-        <legend className="block text-xs font-medium text-gray-700">Retrieval Method</legend>
-        <div className="mt-1 flex gap-4">
-          {(["vector", "keyword", "hybrid"] as const).map((m) => (
-            <label key={m} className="inline-flex items-center gap-1.5 text-sm">
-              <input type="radio" value={m} {...register("retrieval_method")} />
-              <span>{m}</span>
+        <legend className="mb-1 text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]">
+          Retrieval Method
+        </legend>
+        <div className="flex rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-2)] p-0.5">
+          {METHODS.map((m) => (
+            <label
+              key={m}
+              className="relative flex flex-1 cursor-pointer items-center justify-center"
+            >
+              <input
+                type="radio"
+                value={m}
+                {...register("retrieval_method")}
+                className="peer sr-only"
+              />
+              <span className="w-full rounded-[var(--radius-sm)] py-1 text-center text-[12px] capitalize text-[var(--fg-3)] peer-checked:border peer-checked:border-[var(--line-1)] peer-checked:bg-[var(--bg-1)] peer-checked:text-[var(--fg-1)]">
+                {m}
+              </span>
             </label>
           ))}
         </div>
       </fieldset>
 
+      <div className="grid grid-cols-2 gap-2.5">
+        <div>
+          <label
+            htmlFor="top_k"
+            className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
+          >
+            top_k
+          </label>
+          <Input
+            id="top_k"
+            type="number"
+            min={1}
+            max={50}
+            step={1}
+            className="mono"
+            {...register("top_k", { valueAsNumber: true })}
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="workspace_id"
+            className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
+          >
+            Workspace
+          </label>
+          <Input
+            id="workspace_id"
+            className="mono"
+            placeholder="ws-mock-1"
+            {...register("workspace_id")}
+          />
+          {errors.workspace_id ? (
+            <p className="mt-1 text-[11px] text-[var(--err)]">
+              {errors.workspace_id.message}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
       <div>
-        <label htmlFor="top_k" className="block text-xs font-medium text-gray-700">
-          Top K: between 1 and 50
+        <label
+          htmlFor="agent_scope"
+          className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
+        >
+          Agent Scope <span className="text-[var(--fg-4)] normal-case">(可选)</span>
         </label>
-        <input
-          id="top_k"
-          type="number"
-          min={1}
-          max={50}
-          step={1}
-          className="mt-1 w-24 rounded border border-gray-300 px-2 py-1 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
-          {...register("top_k", { valueAsNumber: true })}
+        <Input
+          id="agent_scope"
+          className="mono"
+          placeholder="agent-id / session / project / global"
+          {...register("agent_scope")}
         />
       </div>
 
-      <button
+      <Button
         type="submit"
+        variant="primary"
         disabled={isLoading}
-        className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300"
         data-testid="search-submit"
+        className="mt-1"
       >
+        <Zap size={13} />
         {isLoading ? "搜索中..." : "搜索"}
-      </button>
+      </Button>
     </form>
   );
 }
