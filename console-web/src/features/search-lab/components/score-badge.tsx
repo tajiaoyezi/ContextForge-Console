@@ -6,13 +6,13 @@ export interface ScoreBadgeProps {
 export function ScoreBadge({ score }: ScoreBadgeProps) {
   const cls =
     score >= 0.8
-      ? "bg-green-100 text-green-800 border-green-300"
+      ? "bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]"
       : score >= 0.5
-        ? "bg-yellow-100 text-yellow-800 border-yellow-300"
-        : "bg-gray-100 text-gray-700 border-gray-300";
+        ? "bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]"
+        : "bg-[var(--bg-2)] text-[var(--fg-3)] border-[var(--line-1)]";
   return (
     <span
-      className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium ${cls}`}
+      className={`mono inline-flex items-center rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium ${cls}`}
       data-testid="score-badge"
     >
       {score.toFixed(3)}

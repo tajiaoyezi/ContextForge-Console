@@ -18,13 +18,13 @@ export function TraceTimeline({ title, steps, extra }: TraceTimelineProps) {
   const [showAll, setShowAll] = useState(false);
   const visible = showAll ? steps : steps.slice(0, INITIAL_VISIBLE);
   return (
-    <section className="space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3" data-testid="trace-timeline">
+    <section className="space-y-2 rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] p-3" data-testid="trace-timeline">
       <header className="flex items-center justify-between">
-        <h3 className="text-sm font-medium text-gray-900">{title}</h3>
+        <h3 className="text-[12px] font-medium text-[var(--fg-1)]">{title}</h3>
         {extra ? (
-          <div className="flex gap-2 text-xs">
+          <div className="flex gap-2 text-[11px]">
             {Object.entries(extra).map(([k, v]) => (
-              <span key={k} className="rounded bg-gray-200 px-2 py-0.5 font-mono text-gray-700">
+              <span key={k} className="mono rounded-[var(--radius-sm)] border border-[var(--line-1)] bg-[var(--bg-2)] px-2 py-0.5 text-[var(--fg-3)]">
                 {k}: {v}
               </span>
             ))}
@@ -32,11 +32,11 @@ export function TraceTimeline({ title, steps, extra }: TraceTimelineProps) {
         ) : null}
       </header>
       {steps.length === 0 ? (
-        <p className="text-xs italic text-gray-500" data-testid="trace-timeline-empty">
+        <p className="text-[11px] italic text-[var(--fg-4)]" data-testid="trace-timeline-empty">
           核心未提供（无数据）
         </p>
       ) : (
-        <ol className="space-y-1">
+        <ol className="flex flex-col gap-1">
           {visible.map((s, i) => (
             <li key={i}>
               <TraceStepCard step={s} index={i} />
@@ -48,7 +48,7 @@ export function TraceTimeline({ title, steps, extra }: TraceTimelineProps) {
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="text-xs text-blue-600 underline"
+          className="text-[11px] text-[var(--accent)] hover:text-[var(--accent-hi)]"
         >
           显示更多（{steps.length - INITIAL_VISIBLE} 条）
         </button>

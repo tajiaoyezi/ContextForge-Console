@@ -6,7 +6,7 @@ import EvalCompareView from "@/features/eval/eval-compare-view";
 // 否则 `next build` 静态导出阶段会抛 CSR bailout 错误（见 nextjs.org/docs/messages/missing-suspense-with-csr-bailout）。
 export default function Page() {
   return (
-    <Suspense fallback={<p className="p-6 text-sm text-gray-600">加载中...</p>}>
+    <Suspense fallback={<p className="p-6 text-[12px] text-[var(--fg-3)]">加载中...</p>}>
       <EvalCompareView />
     </Suspense>
   );

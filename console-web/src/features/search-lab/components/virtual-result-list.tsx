@@ -34,7 +34,7 @@ export function VirtualResultList({ results, previewEnabled: _previewEnabled }: 
   return (
     <div
       ref={parentRef}
-      className="h-[600px] overflow-auto rounded border border-gray-200 bg-white"
+      className="h-[600px] overflow-auto rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]"
       data-testid="virtual-result-list"
     >
       <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative", width: "100%" }}>

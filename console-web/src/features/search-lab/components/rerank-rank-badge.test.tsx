@@ -7,11 +7,11 @@ describe("TEST-4.2.2: RerankRankBadge (AC2)", () => {
   it("after < before → 提升（绿 ↑）", () => {
     render(<RerankRankBadge before={5} after={1} />);
     const badge = screen.getByTestId("rerank-rank-badge");
-    // 含 before / after 数字 + ↑ 箭头（提升方向）
+    // 含 before / after 数字 + ↑ 箭头（提升方向；reskin 2026-05-24: green→--ok）
     expect(badge.textContent).toContain("5");
     expect(badge.textContent).toContain("1");
     expect(badge.textContent).toContain("↑");
-    expect(badge.className).toMatch(/green/);
+    expect(badge.className).toMatch(/--ok|green/);
   });
 
   it("after > before → 降权（红 ↓）", () => {
@@ -20,7 +20,7 @@ describe("TEST-4.2.2: RerankRankBadge (AC2)", () => {
     expect(badge.textContent).toContain("1");
     expect(badge.textContent).toContain("8");
     expect(badge.textContent).toContain("↓");
-    expect(badge.className).toMatch(/red/);
+    expect(badge.className).toMatch(/--err|red/);
   });
 
   it("after === before → 不变（灰 →）", () => {
@@ -28,7 +28,7 @@ describe("TEST-4.2.2: RerankRankBadge (AC2)", () => {
     const badge = screen.getByTestId("rerank-rank-badge");
     expect(badge.textContent).toContain("3");
     expect(badge.textContent).toContain("→");
-    expect(badge.className).toMatch(/gray/);
+    expect(badge.className).toMatch(/--bg|--fg|gray/);
   });
 
   it("before/after 任一 null → '-' 占位 (D5 / R7)", () => {

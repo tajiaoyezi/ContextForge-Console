@@ -17,7 +17,7 @@ export function SourceChunkPreview({ chunkText, lineStart, lineEnd }: SourceChun
   if (chunkText === "") {
     return (
       <div
-        className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+        className="rounded-[var(--radius-sm)] border border-[var(--warn)] bg-[var(--warn-soft)] px-3 py-2 text-[11px] text-[var(--fg-1)]"
         data-testid="preview-disabled-placeholder"
       >
         预览已禁用，开启请前往设置
@@ -28,13 +28,13 @@ export function SourceChunkPreview({ chunkText, lineStart, lineEnd }: SourceChun
   const lines = chunkText.split("\n");
   return (
     <pre
-      className="overflow-x-auto rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono leading-relaxed text-gray-900"
+      className="mono overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--line-1)] bg-[var(--bg-inset)] px-3 py-2 text-[11px] leading-relaxed text-[var(--fg-1)]"
       data-testid="chunk-preview"
       aria-label={`源代码块 第 ${lineStart}-${lineEnd} 行`}
     >
       {lines.map((line, i) => (
         <div key={i} className="flex">
-          <span className="mr-3 inline-block w-10 select-none text-right text-gray-400">
+          <span className="mr-3 inline-block w-10 select-none text-right text-[var(--fg-4)]">
             {lineStart + i}
           </span>
           <code>{line || " "}</code>

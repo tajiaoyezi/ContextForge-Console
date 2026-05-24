@@ -14,13 +14,13 @@ export interface MemoryListItemProps {
 function statusBadgeStyle(status: string): string {
   switch (status) {
     case "active":
-      return "bg-green-100 text-green-700";
+      return "bg-[var(--ok-soft)] text-[var(--ok)]";
     case "deprecated":
-      return "bg-amber-100 text-amber-700";
+      return "bg-[var(--warn-soft)] text-[var(--warn)]";
     case "soft_deleted":
-      return "bg-gray-200 text-gray-600";
+      return "bg-[var(--bg-3)] text-[var(--fg-4)]";
     default:
-      return "bg-gray-100 text-gray-700";
+      return "bg-[var(--bg-2)] text-[var(--fg-3)]";
   }
 }
 
@@ -35,20 +35,20 @@ function statusLabel(status: string): string {
 
 export function MemoryListItem({ memory }: MemoryListItemProps) {
   return (
-    <li data-testid="memory-list-item" className="flex items-center justify-between py-2 text-sm">
+    <li data-testid="memory-list-item" className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]">
       <Link
         href={`/memory/${encodeURIComponent(memory.memory_id)}`}
-        className="font-mono text-blue-700 hover:underline"
+        className="mono truncate text-[var(--accent)] hover:text-[var(--accent-hi)]"
       >
         {memory.memory_id}
       </Link>
-      <div className="flex items-center gap-3 text-xs text-gray-600">
-        <span className={`inline-block rounded px-2 py-0.5 ${statusBadgeStyle(memory.status)}`}>
+      <div className="flex shrink-0 items-center gap-3 text-[11px] text-[var(--fg-3)]">
+        <span className={`inline-block rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[10px] font-medium ${statusBadgeStyle(memory.status)}`}>
           {statusLabel(memory.status)}
         </span>
-        <span title="命中次数">命中：{memory.hit_count}</span>
-        <span title="来源类型">来源：{memory.source_type}</span>
-        <span title="最后更新">{new Date(memory.updated_at).toLocaleString()}</span>
+        <span className="mono" title="命中次数">命中：{memory.hit_count}</span>
+        <span className="mono" title="来源类型">来源：{memory.source_type}</span>
+        <span className="mono text-[var(--fg-4)]" title="最后更新">{new Date(memory.updated_at).toLocaleString()}</span>
       </div>
     </li>
   );

@@ -1,12 +1,13 @@
 // task-3.2 §5.3 — WorkspaceDetailPage：单 workspace 配置展示 + workspace 内
 // 文件 allow/deny glob 编辑 + 索引历史最近 N 条。
-//
 // 改 glob 视为破坏性（影响后续 IndexJob 索引范围）→ ConfirmDialog 双因子
 // 由 updateWorkspaceConfig 内 confirm:true 自动注入 X-Confirm/?confirm。
+// reskin 2026-05-24: dark + design tokens；保 data-testid + aria-label 契约。
 "use client";
 
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, X } from "lucide-react";
 import { getWorkspace, updateWorkspaceConfig } from "@/lib/api/workspace";
 import { listJobs } from "@/lib/api/jobs";
 import { ConfirmDialog } from "./components/confirm-dialog";
@@ -73,130 +74,102 @@ export default function WorkspaceDetailPage({ params }: WorkspaceDetailPageProps
     setDenylist(denylist.filter((_, i) => i !== idx));
   }
 
-  if (isLoading) return <div data-testid="workspace-detail-page">加载中…</div>;
-  if (!ws) return <div data-testid="workspace-detail-page">未找到工作区</div>;
+  if (isLoading)
+    return (
+      <div data-testid="workspace-detail-page" className="p-6 text-[12px] text-[var(--fg-3)]">
+        加载中…
+      </div>
+    );
+  if (!ws)
+    return (
+      <div data-testid="workspace-detail-page" className="p-6 text-[12px] text-[var(--fg-3)]">
+        未找到工作区
+      </div>
+    );
 
   return (
-    <div data-testid="workspace-detail-page" className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold">{ws.name}</h1>
-        <div className="text-sm text-gray-600">
-          <span className="font-mono">{ws.root_path}</span> · {ws.status}
+    <div data-testid="workspace-detail-page" className="-m-6 flex h-[calc(100vh-3rem)] flex-col">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
+        <div>
+          <h1 className="text-[15px] font-semibold leading-tight">{ws.name}</h1>
+          <div className="mono text-[11px] text-[var(--fg-3)]">
+            {ws.root_path} · {ws.status}
+          </div>
         </div>
       </header>
 
-      <section className="rounded border p-4">
-        <h2 className="mb-3 font-semibold">
-          工作区内文件索引规则（allow / deny glob）
-        </h2>
-        <p className="mb-3 text-xs text-gray-500">
-          决定索引任务索引哪些文件；与根路径注册前置约束（服务端 enforce）正交两概念
-        </p>
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <h3 className="mb-2 text-sm font-medium">允许 allow</h3>
-            <ul className="mb-2 space-y-1">
-              {allowlist.map((g, i) => (
-                <li key={`a-${i}-${g}`} className="flex items-center gap-2 text-sm">
-                  <span className="font-mono">{g}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeAllow(i)}
-                    className="text-xs text-red-500"
-                    aria-label={`remove-allow-${i}`}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="flex gap-1">
-              <input
-                value={newAllow}
-                onChange={(e) => setNewAllow(e.target.value)}
+      <div className="scroll-y flex-1 p-4">
+        <div className="mx-auto flex max-w-4xl flex-col gap-4">
+          <section className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
+            <header className="border-b border-[var(--line-1)] px-4 py-3">
+              <h2 className="text-[13px] font-medium">工作区内文件索引规则（allow / deny glob）</h2>
+              <p className="mt-0.5 text-[11px] text-[var(--fg-3)]">
+                决定索引任务索引哪些文件；与根路径注册前置约束（服务端 enforce）正交两概念
+              </p>
+            </header>
+            <div className="grid grid-cols-2 gap-4 p-4">
+              <GlobEditor
+                title="允许 allow"
+                items={allowlist}
+                newValue={newAllow}
+                onNewChange={setNewAllow}
+                onAdd={addAllow}
+                onRemove={removeAllow}
                 placeholder="**/*.go"
-                aria-label="new-allow-glob"
-                className="flex-1 rounded border px-2 py-1 text-sm"
+                inputAriaLabel="new-allow-glob"
+                removeAriaPrefix="remove-allow"
               />
-              <button
-                type="button"
-                onClick={addAllow}
-                className="rounded border px-2 text-sm hover:bg-gray-50"
-              >
-                添加
-              </button>
-            </div>
-          </div>
-          <div>
-            <h3 className="mb-2 text-sm font-medium">拒绝 deny</h3>
-            <ul className="mb-2 space-y-1">
-              {denylist.map((g, i) => (
-                <li key={`d-${i}-${g}`} className="flex items-center gap-2 text-sm">
-                  <span className="font-mono">{g}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeDeny(i)}
-                    className="text-xs text-red-500"
-                    aria-label={`remove-deny-${i}`}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="flex gap-1">
-              <input
-                value={newDeny}
-                onChange={(e) => setNewDeny(e.target.value)}
+              <GlobEditor
+                title="拒绝 deny"
+                items={denylist}
+                newValue={newDeny}
+                onNewChange={setNewDeny}
+                onAdd={addDeny}
+                onRemove={removeDeny}
                 placeholder="**/vendor/**"
-                aria-label="new-deny-glob"
-                className="flex-1 rounded border px-2 py-1 text-sm"
+                inputAriaLabel="new-deny-glob"
+                removeAriaPrefix="remove-deny"
               />
+            </div>
+            <div className="flex items-center gap-3 border-t border-[var(--line-1)] px-4 py-3">
               <button
                 type="button"
-                onClick={addDeny}
-                className="rounded border px-2 text-sm hover:bg-gray-50"
+                onClick={() => setConfirmOpen(true)}
+                disabled={updateMut.isPending}
+                className="rounded-[var(--radius)] bg-[var(--accent)] px-4 py-1.5 text-[12px] font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hi)] disabled:opacity-50"
               >
-                添加
+                保存
               </button>
+              {updateMut.isError && (
+                <p className="text-[11px] text-[var(--err)]">
+                  {(updateMut.error as Error).message}
+                </p>
+              )}
             </div>
-          </div>
-        </div>
-        <div className="mt-4">
-          <button
-            type="button"
-            onClick={() => setConfirmOpen(true)}
-            disabled={updateMut.isPending}
-            className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            保存
-          </button>
-          {updateMut.isError && (
-            <p className="mt-1 text-xs text-red-600">
-              {(updateMut.error as Error).message}
-            </p>
-          )}
-        </div>
-      </section>
+          </section>
 
-      <section className="rounded border p-4">
-        <h2 className="mb-3 font-semibold">最近索引任务</h2>
-        {jobs.length === 0 ? (
-          <p className="text-sm text-gray-500">暂无任务</p>
-        ) : (
-          <ul className="divide-y">
-            {jobs.map((j) => (
-              <li
-                key={j.job_id}
-                className="flex items-center justify-between py-2 text-sm"
-              >
-                <span className="font-mono">{j.job_id}</span>
-                <JobStatusBadge status={j.status} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          <section className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
+            <header className="border-b border-[var(--line-1)] px-4 py-3">
+              <h2 className="text-[13px] font-medium">最近索引任务</h2>
+            </header>
+            {jobs.length === 0 ? (
+              <p className="p-4 text-[12px] text-[var(--fg-3)]">暂无任务</p>
+            ) : (
+              <ul className="divide-y divide-[var(--line-1)]">
+                {jobs.map((j) => (
+                  <li
+                    key={j.job_id}
+                    className="flex items-center justify-between gap-3 px-4 py-2 text-[12px]"
+                  >
+                    <span className="mono text-[var(--fg-1)]">{j.job_id}</span>
+                    <JobStatusBadge status={j.status} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
 
       <ConfirmDialog
         open={confirmOpen}
@@ -205,6 +178,72 @@ export default function WorkspaceDetailPage({ params }: WorkspaceDetailPageProps
         onConfirm={() => updateMut.mutate()}
         onCancel={() => setConfirmOpen(false)}
       />
+    </div>
+  );
+}
+
+interface GlobEditorProps {
+  title: string;
+  items: string[];
+  newValue: string;
+  onNewChange: (v: string) => void;
+  onAdd: () => void;
+  onRemove: (idx: number) => void;
+  placeholder: string;
+  inputAriaLabel: string;
+  removeAriaPrefix: string;
+}
+
+function GlobEditor({
+  title,
+  items,
+  newValue,
+  onNewChange,
+  onAdd,
+  onRemove,
+  placeholder,
+  inputAriaLabel,
+  removeAriaPrefix,
+}: GlobEditorProps) {
+  return (
+    <div>
+      <h3 className="mb-2 text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]">
+        {title}
+      </h3>
+      <ul className="mb-2 flex flex-col gap-1">
+        {items.map((g, i) => (
+          <li
+            key={`${i}-${g}`}
+            className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--line-1)] bg-[var(--bg-2)] px-2 py-1 text-[12px]"
+          >
+            <span className="mono flex-1 truncate text-[var(--fg-1)]">{g}</span>
+            <button
+              type="button"
+              onClick={() => onRemove(i)}
+              className="text-[var(--err)] hover:opacity-70"
+              aria-label={`${removeAriaPrefix}-${i}`}
+            >
+              <X size={12} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex gap-1">
+        <input
+          value={newValue}
+          onChange={(e) => onNewChange(e.target.value)}
+          placeholder={placeholder}
+          aria-label={inputAriaLabel}
+          className="mono flex-1 rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-0)] px-2 py-1 text-[12px] text-[var(--fg-1)] placeholder:text-[var(--fg-4)] focus:border-[var(--line-focus)] focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={onAdd}
+          className="inline-flex items-center gap-1 rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-2)] px-2 text-[12px] text-[var(--fg-2)] hover:bg-[var(--bg-3)]"
+        >
+          <Plus size={12} /> 添加
+        </button>
+      </div>
     </div>
   );
 }

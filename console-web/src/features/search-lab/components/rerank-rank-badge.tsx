@@ -10,25 +10,25 @@ export function RerankRankBadge({ before, after }: RerankRankBadgeProps) {
   if (before === null || after === null) {
     return (
       <span
-        className="inline-flex items-center rounded border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs text-gray-500"
+        className="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--line-1)] bg-[var(--bg-2)] px-2 py-0.5 text-[11px] text-[var(--fg-4)]"
         data-testid="rerank-rank-badge"
       >
         - (无重排数据)
       </span>
     );
   }
-  let cls = "bg-gray-100 text-gray-700 border-gray-300"; // 相等
+  let cls = "bg-[var(--bg-2)] text-[var(--fg-3)] border-[var(--line-1)]"; // 相等
   let arrow = "→";
   if (after < before) {
-    cls = "bg-green-100 text-green-800 border-green-300"; // 提升
+    cls = "bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]"; // 提升
     arrow = "↑";
   } else if (after > before) {
-    cls = "bg-red-100 text-red-800 border-red-300"; // 降权
+    cls = "bg-[var(--err-soft)] text-[var(--err)] border-[var(--err)]"; // 降权
     arrow = "↓";
   }
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium ${cls}`}
+      className={`mono inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 text-[11px] font-medium ${cls}`}
       data-testid="rerank-rank-badge"
     >
       <span>{before}</span>

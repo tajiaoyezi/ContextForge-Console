@@ -9,7 +9,7 @@ export function FailedQueryList({ cases }: FailedQueryListProps) {
   const failed = cases.filter((c) => !c.passed);
   if (failed.length === 0) {
     return (
-      <p className="text-xs italic text-gray-500" data-testid="failed-query-empty">
+      <p className="text-[11px] italic text-[var(--fg-4)]" data-testid="failed-query-empty">
         无失败用例（全部通过）
       </p>
     );
@@ -22,11 +22,11 @@ export function FailedQueryList({ cases }: FailedQueryListProps) {
     return true;
   });
   return (
-    <ul className="space-y-1 text-xs" data-testid="failed-query-list">
+    <ul className="flex flex-col gap-1 text-[12px]" data-testid="failed-query-list">
       {unique.map((c) => (
         <li
           key={c.case_id}
-          className="rounded border border-red-200 bg-red-50 px-3 py-1 font-mono text-red-800"
+          className="mono rounded-[var(--radius-sm)] border border-[var(--err)] bg-[var(--err-soft)] px-3 py-1 text-[var(--fg-1)]"
         >
           {c.query}
         </li>

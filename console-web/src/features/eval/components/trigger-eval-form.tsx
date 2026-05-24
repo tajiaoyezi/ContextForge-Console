@@ -26,33 +26,33 @@ export function TriggerEvalForm({ onSubmit, isPending }: TriggerEvalFormProps) {
   return (
     <form
       onSubmit={handleSubmit((v) => onSubmit(v))}
-      className="space-y-3 rounded-lg border border-gray-200 bg-white p-4"
+      className="space-y-3 rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] p-3.5"
       data-testid="trigger-eval-form"
     >
-      <h2 className="text-sm font-medium">触发评测运行</h2>
+      <h2 className="text-[12px] font-medium text-[var(--fg-1)]">触发评测运行</h2>
       <div>
-        <label htmlFor="ws" className="block text-xs font-medium text-gray-700">
+        <label htmlFor="ws" className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]">
           工作区 ID
         </label>
         <input
           id="ws"
           type="text"
-          className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-sm"
+          className="mono mt-1 w-full rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-0)] px-2 py-1 text-[12px] text-[var(--fg-1)] placeholder:text-[var(--fg-4)] focus:border-[var(--line-focus)] focus:outline-none"
           placeholder="ws-mock-1"
           {...register("workspace_id")}
         />
         {errors.workspace_id ? (
-          <p className="mt-1 text-xs text-red-600">{errors.workspace_id.message}</p>
+          <p className="mt-1 text-[11px] text-[var(--err)]">{errors.workspace_id.message}</p>
         ) : null}
       </div>
       <div>
-        <label htmlFor="dataset" className="block text-xs font-medium text-gray-700">
+        <label htmlFor="dataset" className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]">
           数据集引用（可选）
         </label>
         <input
           id="dataset"
           type="text"
-          className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-sm"
+          className="mono mt-1 w-full rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-0)] px-2 py-1 text-[12px] text-[var(--fg-1)] placeholder:text-[var(--fg-4)] focus:border-[var(--line-focus)] focus:outline-none"
           placeholder="suite-smoke / 留空"
           {...register("dataset_ref")}
         />
@@ -60,7 +60,7 @@ export function TriggerEvalForm({ onSubmit, isPending }: TriggerEvalFormProps) {
       <button
         type="submit"
         disabled={isPending}
-        className="rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:bg-blue-300"
+        className="w-full rounded-[var(--radius)] bg-[var(--accent)] px-3 py-1.5 text-[12px] font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hi)] disabled:opacity-50"
         data-testid="trigger-eval-submit"
       >
         {isPending ? "提交中..." : "触发"}

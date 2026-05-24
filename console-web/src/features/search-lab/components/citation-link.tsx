@@ -10,7 +10,7 @@ export function CitationLink({ citation }: CitationLinkProps) {
   return (
     <a
       href={`#${citation.chunk_id}`}
-      className="inline-flex items-center gap-1 text-xs text-blue-700 underline hover:text-blue-900"
+      className="mono inline-flex items-center gap-1 text-[11px] text-[var(--accent)] underline-offset-2 hover:text-[var(--accent-hi)] hover:underline"
       data-testid="citation-link"
     >
       <span>{citation.source_file_path}</span>
@@ -18,7 +18,7 @@ export function CitationLink({ citation }: CitationLinkProps) {
       <span>
         {citation.line_start}-{citation.line_end}
       </span>
-      <span className="ml-1 text-gray-500">(置信度 {citation.confidence.toFixed(2)})</span>
+      <span className="ml-1 text-[var(--fg-4)]">(置信度 {citation.confidence.toFixed(2)})</span>
     </a>
   );
 }
