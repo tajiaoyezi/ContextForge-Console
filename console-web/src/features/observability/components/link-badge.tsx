@@ -5,12 +5,13 @@ export interface LinkBadgeProps {
   chain: ChainKey | string;
 }
 
+// 5 chain 色编 - 直接用 oklch 半透明色块，保留 chain 间识别度
 const CHAIN_COLORS: Record<string, string> = {
-  jobs: "bg-blue-100 text-blue-800 border-blue-300",
-  search: "bg-green-100 text-green-800 border-green-300",
-  memory: "bg-purple-100 text-purple-800 border-purple-300",
-  eval: "bg-orange-100 text-orange-800 border-orange-300",
-  agent: "bg-red-100 text-red-800 border-red-300",
+  jobs: "bg-[var(--accent-soft)] text-[var(--accent-hi)] border-[var(--accent)]",
+  search: "bg-[var(--ok-soft)] text-[var(--ok)] border-[var(--ok)]",
+  memory: "bg-[oklch(0.32_0.10_290_/0.35)] text-[oklch(0.78_0.16_290)] border-[oklch(0.55_0.18_290_/0.55)]",
+  eval: "bg-[var(--warn-soft)] text-[var(--warn)] border-[var(--warn)]",
+  agent: "bg-[var(--err-soft)] text-[var(--err)] border-[var(--err)]",
 };
 
 const CHAIN_LABEL: Record<string, string> = {
@@ -22,7 +23,7 @@ const CHAIN_LABEL: Record<string, string> = {
 };
 
 export function LinkBadge({ chain }: LinkBadgeProps) {
-  const cls = CHAIN_COLORS[chain] ?? "bg-gray-100 text-gray-700 border-gray-300";
+  const cls = CHAIN_COLORS[chain] ?? "bg-[var(--bg-2)] text-[var(--fg-3)] border-[var(--line-1)]";
   const label = CHAIN_LABEL[chain] ?? chain;
   return (
     <span

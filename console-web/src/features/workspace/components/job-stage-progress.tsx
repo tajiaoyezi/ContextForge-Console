@@ -21,15 +21,15 @@ export function JobStageProgress({ stage, processed, total }: JobStageProgressPr
   const label = STAGE_LABEL[rawLabel.toLowerCase()] ?? rawLabel;
   return (
     <div data-testid="job-stage-progress" className="space-y-1">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-medium">{label}</span>
-        <span className="text-gray-600">
+      <div className="flex items-center justify-between text-[12px]">
+        <span className="font-medium text-[var(--fg-1)]">{label}</span>
+        <span className="num text-[var(--fg-3)]">
           {processed}/{total} 文件
         </span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded bg-gray-200">
+      <div className="h-1.5 w-full overflow-hidden rounded-[var(--radius-sm)] bg-[var(--bg-3)]">
         <div
-          className="h-full bg-blue-500 transition-all"
+          className="h-full bg-[var(--accent)] transition-all"
           style={{ width: `${pct}%` }}
           aria-label="进度"
         />

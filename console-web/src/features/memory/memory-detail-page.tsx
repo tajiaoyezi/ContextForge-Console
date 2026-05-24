@@ -6,11 +6,13 @@
 // D5 安全语义：deprecate / soft-delete mutation 经 lib/api/memory.ts 自动注入
 // X-Confirm + ?confirm=true 双因子（task-2.1 ConfirmMiddleware 412 if missing）；
 // pin 非破坏性不触发 ConfirmDialog 也不注入双因子。
+// reskin 2026-05-24: dark + design tokens；保 data-testid + button text 契约。
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Pin, ArchiveX, Trash2 } from "lucide-react";
 import {
   getMemory,
   pinMemory,
@@ -57,79 +59,102 @@ export default function MemoryDetailPage({ params }: MemoryDetailPageProps) {
     },
   });
 
-  if (isLoading) return <div data-testid="memory-detail-page">加载中…</div>;
+  if (isLoading)
+    return (
+      <div data-testid="memory-detail-page" className="p-6 text-[12px] text-[var(--fg-3)]">
+        加载中…
+      </div>
+    );
   if (error)
     return (
-      <div data-testid="memory-detail-page" className="text-sm text-red-600">
+      <div data-testid="memory-detail-page" className="p-6 text-[12px] text-[var(--err)]">
         加载失败：{(error as Error).message}
       </div>
     );
   if (!mem)
-    return <div data-testid="memory-detail-page">未找到记忆条目</div>;
+    return (
+      <div data-testid="memory-detail-page" className="p-6 text-[12px] text-[var(--fg-3)]">
+        未找到记忆条目
+      </div>
+    );
 
   return (
-    <div data-testid="memory-detail-page" className="space-y-6">
-      <header className="flex items-center justify-between">
+    <div data-testid="memory-detail-page" className="-m-6 flex h-[calc(100vh-3rem)] flex-col">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
         <div>
-          <h1 className="font-mono text-2xl font-bold">{mem.memory_id}</h1>
-          <div className="mt-1 text-sm text-gray-600">
-            <span className="font-mono">{mem.agent_scope}</span> · 状态：{" "}
-            <span className="font-semibold">{mem.status}</span> · 命中：{mem.hit_count}
+          <h1 className="mono text-[14px] font-semibold leading-tight text-[var(--fg-1)]">
+            {mem.memory_id}
+          </h1>
+          <div className="mt-0.5 text-[11px] text-[var(--fg-3)]">
+            <span className="mono">{mem.agent_scope}</span> · 状态：
+            <span className="font-medium text-[var(--fg-2)]">{mem.status}</span> · 命中：
+            <span className="num text-[var(--fg-2)]">{mem.hit_count}</span>
           </div>
         </div>
-        <Link href="/memory" className="text-sm text-blue-700 hover:underline">
-          ← 返回列表
+        <Link
+          href="/memory"
+          className="inline-flex items-center gap-1 text-[12px] text-[var(--accent)] hover:text-[var(--accent-hi)]"
+        >
+          <ArrowLeft size={12} /> 返回列表
         </Link>
       </header>
 
-      <section>
-        <h2 className="mb-2 font-semibold">来源</h2>
-        <MemorySourcePreview memory={mem} />
-      </section>
+      <div className="scroll-y flex-1 p-4">
+        <div className="mx-auto flex max-w-4xl flex-col gap-4">
+          <section className="flex flex-col gap-2">
+            <h2 className="text-[12px] font-medium text-[var(--fg-2)]">来源</h2>
+            <MemorySourcePreview memory={mem} />
+          </section>
 
-      <section className="rounded border p-4">
-        <h2 className="mb-3 font-semibold">治理操作</h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            data-testid="memory-pin-btn"
-            onClick={() => pinMut.mutate()}
-            disabled={pinMut.isPending}
-            className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {pinMut.isPending ? "置顶中…" : "置顶"}
-          </button>
-          <button
-            type="button"
-            data-testid="memory-deprecate-btn"
-            onClick={() => setConfirmKind("deprecate")}
-            className="rounded bg-amber-600 px-4 py-1.5 text-sm text-white hover:bg-amber-700"
-          >
-            弃用
-          </button>
-          <button
-            type="button"
-            data-testid="memory-soft-delete-btn"
-            onClick={() => setConfirmKind("soft-delete")}
-            className="rounded bg-red-600 px-4 py-1.5 text-sm text-white hover:bg-red-700"
-          >
-            软删除
-          </button>
-          {pinMut.isError && (
-            <p className="text-xs text-red-600">{(pinMut.error as Error).message}</p>
-          )}
-          {deprecateMut.isError && (
-            <p className="text-xs text-red-600">{(deprecateMut.error as Error).message}</p>
-          )}
-          {softDeleteMut.isError && (
-            <p className="text-xs text-red-600">{(softDeleteMut.error as Error).message}</p>
-          )}
+          <section className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
+            <header className="border-b border-[var(--line-1)] px-4 py-3">
+              <h2 className="text-[13px] font-medium">治理操作</h2>
+            </header>
+            <div className="flex flex-col gap-3 p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="memory-pin-btn"
+                  onClick={() => pinMut.mutate()}
+                  disabled={pinMut.isPending}
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--accent)] px-3 py-1.5 text-[12px] font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hi)] disabled:opacity-50"
+                >
+                  <Pin size={12} /> {pinMut.isPending ? "置顶中…" : "置顶"}
+                </button>
+                <button
+                  type="button"
+                  data-testid="memory-deprecate-btn"
+                  onClick={() => setConfirmKind("deprecate")}
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--warn)] px-3 py-1.5 text-[12px] font-medium text-[var(--bg-0)] transition-colors hover:opacity-90"
+                >
+                  <ArchiveX size={12} /> 弃用
+                </button>
+                <button
+                  type="button"
+                  data-testid="memory-soft-delete-btn"
+                  onClick={() => setConfirmKind("soft-delete")}
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[var(--err)] px-3 py-1.5 text-[12px] font-medium text-[var(--fg-1)] transition-colors hover:opacity-90"
+                >
+                  <Trash2 size={12} /> 软删除
+                </button>
+              </div>
+              {pinMut.isError && (
+                <p className="text-[11px] text-[var(--err)]">{(pinMut.error as Error).message}</p>
+              )}
+              {deprecateMut.isError && (
+                <p className="text-[11px] text-[var(--err)]">{(deprecateMut.error as Error).message}</p>
+              )}
+              {softDeleteMut.isError && (
+                <p className="text-[11px] text-[var(--err)]">{(softDeleteMut.error as Error).message}</p>
+              )}
+              <p className="text-[11px] text-[var(--fg-4)]">
+                弃用 / 软删除为破坏性操作，提交需双因子确认（X-Confirm + ?confirm=true 由
+                lib/api 自动注入）；置顶非破坏性，无需确认。硬删除 v1.0 不支持。
+              </p>
+            </div>
+          </section>
         </div>
-        <p className="mt-3 text-xs text-gray-500">
-          弃用 / 软删除为破坏性操作，提交需双因子确认（X-Confirm + ?confirm=true 由
-          lib/api 自动注入）；置顶非破坏性，无需确认。硬删除 v1.0 不支持。
-        </p>
-      </section>
+      </div>
 
       <ConfirmDialog
         open={confirmKind === "deprecate"}

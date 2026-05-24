@@ -12,13 +12,13 @@ export interface OperationHistoryListProps {
 function opTypeStyle(opType: string): string {
   switch (opType) {
     case "pin":
-      return "bg-blue-100 text-blue-700";
+      return "bg-[var(--accent-soft)] text-[var(--accent-hi)]";
     case "deprecate":
-      return "bg-amber-100 text-amber-700";
+      return "bg-[var(--warn-soft)] text-[var(--warn)]";
     case "soft_delete":
-      return "bg-red-100 text-red-700";
+      return "bg-[var(--err-soft)] text-[var(--err)]";
     default:
-      return "bg-gray-100 text-gray-700";
+      return "bg-[var(--bg-2)] text-[var(--fg-3)]";
   }
 }
 
@@ -34,35 +34,35 @@ function opTypeLabel(opType: string): string {
 export function OperationHistoryList({ records }: OperationHistoryListProps) {
   if (!records || records.length === 0) {
     return (
-      <div data-testid="operation-history-empty" className="text-sm text-gray-500">
+      <div data-testid="operation-history-empty" className="text-[12px] text-[var(--fg-3)]">
         暂无操作历史
       </div>
     );
   }
   return (
-    <ul data-testid="operation-history-list" className="divide-y">
+    <ul data-testid="operation-history-list" className="flex flex-col divide-y divide-[var(--line-1)] rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
       {records.map((r) => (
         <li
           key={r.id}
           data-testid="operation-history-item"
-          className="flex items-center justify-between py-2 text-sm"
+          className="flex items-center justify-between gap-2 px-3 py-2 text-[12px]"
         >
           <div className="flex items-center gap-2">
-            <span className={`inline-block rounded px-2 py-0.5 text-xs ${opTypeStyle(r.op_type)}`}>
+            <span className={`inline-block rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[10px] font-medium ${opTypeStyle(r.op_type)}`}>
               {opTypeLabel(r.op_type)}
             </span>
-            <span className="font-mono text-xs text-gray-600">{r.memory_id}</span>
-            <span className="text-xs text-gray-500">操作者：{r.actor}</span>
+            <span className="mono text-[11px] text-[var(--fg-2)]">{r.memory_id}</span>
+            <span className="text-[11px] text-[var(--fg-4)]">操作者：{r.actor}</span>
           </div>
-          <div className="flex items-center gap-2 text-xs text-gray-500">
+          <div className="flex shrink-0 items-center gap-2 text-[11px] text-[var(--fg-4)]">
             <span
               data-testid="schema-version-badge"
-              className="inline-block rounded bg-gray-100 px-1.5 py-0.5"
+              className="mono inline-block rounded-[var(--radius-sm)] border border-[var(--line-1)] bg-[var(--bg-2)] px-1.5 py-0.5 text-[10px]"
               title="schema_version (D3 ADR)"
             >
               schema {r.schema_version}
             </span>
-            <span>{new Date(r.created_at).toLocaleString()}</span>
+            <span className="mono">{new Date(r.created_at).toLocaleString()}</span>
           </div>
         </li>
       ))}

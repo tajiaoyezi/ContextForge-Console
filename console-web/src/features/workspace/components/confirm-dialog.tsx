@@ -16,21 +16,21 @@ export function ConfirmDialog({ open, title, body, onConfirm, onCancel }: Confir
   return (
     <div
       data-testid="confirm-dialog"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-md rounded bg-white p-6 shadow-xl"
+        className="w-full max-w-md rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] p-5 text-[var(--fg-1)] shadow-[var(--shadow-overlay)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-2 text-lg font-semibold">{title}</h3>
-        <p className="mb-4 text-sm text-gray-700">{body}</p>
+        <h3 className="mb-2 text-[14px] font-semibold text-[var(--fg-1)]">{title}</h3>
+        <p className="mb-4 text-[13px] text-[var(--fg-3)]">{body}</p>
         <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={onCancel}
             data-testid="confirm-dialog-cancel"
-            className="rounded border border-gray-300 px-4 py-1.5 text-sm hover:bg-gray-50"
+            className="rounded-[var(--radius)] border border-[var(--line-1)] bg-transparent px-4 py-1.5 text-[12px] text-[var(--fg-2)] hover:bg-[var(--bg-2)]"
           >
             取消
           </button>
@@ -38,7 +38,7 @@ export function ConfirmDialog({ open, title, body, onConfirm, onCancel }: Confir
             type="button"
             onClick={onConfirm}
             data-testid="confirm-dialog-confirm"
-            className="rounded bg-red-600 px-4 py-1.5 text-sm text-white hover:bg-red-700"
+            className="rounded-[var(--radius)] bg-[var(--err)] px-4 py-1.5 text-[12px] font-medium text-[var(--fg-1)] hover:opacity-90"
           >
             确认
           </button>

@@ -6,11 +6,11 @@ export interface JobStatusBadgeProps {
 }
 
 const STATUS_STYLE: Record<IndexJob["status"], string> = {
-  queued: "bg-gray-200 text-gray-800",
-  running: "bg-blue-200 text-blue-800",
-  succeeded: "bg-green-200 text-green-800",
-  failed: "bg-red-200 text-red-800",
-  cancelled: "bg-orange-200 text-orange-800",
+  queued: "bg-[var(--idle-soft)] text-[var(--fg-2)]",
+  running: "bg-[var(--accent-soft)] text-[var(--accent-hi)]",
+  succeeded: "bg-[var(--ok-soft)] text-[var(--ok)]",
+  failed: "bg-[var(--err-soft)] text-[var(--err)]",
+  cancelled: "bg-[var(--warn-soft)] text-[var(--warn)]",
 };
 
 const STATUS_LABEL: Record<IndexJob["status"], string> = {
@@ -22,7 +22,7 @@ const STATUS_LABEL: Record<IndexJob["status"], string> = {
 };
 
 export function JobStatusBadge({ status }: JobStatusBadgeProps) {
-  const cls = STATUS_STYLE[status] ?? "bg-gray-100 text-gray-600";
+  const cls = STATUS_STYLE[status] ?? "bg-[var(--bg-2)] text-[var(--fg-3)]";
   const label = STATUS_LABEL[status] ?? status;
   return (
     <span

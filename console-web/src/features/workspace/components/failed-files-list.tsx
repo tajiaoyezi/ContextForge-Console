@@ -15,23 +15,23 @@ export function FailedFilesList({ failedFiles, errorMessage }: FailedFilesListPr
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="text-sm font-medium text-red-700 hover:underline"
+        className="text-[12px] font-medium text-[var(--err)] hover:text-[var(--err)] hover:underline"
       >
         {failedFiles.length} 条失败 {open ? "▼" : "▶"}
       </button>
       {open && (
-        <div className="rounded border border-red-200 bg-red-50 p-3 text-sm">
+        <div className="rounded-[var(--radius-sm)] border border-[var(--err)] bg-[var(--err-soft)] p-3 text-[12px]">
           {failedFiles.length > 0 && (
             <ul className="mb-2 list-disc pl-5">
               {failedFiles.map((f) => (
-                <li key={f} className="font-mono text-xs">
+                <li key={f} className="mono text-[11px] text-[var(--fg-1)]">
                   {f}
                 </li>
               ))}
             </ul>
           )}
           {errorMessage && (
-            <pre className="whitespace-pre-wrap break-all text-xs text-red-800">{errorMessage}</pre>
+            <pre className="mono whitespace-pre-wrap break-all text-[11px] text-[var(--fg-1)]">{errorMessage}</pre>
           )}
         </div>
       )}

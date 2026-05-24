@@ -3,6 +3,7 @@
 // AC1: query / expanded_query 顶部并排 + candidate timeline + rerank timeline +
 //      scope filter + final context count。
 // AC4 R7: candidate / rerank steps 空时 <TraceTimeline> 显 "Core 未提供" 占位。
+// reskin 2026-05-24: dark + design tokens。
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
@@ -19,10 +20,10 @@ export default function RetrievalTracePage({ params }: RetrievalTracePageProps) 
     queryFn: () => getRetrievalTrace(params.query_id),
   });
 
-  if (isLoading) return <p className="p-6 text-sm text-gray-600">加载召回链路中...</p>;
+  if (isLoading) return <p className="p-6 text-[12px] text-[var(--fg-3)]">加载召回链路中...</p>;
   if (error || !data) {
     return (
-      <p className="m-6 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+      <p className="m-6 rounded-[var(--radius-md)] border border-[var(--err)] bg-[var(--err-soft)] p-3 text-[12px] text-[var(--fg-1)]">
         加载失败：{(error as Error | undefined)?.message ?? "链路不可用"}
       </p>
     );
@@ -35,44 +36,50 @@ export default function RetrievalTracePage({ params }: RetrievalTracePageProps) 
       : JSON.stringify(data.scope_filter_result);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-4 p-6" data-testid="retrieval-trace-page">
-      <header>
-        <h1 className="text-xl font-semibold">召回链路</h1>
-        <p className="text-xs text-gray-600">trace_id: {data.trace_id}</p>
+    <div data-testid="retrieval-trace-page" className="-m-6 flex h-[calc(100vh-3rem)] flex-col">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
+        <div>
+          <h1 className="text-[15px] font-semibold leading-tight">召回链路</h1>
+          <p className="mono text-[11px] text-[var(--fg-3)]">trace_id: {data.trace_id}</p>
+        </div>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 rounded-lg border border-gray-200 bg-white p-4 text-sm">
-        <div>
-          <h2 className="text-xs font-medium text-gray-700">查询</h2>
-          <p className="mt-1 font-mono text-gray-900">{data.query}</p>
+      <div className="scroll-y flex-1 p-4">
+        <div className="mx-auto flex max-w-5xl flex-col gap-3">
+          <section className="grid grid-cols-2 gap-3 rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] p-4 text-[12px]">
+            <div>
+              <h2 className="text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]">查询</h2>
+              <p className="mono mt-1 text-[var(--fg-1)]">{data.query}</p>
+            </div>
+            <div>
+              <h2 className="text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]">扩展查询</h2>
+              <p className="mono mt-1 text-[var(--fg-1)]">
+                {data.expanded_query ?? <span className="italic text-[var(--fg-4)]">未做查询扩展</span>}
+              </p>
+            </div>
+          </section>
+
+          <TraceTimeline
+            title="候选生成"
+            steps={data.candidate_generation_steps}
+            extra={{
+              lexical: data.lexical_candidates_count,
+              vector: data.vector_candidates_count,
+            }}
+          />
+
+          <TraceTimeline title="重排" steps={data.rerank_steps} />
+
+          <section className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] p-3 text-[12px]">
+            <h3 className="text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]">范围过滤</h3>
+            <p className="mono mt-1 text-[11px] text-[var(--fg-2)]">{scopeStr}</p>
+          </section>
+
+          <div className="inline-flex w-fit items-center rounded-[var(--radius)] border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-1 text-[12px] font-medium text-[var(--accent-hi)]">
+            最终上下文：{data.final_context_count}
+          </div>
         </div>
-        <div>
-          <h2 className="text-xs font-medium text-gray-700">扩展查询</h2>
-          <p className="mt-1 font-mono text-gray-900">
-            {data.expanded_query ?? <span className="italic text-gray-400">未做查询扩展</span>}
-          </p>
-        </div>
-      </section>
-
-      <TraceTimeline
-        title="候选生成"
-        steps={data.candidate_generation_steps}
-        extra={{
-          lexical: data.lexical_candidates_count,
-          vector: data.vector_candidates_count,
-        }}
-      />
-
-      <TraceTimeline title="重排" steps={data.rerank_steps} />
-
-      <section className="rounded-lg border border-gray-200 bg-white p-3 text-sm">
-        <h3 className="text-sm font-medium text-gray-900">范围过滤</h3>
-        <p className="mt-1 font-mono text-xs text-gray-700">{scopeStr}</p>
-      </section>
-
-      <div className="inline-flex items-center rounded bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
-        最终上下文：{data.final_context_count}
       </div>
-    </main>
+    </div>
   );
 }
