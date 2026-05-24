@@ -1,14 +1,19 @@
 // task-5.1 §3 — MemoryListPage：route /memory。
-// <MemoryScopeFilter> 选 agent_id + scope（默认 "session"）→ 列表渲染
-// <MemoryListItem>（badge / hit_count / source_type）→ 点 item 跳详情。
-// 默认 include_deleted=false（隐藏 soft_deleted）。
+// v1.0 redesign (PR #71): 220px scope sidebar + 主列表区 + design tokens；
+// 保 MemoryListItem / MemoryScopeFilter 子组件不动保 TEST-5.1.1-fe 契约（data-testid="memory-list-item" / "active" badge 文字 / GET ?agent_id=&scope= URL）。
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { RefreshCw, History } from "lucide-react";
+
 import { listMemory } from "@/lib/api/memory";
-import { MemoryScopeFilter, type MemoryScopeFilterValue } from "./components/memory-scope-filter";
+import { Button } from "@/components/ui/button";
+import {
+  MemoryScopeFilter,
+  type MemoryScopeFilterValue,
+} from "./components/memory-scope-filter";
 import { MemoryListItem } from "./components/memory-list-item";
 
 export default function MemoryListPage() {
@@ -19,7 +24,13 @@ export default function MemoryListPage() {
     include_deleted: false,
   });
 
-  const { data: memories, isLoading, error, refetch, isFetching } = useQuery({
+  const {
+    data: memories,
+    isLoading,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({
     queryKey: ["memory", filter],
     queryFn: () =>
       listMemory({
@@ -32,48 +43,80 @@ export default function MemoryListPage() {
   });
 
   return (
-    <div data-testid="memory-list-page" className="space-y-6">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Memory</h1>
-        <Link
-          href="/memory/ops-history"
-          className="text-sm text-blue-700 hover:underline"
-        >
-          查看 Operation History →
-        </Link>
+    <div
+      data-testid="memory-list-page"
+      className="-m-6 flex h-[calc(100vh-3rem)] flex-col"
+    >
+      {/* PageHead */}
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
+        <div>
+          <h1 className="text-[15px] font-semibold leading-tight">Memory Ops</h1>
+          <p className="text-[11px] text-[var(--fg-3)]">
+            按 agent scope 浏览 / pin / deprecate / soft-delete memory item
+          </p>
+        </div>
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/memory/ops-history">
+            <History size={13} /> Operation History
+          </Link>
+        </Button>
       </header>
 
-      <section className="rounded border p-4">
-        <h2 className="mb-3 font-semibold">按 agent scope 过滤</h2>
-        <MemoryScopeFilter value={filter} onChange={setFilter} />
-      </section>
+      {/* 220px scope sidebar + 1fr list */}
+      <div
+        className="grid min-h-0 flex-1 overflow-hidden"
+        style={{ gridTemplateColumns: "260px 1fr" }}
+      >
+        <aside className="scroll-y border-r border-[var(--line-1)] bg-[var(--bg-1)] p-3">
+          <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-4)]">
+            Agent Scope
+          </div>
+          <MemoryScopeFilter value={filter} onChange={setFilter} />
+        </aside>
 
-      <section className="rounded border p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Memory 列表</h2>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="text-xs text-gray-600 hover:underline disabled:opacity-50"
-          >
-            {isFetching ? "刷新中…" : "刷新"}
-          </button>
-        </div>
-        {isLoading ? (
-          <p className="text-sm text-gray-500">加载中…</p>
-        ) : error ? (
-          <p className="text-sm text-red-600">加载失败：{(error as Error).message}</p>
-        ) : memories && memories.length > 0 ? (
-          <ul className="divide-y">
-            {memories.map((m) => (
-              <MemoryListItem key={m.memory_id} memory={m} />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-gray-500">暂无 memory（按 agent scope 过滤后无结果）</p>
-        )}
-      </section>
+        <section className="scroll-y p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[12px] font-medium text-[var(--fg-2)]">
+              Memory 列表
+              {memories ? (
+                <span className="num ml-2 text-[var(--fg-4)]">
+                  · {memories.length}
+                </span>
+              ) : null}
+            </h2>
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => refetch()}
+              disabled={isFetching}
+            >
+              <RefreshCw size={11} className={isFetching ? "animate-spin" : ""} />
+              {isFetching ? "刷新中…" : "刷新"}
+            </Button>
+          </div>
+
+          {isLoading ? (
+            <p className="text-[12px] text-[var(--fg-3)]">加载中…</p>
+          ) : error ? (
+            <p
+              className="rounded-[var(--radius)] border border-[var(--err)] bg-[var(--err-soft)] p-3 text-[12px] text-[var(--fg-1)]"
+              role="alert"
+            >
+              加载失败：{(error as Error).message}
+            </p>
+          ) : memories && memories.length > 0 ? (
+            <ul className="flex flex-col divide-y divide-[var(--line-1)] rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
+              {memories.map((m) => (
+                <MemoryListItem key={m.memory_id} memory={m} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[12px] text-[var(--fg-3)]">
+              暂无 memory（按 agent scope 过滤后无结果）
+            </p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
