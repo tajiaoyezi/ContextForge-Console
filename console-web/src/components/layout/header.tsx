@@ -6,39 +6,44 @@ import { Search, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { subscribeSSE, type ObservabilityEvent } from "@/lib/api/sse";
 import { Breadcrumb } from "./breadcrumb";
+import { CommandPalette, useCmdKShortcut } from "./command-palette";
 import { HealthDot } from "./health-dot";
 import { ThemeToggle } from "./theme-toggle";
 
 export function Header() {
-  return (
-    <header
-      data-testid="header"
-      className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-0)] px-3.5"
-    >
-      <Breadcrumb />
+  const [cmdkOpen, setCmdkOpen] = useState(false);
+  useCmdKShortcut(setCmdkOpen);
 
-      <div className="flex items-center gap-2.5">
-        <CmdKTrigger />
-        <SsePill />
-        <ThemeToggle />
-        <Button variant="ghost" size="icon" aria-label="通知">
-          <Bell size={14} />
-        </Button>
-      </div>
-    </header>
+  return (
+    <>
+      <header
+        data-testid="header"
+        className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-0)] px-3.5"
+      >
+        <Breadcrumb />
+
+        <div className="flex items-center gap-2.5">
+          <CmdKTrigger onOpen={() => setCmdkOpen(true)} />
+          <SsePill />
+          <ThemeToggle />
+          <Button variant="ghost" size="icon" aria-label="通知">
+            <Bell size={14} />
+          </Button>
+        </div>
+      </header>
+      <CommandPalette open={cmdkOpen} onOpenChange={setCmdkOpen} />
+    </>
   );
 }
 
-/** ⌘K trigger — PR 2 stub button；CmdK dialog 完整实现留下游 PR */
-function CmdKTrigger() {
+/** ⌘K trigger button —— 点击打开 CommandPalette；⌘K 键盘亦触发（useCmdKShortcut）。 */
+function CmdKTrigger({ onOpen }: { onOpen: () => void }) {
   return (
     <button
       type="button"
       aria-label="打开命令面板"
       title="打开命令面板 (⌘K)"
-      onClick={() => {
-        /* CmdK PR */
-      }}
+      onClick={onOpen}
       className="flex h-7 w-64 items-center gap-2 rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-1)] px-2 text-[12px] text-[var(--fg-3)] transition-colors hover:border-[var(--line-2)] hover:text-[var(--fg-2)]"
     >
       <Search size={13} className="shrink-0" />
