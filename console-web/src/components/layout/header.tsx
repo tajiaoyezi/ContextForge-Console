@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Search, Bell } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { subscribeSSE, type ObservabilityEvent } from "@/lib/api/sse";
 import { Breadcrumb } from "./breadcrumb";
 import { HealthDot } from "./health-dot";
 import { ThemeToggle } from "./theme-toggle";
@@ -48,17 +50,55 @@ function CmdKTrigger() {
   );
 }
 
-/** SSE 心跳 pill — PR 2 mock；PR 7 接真 SSE EventSource */
+/** SSE 心跳 pill — 接 BFF /api/v1/events 真 EventSource（reskin 2026-05-24）。
+ * 4 状态：idle (未连接) / connecting / open (含事件计数 + 最后事件时间) / error。
+ * subscribeSSE 自身已带 exp backoff 重连，本组件只显示当前 state。 */
 function SsePill() {
+  type State = "idle" | "connecting" | "open" | "error";
+  const [state, setState] = useState<State>("idle");
+  const [count, setCount] = useState(0);
+  const lastEventRef = useRef<ObservabilityEvent | null>(null);
+
+  useEffect(() => {
+    setState("connecting");
+    const unsub = subscribeSSE(
+      (evt) => {
+        setState("open");
+        setCount((n) => n + 1);
+        lastEventRef.current = evt;
+      },
+      () => {
+        setState("error");
+      }
+    );
+    return unsub;
+  }, []);
+
+  const tone =
+    state === "open" ? "ok" : state === "error" ? "err" : state === "connecting" ? "warn" : "idle";
+  const label =
+    state === "open"
+      ? `SSE · ${count}`
+      : state === "connecting"
+        ? "SSE · 连接中"
+        : state === "error"
+          ? "SSE · 错误"
+          : "SSE · 空闲";
+  const title = lastEventRef.current
+    ? `最后事件 ${lastEventRef.current.event_type} · ${new Date(
+        lastEventRef.current.timestamp
+      ).toLocaleTimeString()}`
+    : "SSE 心跳";
+
   return (
     <div
       role="status"
       aria-label="SSE 连接"
-      title="SSE 心跳"
+      title={title}
       className="flex h-7 items-center gap-1.5 rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-1)] px-2 text-[11px] text-[var(--fg-3)]"
     >
-      <HealthDot tone="ok" pulse />
-      <span className="mono">SSE · 空闲</span>
+      <HealthDot tone={tone} pulse={state === "open"} />
+      <span className="mono">{label}</span>
     </div>
   );
 }
