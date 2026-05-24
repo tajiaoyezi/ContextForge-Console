@@ -2,7 +2,7 @@
 
 ContextForge Console v1.0 高保真视觉 / 信息架构参考稿。
 
-> ⚠️ **此处文件不是生产代码 — 是设计参考稿**。生产实现在 `console-web/`（Next.js + React + TypeScript + Tailwind + shadcn/ui + Radix）。任何 `console-web/` 实现新页/新组件时应先参考此处对应视觉，确保 UX 一致。
+> ⚠️ **此处文件不是生产代码 — 是设计参考稿**。生产实现在 `console-web/`（目标栈：Next.js + React + TypeScript + Tailwind + shadcn/ui + Radix；**当前已装** Next.js 15 + Tailwind 4，shadcn/Radix 等组件库按实施需要再引入）。任何 `console-web/` 实现新页/新组件时应先参考此处对应视觉，确保 UX 一致。
 
 ## 文件清单
 
