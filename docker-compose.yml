@@ -37,15 +37,40 @@ services:
 
   core-mock:
     # v1.0 默认占位 — 由 console-api 同进程提供 Mock Adapter（CONSOLE_API_CORE_MODE=mock），
-    # 不必单独跑 mock server。本服务保留接口位 v1.x 用户用 HTTP/gRPC Adapter 接真 Core。
-    # 用户替换镜像 + env 指向自家 Core HTTP 端点即可（CONSOLE_API_CORE_MODE=http + BASE_URL）
+    # 不必单独跑 mock server。mock 模式下本服务保留 placeholder 满足 depends_on。
+    # 切真 Core 用下面 contextforge service（profile-gated）。
     image: alpine:3
-    command: ['sh', '-c', 'echo "core-mock placeholder (mock mode in-process at console-api); v1.x 替换为真 Core 镜像"; tail -f /dev/null']
+    command: ['sh', '-c', 'echo "core-mock placeholder (mock mode in-process at console-api); 切 http 模式见 contextforge service"; tail -f /dev/null']
     healthcheck:
-      # placeholder healthcheck 总过；切真 Core 时改为 wget /healthz
       test: ['CMD', 'true']
       interval: 5s
       retries: 3
+    restart: on-failure
+
+  contextforge:
+    # ContextForge v0.7.0 daemon — Console contract v1 REST surface on 0.0.0.0:48181
+    # profile-gated：默认不启，避免 mock 流程被强 build；切 http 模式用：
+    #   docker compose --profile contextforge up -d contextforge   # 等 healthy
+    #   docker compose up -d console-api console-web              # 再起 BFF + UI
+    # build context 路径来自 .env 的 CONTEXTFORGE_REPO_PATH（默认相对 ../contextforge）
+    profiles: ['contextforge']
+    build:
+      context: ${CONTEXTFORGE_REPO_PATH:-../contextforge}
+      dockerfile: Dockerfile
+    image: contextforge-daemon:v0.7.0
+    ports:
+      - '127.0.0.1:48181:48181'  # secure-by-default 仅 localhost bind
+    volumes:
+      - contextforge-data:/data
+    environment:
+      CONTEXTFORGE_DATA_DIR: /data
+    healthcheck:
+      # ContextForge Dockerfile 装了 curl 故走 curl /v1/health
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:48181/v1/health']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
     restart: on-failure
 
   console-api:
@@ -95,3 +120,4 @@ services:
 volumes:
   postgres-data: {}
   console-token: {}
+  contextforge-data: {}
