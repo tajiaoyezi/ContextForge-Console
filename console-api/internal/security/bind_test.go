@@ -151,3 +151,59 @@ func captureStdout(t *testing.T, fn func()) string {
 	_ = r.Close()
 	return buf.String()
 }
+
+// TestSplitListEnv_SingleValue 覆盖 splitListEnv 单值不再按 ':' fallback 的 fix。
+//
+// 历史 bug：CONSOLE_API_CORS_ORIGINS=http://localhost:3000 被默认 ':' 分隔器
+// 切成 ["http", "//localhost", "3000"]，CORS middleware 永不匹配 request Origin
+// → 跨源全 401（_dispatch/2026-05-24/cf-build-error.md §6.2）。
+//
+// Fix 后单值返单元素 []string{trim(s)}，URL / Windows 路径均安全。
+// 通过 LoadConfig + CONSOLE_API_CORS_ORIGINS env 黑盒验证（splitListEnv 是包内函数）。
+func TestSplitListEnv_SingleValue(t *testing.T) {
+	cases := []struct {
+		name string
+		env  string
+		want []string
+	}{
+		{"empty → nil", "", nil},
+		{"single URL → 1 element", "http://localhost:3000", []string{"http://localhost:3000"}},
+		{"single Windows path → 1 element", `C:\workspace`, []string{`C:\workspace`}},
+		{"single bare value → 1 element", "value", []string{"value"}},
+		{"semicolon 2 URLs", "http://localhost:3000;http://127.0.0.1:3000", []string{"http://localhost:3000", "http://127.0.0.1:3000"}},
+		{"semicolon empty parts trimmed", "a; ;b", []string{"a", "b"}},
+		{"semicolon all empty → nil", " ; ; ", nil},
+		{"newline multi-line", "a\nb\nc", []string{"a", "b", "c"}},
+		{"newline with whitespace trimmed", "a\n  b  \nc", []string{"a", "b", "c"}},
+		{"single value with whitespace trimmed", "  http://localhost:3000  ", []string{"http://localhost:3000"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			clearSecurityEnv(t)
+			if tc.env != "" {
+				t.Setenv("CONSOLE_API_CORS_ORIGINS", tc.env)
+			}
+			cfg, err := security.LoadConfig()
+			if err != nil {
+				t.Fatalf("LoadConfig err: %v", err)
+			}
+			got := cfg.CORSOrigins
+			if !stringSliceEqual(got, tc.want) {
+				t.Errorf("CORSOrigins from env %q:\n  got  %v\n  want %v", tc.env, got, tc.want)
+			}
+		})
+	}
+}
+
+// stringSliceEqual 比较两个 []string 是否长度 + 内容相等（nil 与 [] 视为相等）。
+func stringSliceEqual(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
