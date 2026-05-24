@@ -26,6 +26,9 @@ vendor/
 .vscode/
 *.swp
 
+# Claude Code 本地状态（scheduled_tasks.lock / worktrees/ 等运行时产物，不入库）
+.claude/
+
 # 语言特定（按 PRD §Technical Approach 技术栈：Go BFF + Next.js 前端）
 # Go (console-api/)：
 *.test
