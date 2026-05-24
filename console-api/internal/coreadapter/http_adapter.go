@@ -68,9 +68,22 @@ func (a *HTTPAdapter) ContractVersion() string {
 
 // ────────── helpers ──────────
 
+// reqOption 在 http.Request build + auth.inject 之后应用的 mutator
+// （ContextForge v0.7 起：X-Confirm: yes 必须注入 W4 / M4 / M5 三 destructive endpoint，
+//  不带返 412 PRECONDITION_FAILED — 详见 docs/integration/contextforge-http-checklist.md §1.8）
+type reqOption func(*http.Request)
+
+// withConfirm 注入 X-Confirm: yes (ContextForge ADR-017 D2 destructive op gating)
+func withConfirm() reqOption {
+	return func(r *http.Request) {
+		r.Header.Set("X-Confirm", "yes")
+	}
+}
+
 // callJSON 通用 HTTP JSON 调用：method/path/body/respOut → 返 error（含 sentinel mapping）。
 // respOut == nil 时不解 body（仅校验 status）。
-func (a *HTTPAdapter) callJSON(ctx context.Context, method, path string, body any, respOut any) error {
+// 可变 opts 在 auth.inject 后应用（如 withConfirm() 注入 X-Confirm header）。
+func (a *HTTPAdapter) callJSON(ctx context.Context, method, path string, body any, respOut any, opts ...reqOption) error {
 	var reqBody io.Reader
 	if body != nil {
 		buf, err := json.Marshal(body)
@@ -89,6 +102,9 @@ func (a *HTTPAdapter) callJSON(ctx context.Context, method, path string, body an
 	}
 	if a.auth != nil {
 		a.auth.inject(req)
+	}
+	for _, opt := range opts {
+		opt(req)
 	}
 	resp, err := a.client.Do(req)
 	if err != nil {
@@ -145,7 +161,7 @@ func (a *HTTPAdapter) CreateWorkspace(ctx context.Context, req contractv1.Worksp
 func (a *HTTPAdapter) UpdateConfigWorkspace(ctx context.Context, id string, allowlist, denylist []string) (contractv1.Workspace, error) {
 	var w contractv1.Workspace
 	body := map[string]any{"allowlist": allowlist, "denylist": denylist}
-	err := a.callJSON(ctx, http.MethodPatch, "/v1/workspaces/"+url.PathEscape(id)+"/config", body, &w)
+	err := a.callJSON(ctx, http.MethodPatch, "/v1/workspaces/"+url.PathEscape(id)+"/config", body, &w, withConfirm())
 	return w, err
 }
 
@@ -234,11 +250,11 @@ func (a *HTTPAdapter) PinMemory(ctx context.Context, memoryID string) error {
 }
 
 func (a *HTTPAdapter) DeprecateMemory(ctx context.Context, memoryID string) error {
-	return a.callJSON(ctx, http.MethodPost, "/v1/memory/"+url.PathEscape(memoryID)+"/deprecate", nil, nil)
+	return a.callJSON(ctx, http.MethodPost, "/v1/memory/"+url.PathEscape(memoryID)+"/deprecate", nil, nil, withConfirm())
 }
 
 func (a *HTTPAdapter) SoftDeleteMemory(ctx context.Context, memoryID string) error {
-	return a.callJSON(ctx, http.MethodPost, "/v1/memory/"+url.PathEscape(memoryID)+"/soft-delete", nil, nil)
+	return a.callJSON(ctx, http.MethodPost, "/v1/memory/"+url.PathEscape(memoryID)+"/soft-delete", nil, nil, withConfirm())
 }
 
 // ────────── Eval ──────────
