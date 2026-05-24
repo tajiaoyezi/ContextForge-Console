@@ -3,7 +3,7 @@
 //   - Security (preview / readonly / CORS allowlist / workspace allowlist)
 //   - Local token (current + regenerate)
 //   - Mock 静态展示；真接 BFF 写入留下游 PR
-// 保 data-testid="settings-page" + textContent 含 "Settings" 保 hypothetical 契约。
+// 保 data-testid="settings-page" + textContent 含 "设置" 保 hypothetical 契约（i18n 2026-05-24）。
 "use client";
 
 import { Database, Key, Shield } from "lucide-react";
@@ -18,9 +18,9 @@ export default function SettingsPage() {
     >
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
         <div>
-          <h1 className="text-[15px] font-semibold leading-tight">Settings</h1>
+          <h1 className="text-[15px] font-semibold leading-tight">设置</h1>
           <p className="text-[11px] text-[var(--fg-3)]">
-            Core Adapter · security · local token
+            核心适配器 · 安全 · 本地令牌
           </p>
         </div>
       </header>
@@ -41,10 +41,10 @@ function CoreAdapterCard() {
     <article className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
       <header className="flex items-center gap-2 border-b border-[var(--line-1)] px-4 py-3">
         <Database size={14} className="text-[var(--accent-hi)]" />
-        <h2 className="text-[13px] font-medium">Core Adapter</h2>
+        <h2 className="text-[13px] font-medium">核心适配器</h2>
       </header>
       <div className="flex flex-col gap-3 p-4">
-        <Field label="Mode">
+        <Field label="模式">
           <div className="flex gap-1 rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-2)] p-0.5">
             {(["mock", "http", "grpc", "cli"] as const).map((m) => (
               <button
@@ -58,7 +58,7 @@ function CoreAdapterCard() {
             ))}
           </div>
         </Field>
-        <Field label="Base URL">
+        <Field label="基础 URL">
           <Input
             className="mono"
             placeholder="http://core.local:8765"
@@ -66,7 +66,7 @@ function CoreAdapterCard() {
             disabled
           />
         </Field>
-        <Field label="Auth Mode">
+        <Field label="认证模式">
           <Input
             className="mono"
             defaultValue="trusted-network"
@@ -74,7 +74,7 @@ function CoreAdapterCard() {
           />
         </Field>
         <p className="text-[11px] text-[var(--fg-4)]">
-          通过 BFF env <code className="mono">CONSOLE_API_CORE_MODE</code> /{" "}
+          通过 BFF 环境变量 <code className="mono">CONSOLE_API_CORE_MODE</code> /{" "}
           <code className="mono">CONSOLE_API_CORE_HTTP_BASE_URL</code> 配置 — 详
           见 <code className="mono">.env.example</code>
         </p>
@@ -88,19 +88,19 @@ function SecurityCard() {
     <article className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
       <header className="flex items-center gap-2 border-b border-[var(--line-1)] px-4 py-3">
         <Shield size={14} className="text-[var(--warn)]" />
-        <h2 className="text-[13px] font-medium">Security · ADR-005 secure-by-default</h2>
+        <h2 className="text-[13px] font-medium">安全 · ADR-005 默认安全</h2>
       </header>
       <div className="flex flex-col gap-3 p-4">
-        <Toggle label="Preview" desc="允许 source chunk / memory / log preview 字段显示" enabled={false} />
-        <Toggle label="Readonly mode" desc="禁止破坏性写操作 (delete / cancel / etc.)" enabled={false} />
-        <Field label="CORS Allowlist">
+        <Toggle label="预览" desc="允许 source chunk / memory / log 预览字段显示" enabled={false} />
+        <Toggle label="只读模式" desc="禁止破坏性写操作（删除 / 取消 等）" enabled={false} />
+        <Field label="CORS 白名单">
           <Input
             className="mono"
             defaultValue="http://localhost:3000"
             disabled
           />
         </Field>
-        <Field label="Workspace Allowlist">
+        <Field label="工作区白名单">
           <Input
             className="mono"
             placeholder="/Users/me/projects/* · /tmp/test/*"
@@ -119,30 +119,30 @@ function LocalTokenCard() {
       <header className="flex items-center justify-between gap-2 border-b border-[var(--line-1)] px-4 py-3">
         <div className="flex items-center gap-2">
           <Key size={14} className="text-[var(--accent-hi)]" />
-          <h2 className="text-[13px] font-medium">Local Token</h2>
+          <h2 className="text-[13px] font-medium">本地令牌</h2>
         </div>
         <Button variant="ghost" size="sm" disabled>
-          Regenerate
+          重新生成
         </Button>
       </header>
       <div className="flex flex-col gap-2 p-4">
-        <Field label="Token (masked)">
+        <Field label="令牌（已隐藏）">
           <Input
             className="mono"
             defaultValue="••••••••••••••••••••••••••••••••"
             readOnly
           />
         </Field>
-        <Field label="Token File">
+        <Field label="令牌文件">
           <Input
             className="mono"
-            defaultValue="/token/console-token (mounted)"
+            defaultValue="/token/console-token (已挂载)"
             disabled
           />
         </Field>
         <p className="text-[11px] text-[var(--fg-4)]">
           一次性访问链接首启输出在 <code className="mono">docker compose logs console-api</code>。
-          重启 console-api 服务保留 token；删除 named volume 后会生成新 token。
+          重启 console-api 服务保留令牌；删除 named volume 后会生成新令牌。
         </p>
       </div>
     </article>

@@ -57,9 +57,9 @@ export default function WorkspacesPage() {
     >
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
         <div>
-          <h1 className="text-[15px] font-semibold leading-tight">Workspaces</h1>
+          <h1 className="text-[15px] font-semibold leading-tight">工作区</h1>
           <p className="text-[11px] text-[var(--fg-3)]">
-            本地单用户 workspace · 索引根路径 · 状态 / 最近任务
+            本地单用户工作区 · 索引根路径 · 状态 / 最近任务
           </p>
         </div>
       </header>
@@ -70,10 +70,9 @@ export default function WorkspacesPage() {
 
           <section className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
             <header className="border-b border-[var(--line-1)] px-4 py-3">
-              <h2 className="text-[13px] font-medium">创建 / 连接 Workspace</h2>
+              <h2 className="text-[13px] font-medium">创建 / 连接工作区</h2>
               <p className="text-[11px] text-[var(--fg-3)]">
-                Name + Root Path 由 BFF 调 security.WorkspaceAllowed 服务端白
-                名单 enforce（403 if not allowed）。
+                名称 + 根路径由 BFF 调 security.WorkspaceAllowed 服务端白名单 enforce（不在白名单则 403）。
               </p>
             </header>
             <form
@@ -85,7 +84,7 @@ export default function WorkspacesPage() {
                   htmlFor="ws-name"
                   className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
                 >
-                  Name
+                  名称 name
                 </label>
                 <Input id="ws-name" {...register("name")} />
                 {errors.name && (
@@ -99,7 +98,7 @@ export default function WorkspacesPage() {
                   htmlFor="ws-root"
                   className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]"
                 >
-                  Root Path
+                  根路径 root path
                 </label>
                 <Input id="ws-root" className="mono" {...register("root_path")} />
                 {errors.root_path && (
@@ -129,7 +128,7 @@ export default function WorkspacesPage() {
 
           <section className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
             <header className="border-b border-[var(--line-1)] px-4 py-3">
-              <h2 className="text-[13px] font-medium">Workspaces 列表</h2>
+              <h2 className="text-[13px] font-medium">工作区列表</h2>
             </header>
             {isLoading ? (
               <p className="p-4 text-[12px] text-[var(--fg-3)]">正在加载…</p>
@@ -153,13 +152,13 @@ export default function WorkspacesPage() {
                       tone={ws.status === "active" ? "ok" : "idle"}
                       className="ml-auto"
                     >
-                      {ws.status}
+                      {ws.status === "active" ? "活跃" : ws.status}
                     </Badge>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="p-4 text-[12px] text-[var(--fg-3)]">暂无 workspace</p>
+              <p className="p-4 text-[12px] text-[var(--fg-3)]">暂无工作区</p>
             )}
           </section>
         </div>

@@ -10,7 +10,7 @@ export function MetricsDeltaChart({ changes, runIDs }: MetricsDeltaChartProps) {
   if (changes.length === 0) {
     return (
       <p className="text-xs italic text-gray-500" data-testid="metrics-delta-empty">
-        无可对比 metric
+        无可对比指标
       </p>
     );
   }
@@ -19,10 +19,10 @@ export function MetricsDeltaChart({ changes, runIDs }: MetricsDeltaChartProps) {
       <table className="min-w-full border border-gray-200 text-xs">
         <thead>
           <tr className="bg-gray-50">
-            <th className="border-b px-3 py-1.5 text-left font-medium">Metric</th>
+            <th className="border-b px-3 py-1.5 text-left font-medium">指标</th>
             {runIDs.map((id, i) => (
               <th key={id} className="border-b px-3 py-1.5 text-right font-medium">
-                {i === 0 ? "baseline" : `vs ${id.slice(0, 10)}`}
+                {i === 0 ? "基线" : `对比 ${id.slice(0, 10)}`}
               </th>
             ))}
           </tr>

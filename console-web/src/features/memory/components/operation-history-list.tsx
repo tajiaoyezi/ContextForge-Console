@@ -22,11 +22,20 @@ function opTypeStyle(opType: string): string {
   }
 }
 
+function opTypeLabel(opType: string): string {
+  switch (opType) {
+    case "pin": return "置顶";
+    case "deprecate": return "弃用";
+    case "soft_delete": return "软删除";
+    default: return opType;
+  }
+}
+
 export function OperationHistoryList({ records }: OperationHistoryListProps) {
   if (!records || records.length === 0) {
     return (
       <div data-testid="operation-history-empty" className="text-sm text-gray-500">
-        暂无 operation history
+        暂无操作历史
       </div>
     );
   }
@@ -40,10 +49,10 @@ export function OperationHistoryList({ records }: OperationHistoryListProps) {
         >
           <div className="flex items-center gap-2">
             <span className={`inline-block rounded px-2 py-0.5 text-xs ${opTypeStyle(r.op_type)}`}>
-              {r.op_type}
+              {opTypeLabel(r.op_type)}
             </span>
             <span className="font-mono text-xs text-gray-600">{r.memory_id}</span>
-            <span className="text-xs text-gray-500">by {r.actor}</span>
+            <span className="text-xs text-gray-500">操作者：{r.actor}</span>
           </div>
           <div className="flex items-center gap-2 text-xs text-gray-500">
             <span

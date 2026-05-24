@@ -21,7 +21,7 @@ export function Sidebar() {
           ContextForge
           <br />
           <span className="text-[10.5px] font-medium text-[var(--fg-3)]">
-            Console · v1.0
+            控制台 · v1.0
           </span>
         </div>
       </div>
@@ -29,7 +29,7 @@ export function Sidebar() {
       {/* Nav */}
       <nav className="scroll-y flex flex-1 flex-col gap-px px-1.5 py-2">
         <div className="px-2 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-4)]">
-          Navigate
+          导航
         </div>
         {NAV_ITEMS.map((item) => {
           const active =
@@ -110,14 +110,14 @@ function CoreHealthCard() {
   return (
     <div
       role="status"
-      aria-label="Core connection status"
+      aria-label="核心服务连接状态"
       className="flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-2)] p-2"
     >
       <HealthDot tone="ok" pulse />
       <div className="flex min-w-0 flex-col leading-tight">
-        <span className="text-[12px] font-medium">Core · online</span>
+        <span className="text-[12px] font-medium">核心 · 在线</span>
         <span className="mono truncate text-[11px] text-[var(--fg-3)]">
-          mock (in-process)
+          mock (进程内)
         </span>
       </div>
     </div>
@@ -132,8 +132,8 @@ function UserRow() {
         L
       </div>
       <div className="flex min-w-0 flex-col leading-tight">
-        <span className="text-[12px] font-medium">local-user</span>
-        <span className="text-[11px] text-[var(--fg-4)]">token · 3d ago</span>
+        <span className="text-[12px] font-medium">本地用户</span>
+        <span className="text-[11px] text-[var(--fg-4)]">令牌 · 3 天前</span>
       </div>
     </div>
   );

@@ -64,17 +64,17 @@ export default function SearchLabPage() {
       {/* PageHead */}
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
         <div>
-          <h1 className="text-[15px] font-semibold leading-tight">Search Lab</h1>
+          <h1 className="text-[15px] font-semibold leading-tight">搜索实验室</h1>
           <p className="text-[11px] text-[var(--fg-3)]">
-            单 query 召回排查 — 输入 query 看 top-k / score / citation / chunk preview
+            单查询召回排查 — 输入查询查看 top-k / 分数 / 引用 / 块预览
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" disabled title="待 PR 后续">
-            <GitBranch size={13} /> Compare methods
+          <Button variant="ghost" size="sm" disabled title="待后续 PR">
+            <GitBranch size={13} /> 对比方法
           </Button>
-          <Button variant="ghost" size="sm" disabled title="待 PR 后续">
-            <History size={13} /> History
+          <Button variant="ghost" size="sm" disabled title="待后续 PR">
+            <History size={13} /> 历史
           </Button>
         </div>
       </header>
@@ -106,7 +106,7 @@ export default function SearchLabPage() {
             <section data-testid="search-results">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-[12px] font-medium text-[var(--fg-2)]">
-                  返 <span className="num">{sortedResults.length}</span> 条结果（按 score 降序）
+                  共 <span className="num">{sortedResults.length}</span> 条结果（按分数降序）
                 </h2>
                 {sortedResults.length > VIRTUAL_SCROLL_THRESHOLD ? (
                   <span className="text-[11px] text-[var(--fg-4)]">
@@ -156,11 +156,11 @@ function ErrorBanner({ error }: { error: Error }) {
   }
   const msg =
     kind === "schema"
-      ? "Schema 校验失败 — Core 返字段漂移，数据可能不可信。请联系 Core 团队对齐 Contract v1。"
+      ? "Schema 校验失败 — 核心返回字段漂移，数据可能不可信。请联系核心团队对齐 Contract v1。"
       : kind === "timeout"
-      ? "BFF 超时（>5s）— Core 可能慢响应；查 Observability 错误日志 + trace_id。"
+      ? "BFF 超时（>5s）— 核心可能慢响应；查可观测性错误日志 + trace_id。"
       : kind === "bad-gateway"
-      ? "Core 报错 — 查 Observability 错误日志 + Core 离线状态。"
+      ? "核心报错 — 查可观测性错误日志 + 核心离线状态。"
       : "检索失败：" + detail;
   return (
     <div
@@ -181,7 +181,7 @@ function EmptyResults() {
         <SearchX size={32} className="mx-auto text-[var(--fg-4)]" />
         <p className="text-[13px] font-medium text-[var(--fg-2)]">无召回结果</p>
         <p className="text-[12px] text-[var(--fg-3)]">
-          建议调整 query、增加 top_k、切换 retrieval_method，或检查 workspace 索引是否完成。
+          建议调整查询、增加 top_k、切换检索方法，或检查工作区索引是否完成。
         </p>
       </div>
     </div>
@@ -192,7 +192,7 @@ function IdleHint() {
   return (
     <div className="grid h-full place-items-center text-center">
       <div className="max-w-sm space-y-1.5">
-        <p className="text-[13px] text-[var(--fg-2)]">输入 query 开始召回调试</p>
+        <p className="text-[13px] text-[var(--fg-2)]">输入查询开始召回调试</p>
         <p className="mono text-[11px] text-[var(--fg-4)]">⌘↩ 提交查询</p>
       </div>
     </div>

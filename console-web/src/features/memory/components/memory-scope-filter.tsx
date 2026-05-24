@@ -22,7 +22,7 @@ export function MemoryScopeFilter({ value, onChange }: MemoryScopeFilterProps) {
     <div data-testid="memory-scope-filter" className="grid grid-cols-4 gap-3">
       <div>
         <label htmlFor="mem-agent-id" className="block text-xs font-medium text-gray-600">
-          Agent ID（必填）
+          代理 ID（必填）
         </label>
         <input
           id="mem-agent-id"
@@ -34,7 +34,7 @@ export function MemoryScopeFilter({ value, onChange }: MemoryScopeFilterProps) {
       </div>
       <div>
         <label htmlFor="mem-scope" className="block text-xs font-medium text-gray-600">
-          Scope
+          范围
         </label>
         <select
           id="mem-scope"
@@ -51,7 +51,7 @@ export function MemoryScopeFilter({ value, onChange }: MemoryScopeFilterProps) {
       </div>
       <div>
         <label htmlFor="mem-namespace" className="block text-xs font-medium text-gray-600">
-          Namespace（可选）
+          命名空间（可选）
         </label>
         <input
           id="mem-namespace"
@@ -68,7 +68,7 @@ export function MemoryScopeFilter({ value, onChange }: MemoryScopeFilterProps) {
             checked={value.include_deleted}
             onChange={(e) => onChange({ ...value, include_deleted: e.target.checked })}
           />
-          含 soft_deleted
+          含已软删除
         </label>
       </div>
     </div>

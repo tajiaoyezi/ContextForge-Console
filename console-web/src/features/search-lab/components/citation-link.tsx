@@ -18,7 +18,7 @@ export function CitationLink({ citation }: CitationLinkProps) {
       <span>
         {citation.line_start}-{citation.line_end}
       </span>
-      <span className="ml-1 text-gray-500">(conf {citation.confidence.toFixed(2)})</span>
+      <span className="ml-1 text-gray-500">(置信度 {citation.confidence.toFixed(2)})</span>
     </a>
   );
 }

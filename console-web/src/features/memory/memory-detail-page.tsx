@@ -65,7 +65,7 @@ export default function MemoryDetailPage({ params }: MemoryDetailPageProps) {
       </div>
     );
   if (!mem)
-    return <div data-testid="memory-detail-page">未找到 memory</div>;
+    return <div data-testid="memory-detail-page">未找到记忆条目</div>;
 
   return (
     <div data-testid="memory-detail-page" className="space-y-6">
@@ -73,17 +73,17 @@ export default function MemoryDetailPage({ params }: MemoryDetailPageProps) {
         <div>
           <h1 className="font-mono text-2xl font-bold">{mem.memory_id}</h1>
           <div className="mt-1 text-sm text-gray-600">
-            <span className="font-mono">{mem.agent_scope}</span> · status:{" "}
-            <span className="font-semibold">{mem.status}</span> · hits: {mem.hit_count}
+            <span className="font-mono">{mem.agent_scope}</span> · 状态：{" "}
+            <span className="font-semibold">{mem.status}</span> · 命中：{mem.hit_count}
           </div>
         </div>
         <Link href="/memory" className="text-sm text-blue-700 hover:underline">
-          ← 回列表
+          ← 返回列表
         </Link>
       </header>
 
       <section>
-        <h2 className="mb-2 font-semibold">Source</h2>
+        <h2 className="mb-2 font-semibold">来源</h2>
         <MemorySourcePreview memory={mem} />
       </section>
 
@@ -97,7 +97,7 @@ export default function MemoryDetailPage({ params }: MemoryDetailPageProps) {
             disabled={pinMut.isPending}
             className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
           >
-            {pinMut.isPending ? "Pinning…" : "Pin"}
+            {pinMut.isPending ? "置顶中…" : "置顶"}
           </button>
           <button
             type="button"
@@ -105,7 +105,7 @@ export default function MemoryDetailPage({ params }: MemoryDetailPageProps) {
             onClick={() => setConfirmKind("deprecate")}
             className="rounded bg-amber-600 px-4 py-1.5 text-sm text-white hover:bg-amber-700"
           >
-            Deprecate
+            弃用
           </button>
           <button
             type="button"
@@ -113,7 +113,7 @@ export default function MemoryDetailPage({ params }: MemoryDetailPageProps) {
             onClick={() => setConfirmKind("soft-delete")}
             className="rounded bg-red-600 px-4 py-1.5 text-sm text-white hover:bg-red-700"
           >
-            Soft Delete
+            软删除
           </button>
           {pinMut.isError && (
             <p className="text-xs text-red-600">{(pinMut.error as Error).message}</p>
@@ -126,22 +126,22 @@ export default function MemoryDetailPage({ params }: MemoryDetailPageProps) {
           )}
         </div>
         <p className="mt-3 text-xs text-gray-500">
-          Deprecate / Soft Delete 为破坏性操作，提交需双因子确认（X-Confirm + ?confirm=true 由
-          lib/api 自动注入）；Pin 非破坏性，无需确认。Hard delete v1.0 不支持。
+          弃用 / 软删除为破坏性操作，提交需双因子确认（X-Confirm + ?confirm=true 由
+          lib/api 自动注入）；置顶非破坏性，无需确认。硬删除 v1.0 不支持。
         </p>
       </section>
 
       <ConfirmDialog
         open={confirmKind === "deprecate"}
-        title="标记 memory 为 deprecated"
-        body={`确认将 memory "${mem.memory_id}" 标记为 deprecated？该操作会使其在未来 retrieval 中被降权，可经 v1.x bulk un-deprecate 恢复（v1.0 通过 Core 后台运维恢复）。`}
+        title="标记记忆为已弃用"
+        body={`确认将记忆 "${mem.memory_id}" 标记为已弃用？该操作会使其在未来召回中被降权，可经 v1.x 批量恢复（v1.0 通过核心后台运维恢复）。`}
         onConfirm={() => deprecateMut.mutate()}
         onCancel={() => setConfirmKind(null)}
       />
       <ConfirmDialog
         open={confirmKind === "soft-delete"}
-        title="软删除 memory"
-        body={`确认软删除 memory "${mem.memory_id}"？该操作会使其 status=soft_deleted（默认 30 天 TTL 由 Core 后台清理；hard delete v1.0 不支持，留 v1.x）。`}
+        title="软删除记忆"
+        body={`确认软删除记忆 "${mem.memory_id}"？该操作会使其状态变为 soft_deleted（默认 30 天 TTL 由核心后台清理；硬删除 v1.0 不支持，留 v1.x）。`}
         onConfirm={() => softDeleteMut.mutate()}
         onCancel={() => setConfirmKind(null)}
       />

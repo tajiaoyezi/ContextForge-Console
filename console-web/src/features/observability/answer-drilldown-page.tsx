@@ -14,11 +14,11 @@ export default function AnswerDrilldownPage({ params }: AnswerDrilldownPageProps
     queryFn: () => drilldown({ trace_id: params.trace_id }),
   });
 
-  if (isLoading) return <p className="p-6 text-sm text-gray-600">加载 drilldown 中...</p>;
+  if (isLoading) return <p className="p-6 text-sm text-gray-600">加载下钻数据中...</p>;
   if (error || !data) {
     return (
       <p className="m-6 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-        加载失败：{(error as Error | undefined)?.message ?? "drilldown 不可用"}
+        加载失败：{(error as Error | undefined)?.message ?? "下钻数据不可用"}
       </p>
     );
   }
@@ -26,7 +26,7 @@ export default function AnswerDrilldownPage({ params }: AnswerDrilldownPageProps
   return (
     <main className="mx-auto max-w-5xl space-y-4 p-6" data-testid="answer-drilldown-page">
       <header>
-        <h1 className="text-xl font-semibold">Answer Drilldown</h1>
+        <h1 className="text-xl font-semibold">答案下钻</h1>
         <p className="font-mono text-xs text-gray-600">trace_id: {params.trace_id}</p>
       </header>
 
@@ -35,24 +35,24 @@ export default function AnswerDrilldownPage({ params }: AnswerDrilldownPageProps
           className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800"
           data-testid="drilldown-missing-banner"
         >
-          ⚠️ 部分对象 Core 未提供：{data.missing.join(", ")}
+          ⚠️ 部分对象核心未提供：{data.missing.join(", ")}
         </div>
       ) : null}
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-gray-700">Retrieval Trace</h2>
+        <h2 className="text-sm font-medium text-gray-700">召回链路</h2>
         {data.trace ? (
           <pre className="overflow-x-auto rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono">
             {JSON.stringify(data.trace, null, 2)}
           </pre>
         ) : (
-          <p className="text-xs italic text-gray-500">Trace 不可用</p>
+          <p className="text-xs italic text-gray-500">链路不可用</p>
         )}
       </section>
 
       {data.job ? (
         <section className="space-y-2">
-          <h2 className="text-sm font-medium text-gray-700">Related Index Job</h2>
+          <h2 className="text-sm font-medium text-gray-700">关联的索引任务</h2>
           <pre className="overflow-x-auto rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono">
             {JSON.stringify(data.job, null, 2)}
           </pre>
@@ -62,7 +62,7 @@ export default function AnswerDrilldownPage({ params }: AnswerDrilldownPageProps
       {data.citations && data.citations.length > 0 ? (
         <section className="space-y-2">
           <h2 className="text-sm font-medium text-gray-700">
-            Citations ({data.citations.length})
+            引用（{data.citations.length}）
           </h2>
           <ul className="space-y-1">
             {data.citations.map((c, i) => (

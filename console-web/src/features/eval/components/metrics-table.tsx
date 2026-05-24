@@ -8,7 +8,7 @@ export function MetricsTable({ metrics }: MetricsTableProps) {
   if (sorted.length === 0) {
     return (
       <p className="text-xs italic text-gray-500" data-testid="metrics-empty">
-        Core 未提供 metrics（运行中或失败）
+        核心未提供指标（运行中或失败）
       </p>
     );
   }
@@ -19,8 +19,8 @@ export function MetricsTable({ metrics }: MetricsTableProps) {
     >
       <thead>
         <tr className="bg-gray-50">
-          <th className="border-b px-3 py-1.5 text-left font-medium">Metric</th>
-          <th className="border-b px-3 py-1.5 text-right font-medium">Value</th>
+          <th className="border-b px-3 py-1.5 text-left font-medium">指标</th>
+          <th className="border-b px-3 py-1.5 text-right font-medium">数值</th>
         </tr>
       </thead>
       <tbody>

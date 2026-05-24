@@ -34,7 +34,7 @@ export default function EvalCompareView() {
   if (error || !data) {
     return (
       <p className="m-6 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-        加载失败：{(error as Error | undefined)?.message ?? "compare 不可用"}
+        加载失败：{(error as Error | undefined)?.message ?? "对比不可用"}
       </p>
     );
   }
@@ -45,19 +45,19 @@ export default function EvalCompareView() {
       data-testid="eval-compare-view"
     >
       <header>
-        <h1 className="text-xl font-semibold">Eval Comparison</h1>
+        <h1 className="text-xl font-semibold">评测对比</h1>
         <p className="text-xs text-gray-600">
-          baseline → compare ({data.run_ids.length} runs)
+          基线 → 对比（共 {data.run_ids.length} 次运行）
         </p>
       </header>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-gray-700">Metric Changes</h2>
+        <h2 className="text-sm font-medium text-gray-700">指标变化</h2>
         <MetricsDeltaChart changes={data.metric_changes} runIDs={data.run_ids} />
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-gray-700">Case Diff</h2>
+        <h2 className="text-sm font-medium text-gray-700">用例差异</h2>
         <CaseDiffTable
           regressions={data.regressions}
           fixes={data.fixes}

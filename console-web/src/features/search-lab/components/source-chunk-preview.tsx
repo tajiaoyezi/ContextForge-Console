@@ -20,7 +20,7 @@ export function SourceChunkPreview({ chunkText, lineStart, lineEnd }: SourceChun
         className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
         data-testid="preview-disabled-placeholder"
       >
-        Preview 已禁用，开启见 Settings
+        预览已禁用，开启请前往设置
       </div>
     );
   }
@@ -30,7 +30,7 @@ export function SourceChunkPreview({ chunkText, lineStart, lineEnd }: SourceChun
     <pre
       className="overflow-x-auto rounded border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-mono leading-relaxed text-gray-900"
       data-testid="chunk-preview"
-      aria-label={`source chunk lines ${lineStart}-${lineEnd}`}
+      aria-label={`源代码块 第 ${lineStart}-${lineEnd} 行`}
     >
       {lines.map((line, i) => (
         <div key={i} className="flex">

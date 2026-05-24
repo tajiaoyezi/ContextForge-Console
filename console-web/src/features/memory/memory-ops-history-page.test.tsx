@@ -80,12 +80,12 @@ describe("TEST-5.1.5-fe: MemoryOpsHistoryPage 列 records + schema_version badge
     });
   });
 
-  it("op_type 三种颜色：pin / deprecate / soft_delete 文本均渲染", async () => {
+  it("op_type 三种颜色：pin / deprecate / soft_delete 文本均渲染（i18n 后中文 label）", async () => {
     render(<MemoryOpsHistoryPage />, { wrapper });
     await waitFor(() => {
-      expect(screen.getByText("pin")).toBeInTheDocument();
-      expect(screen.getByText("deprecate")).toBeInTheDocument();
-      expect(screen.getByText("soft_delete")).toBeInTheDocument();
+      expect(screen.getByText(/置顶|pin/i)).toBeInTheDocument();
+      expect(screen.getByText(/^(弃用|deprecate)$/i)).toBeInTheDocument();
+      expect(screen.getByText(/软删除|soft_delete/i)).toBeInTheDocument();
     });
   });
 });

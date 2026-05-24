@@ -58,17 +58,17 @@ export default function IndexJobsPage() {
       {/* PageHead */}
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
         <div>
-          <h1 className="text-[15px] font-semibold leading-tight">Index Jobs</h1>
+          <h1 className="text-[15px] font-semibold leading-tight">索引任务</h1>
           <p className="text-[11px] text-[var(--fg-3)]">
-            Parse → chunk → embed → index pipeline · live progress via SSE
+            解析 → 分块 → 嵌入 → 索引流水线 · SSE 实时进度
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" disabled title="待 PR 后续">
-            <Filter size={13} /> Filter
+          <Button variant="ghost" size="sm" disabled title="待后续 PR">
+            <Filter size={13} /> 过滤
           </Button>
-          <Button variant="primary" size="sm" disabled title="待 PR 后续">
-            <Plus size={13} /> New job
+          <Button variant="primary" size="sm" disabled title="待后续 PR">
+            <Plus size={13} /> 新建任务
           </Button>
         </div>
       </header>
@@ -86,10 +86,10 @@ export default function IndexJobsPage() {
             <table className="w-full text-[12.5px]">
               <thead className="sticky top-0 z-10 bg-[var(--bg-1)] text-[10px] uppercase tracking-wider text-[var(--fg-4)]">
                 <tr>
-                  <th className="px-3 py-2 text-left font-medium">Job</th>
-                  <th className="px-3 py-2 text-left font-medium">Workspace</th>
-                  <th className="px-3 py-2 text-left font-medium">Status</th>
-                  <th className="px-3 py-2 text-left font-medium">Stage</th>
+                  <th className="px-3 py-2 text-left font-medium">任务</th>
+                  <th className="px-3 py-2 text-left font-medium">工作区</th>
+                  <th className="px-3 py-2 text-left font-medium">状态</th>
+                  <th className="px-3 py-2 text-left font-medium">阶段</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--line-1)]">
@@ -141,7 +141,7 @@ export default function IndexJobsPage() {
 
               <section className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] p-4">
                 <h2 className="mb-3 text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]">
-                  Pipeline Progress
+                  流水线进度
                 </h2>
                 <JobStageProgress
                   stage={selected.stage}
@@ -152,7 +152,7 @@ export default function IndexJobsPage() {
 
               <section className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] p-4">
                 <h2 className="mb-3 text-[11px] font-medium uppercase tracking-wide text-[var(--fg-3)]">
-                  Failed Files / Errors
+                  失败文件 / 错误
                 </h2>
                 <FailedFilesList
                   failedFiles={selected.failed_files}
@@ -189,7 +189,7 @@ export default function IndexJobsPage() {
             </div>
           ) : (
             <div className="grid h-full place-items-center text-center text-[12px] text-[var(--fg-3)]">
-              点列表查看详情
+              点击列表查看详情
             </div>
           )}
         </div>

@@ -33,7 +33,7 @@ export function TraceTimeline({ title, steps, extra }: TraceTimelineProps) {
       </header>
       {steps.length === 0 ? (
         <p className="text-xs italic text-gray-500" data-testid="trace-timeline-empty">
-          Core 未提供（无数据）
+          核心未提供（无数据）
         </p>
       ) : (
         <ol className="space-y-1">

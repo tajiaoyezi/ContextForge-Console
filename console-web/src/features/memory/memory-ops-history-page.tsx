@@ -27,7 +27,7 @@ export default function MemoryOpsHistoryPage() {
   return (
     <div data-testid="memory-ops-history-page" className="space-y-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Memory Operation History</h1>
+        <h1 className="text-2xl font-bold">记忆操作历史</h1>
         <button
           type="button"
           onClick={() => refetch()}
@@ -43,7 +43,7 @@ export default function MemoryOpsHistoryPage() {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="hist-memory-id" className="block text-xs font-medium text-gray-600">
-              Memory ID
+              记忆 ID
             </label>
             <input
               id="hist-memory-id"
@@ -55,7 +55,7 @@ export default function MemoryOpsHistoryPage() {
           </div>
           <div>
             <label htmlFor="hist-op-type" className="block text-xs font-medium text-gray-600">
-              Op Type
+              操作类型
             </label>
             <select
               id="hist-op-type"
@@ -73,7 +73,7 @@ export default function MemoryOpsHistoryPage() {
       </section>
 
       <section className="rounded border p-4">
-        <h2 className="mb-3 font-semibold">Records</h2>
+        <h2 className="mb-3 font-semibold">记录</h2>
         {isLoading ? (
           <p className="text-sm text-gray-500">加载中…</p>
         ) : error ? (

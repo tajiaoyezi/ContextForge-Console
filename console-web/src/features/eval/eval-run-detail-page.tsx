@@ -20,12 +20,12 @@ export default function EvalRunDetailPage({ params }: EvalRunDetailPageProps) {
   });
 
   if (isLoading) {
-    return <p className="p-6 text-sm text-gray-600">加载 eval run 中...</p>;
+    return <p className="p-6 text-sm text-gray-600">加载评测运行中...</p>;
   }
   if (error || !data) {
     return (
       <p className="m-6 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-        加载失败：{(error as Error | undefined)?.message ?? "eval run 不存在"}
+        加载失败：{(error as Error | undefined)?.message ?? "评测运行不存在"}
       </p>
     );
   }
@@ -36,10 +36,10 @@ export default function EvalRunDetailPage({ params }: EvalRunDetailPageProps) {
       data-testid="eval-run-detail-page"
     >
       <header>
-        <h1 className="text-xl font-semibold">Eval Run Detail</h1>
+        <h1 className="text-xl font-semibold">评测运行详情</h1>
         <p className="font-mono text-xs text-gray-600">{data.eval_run_id}</p>
         <p className="text-xs text-gray-600">
-          ws: {data.workspace_id} · status:{" "}
+          工作区：{data.workspace_id} · 状态：{" "}
           <span
             className={`font-medium ${
               data.status === "succeeded"
@@ -51,25 +51,25 @@ export default function EvalRunDetailPage({ params }: EvalRunDetailPageProps) {
           >
             {data.status}
           </span>{" "}
-          · schema_version: {data.schema_version} · started: {data.started_at}
-          {data.finished_at ? <> · finished: {data.finished_at}</> : null}
+          · schema_version: {data.schema_version} · 开始：{data.started_at}
+          {data.finished_at ? <> · 结束：{data.finished_at}</> : null}
         </p>
       </header>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-gray-700">Metrics</h2>
+        <h2 className="text-sm font-medium text-gray-700">指标</h2>
         <MetricsTable metrics={data.metrics} />
       </section>
 
       <section className="space-y-2">
         <h2 className="text-sm font-medium text-gray-700">
-          Case Results ({data.case_results.length})
+          用例结果（{data.case_results.length}）
         </h2>
         <CaseResultsList cases={data.case_results} />
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-red-800">Failed Queries</h2>
+        <h2 className="text-sm font-medium text-red-800">失败查询</h2>
         <FailedQueryList cases={data.case_results} />
       </section>
     </main>

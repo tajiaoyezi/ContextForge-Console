@@ -13,7 +13,7 @@ export function RerankRankBadge({ before, after }: RerankRankBadgeProps) {
         className="inline-flex items-center rounded border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs text-gray-500"
         data-testid="rerank-rank-badge"
       >
-        - (rerank N/A)
+        - (无重排数据)
       </span>
     );
   }

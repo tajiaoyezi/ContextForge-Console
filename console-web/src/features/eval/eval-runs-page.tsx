@@ -24,6 +24,14 @@ const STATUS_TONE: Record<EvalRun["status"], BadgeProps["tone"]> = {
   cancelled: "idle",
 };
 
+function evalStatusLabel(s: EvalRun["status"]): string {
+  if (s === "succeeded") return "已完成";
+  if (s === "running") return "运行中";
+  if (s === "failed") return "已失败";
+  if (s === "cancelled") return "已取消";
+  return s;
+}
+
 export default function EvalRunsPage() {
   const qc = useQueryClient();
   const [selectedIDs, setSelectedIDs] = useState<string[]>([]);
@@ -56,9 +64,9 @@ export default function EvalRunsPage() {
     >
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
         <div>
-          <h1 className="text-[15px] font-semibold leading-tight">Eval Reports</h1>
+          <h1 className="text-[15px] font-semibold leading-tight">评测报告</h1>
           <p className="text-[11px] text-[var(--fg-3)]">
-            触发 eval run + 默认对比最近 5 次 + 用例级 diff + 失败 query
+            触发评测运行 + 默认对比最近 5 次 + 用例级差异 + 失败查询
           </p>
         </div>
         {selectedIDs.length >= 2 ? (
@@ -68,12 +76,12 @@ export default function EvalRunsPage() {
                 .map(encodeURIComponent)
                 .join(",")}`}
             >
-              <GitCompare size={13} /> Compare {selectedIDs.length}
+              <GitCompare size={13} /> 对比 {selectedIDs.length} 个
             </Link>
           </Button>
         ) : (
           <span className="text-[11px] text-[var(--fg-4)]">
-            勾选 ≥ 2 启用 Compare
+            勾选 ≥ 2 启用对比
           </span>
         )}
       </header>
@@ -84,7 +92,7 @@ export default function EvalRunsPage() {
       >
         <aside className="scroll-y border-r border-[var(--line-1)] bg-[var(--bg-1)] p-3.5">
           <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-4)]">
-            Trigger new eval
+            触发新评测
           </div>
           <TriggerEvalForm
             onSubmit={(v) => trigger.mutate(v)}
@@ -102,7 +110,7 @@ export default function EvalRunsPage() {
 
         <section className="scroll-y p-4" data-testid="eval-runs-list">
           <h2 className="mb-3 text-[12px] font-medium text-[var(--fg-2)]">
-            最近 5 runs
+            最近 5 次运行
           </h2>
           {list.isLoading ? (
             <p className="text-[12px] text-[var(--fg-3)]">加载中…</p>
@@ -115,7 +123,7 @@ export default function EvalRunsPage() {
             </p>
           ) : !list.data || list.data.length === 0 ? (
             <p className="text-[12px] italic text-[var(--fg-4)]">
-              暂无 eval run（先触发一次）
+              暂无评测运行（先触发一次）
             </p>
           ) : (
             <ul className="flex flex-col divide-y divide-[var(--line-1)] rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
@@ -128,7 +136,7 @@ export default function EvalRunsPage() {
                     type="checkbox"
                     checked={selectedIDs.includes(run.eval_run_id)}
                     onChange={() => toggleSelect(run.eval_run_id)}
-                    aria-label={`select ${run.eval_run_id}`}
+                    aria-label={`选中 ${run.eval_run_id}`}
                     className="size-3.5 accent-[var(--accent)]"
                   />
                   <Link
@@ -138,10 +146,10 @@ export default function EvalRunsPage() {
                     {run.eval_run_id}
                   </Link>
                   <span className="mono text-[var(--fg-3)]">
-                    ws: {run.workspace_id}
+                    工作区：{run.workspace_id}
                   </span>
                   <Badge tone={STATUS_TONE[run.status]} className="ml-auto">
-                    {run.status}
+                    {evalStatusLabel(run.status)}
                   </Badge>
                   <span className="mono text-[11px] text-[var(--fg-4)]">
                     {run.started_at}

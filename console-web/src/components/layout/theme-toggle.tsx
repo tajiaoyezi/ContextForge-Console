@@ -19,8 +19,8 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      aria-label="Toggle theme"
-      title={isDark ? "Switch to light" : "Switch to dark"}
+      aria-label="切换主题"
+      title={isDark ? "切换为浅色" : "切换为深色"}
       onClick={() => setTheme(isDark ? "light" : "dark")}
     >
       {isDark ? <Sun size={14} /> : <Moon size={14} />}

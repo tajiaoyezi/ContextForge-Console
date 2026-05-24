@@ -19,7 +19,7 @@ export function CoreHealthPanel() {
   if (isLoading) {
     return (
       <div data-testid="core-health-panel" className="rounded border bg-gray-50 p-3 text-sm">
-        正在加载 Core 健康状态…
+        正在加载核心健康状态…
       </div>
     );
   }
@@ -31,10 +31,15 @@ export function CoreHealthPanel() {
   const bg = isOffline ? "bg-red-50 border-red-300" : isUnknown ? "bg-gray-50 border-gray-300" : "bg-green-50 border-green-300";
   const statusColor = isOffline ? "text-red-700" : isUnknown ? "text-gray-700" : "text-green-700";
 
+  const statusLabel =
+    status === "online" ? "在线" :
+    status === "offline" ? "离线" :
+    status === "unknown" ? "未知" : status;
+
   return (
     <div data-testid="core-health-panel" className={`rounded border ${bg} p-3 text-sm space-y-1`}>
       <div className="flex items-center justify-between">
-        <span className={`font-medium ${statusColor}`}>Core: {status}</span>
+        <span className={`font-medium ${statusColor}`}>核心: {statusLabel}</span>
         <button
           type="button"
           onClick={() => qc.invalidateQueries({ queryKey: ["core-health"] })}
@@ -53,7 +58,7 @@ export function CoreHealthPanel() {
       )}
       {isOffline && (
         <div className="mt-2 text-xs text-red-700">
-          Core 离线 — 缓存的 workspace + jobs 列表仍可只读浏览
+          核心离线 — 缓存的工作区 + 任务列表仍可只读浏览
         </div>
       )}
     </div>

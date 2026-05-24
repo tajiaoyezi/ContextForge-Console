@@ -17,7 +17,7 @@ export function FailedFilesList({ failedFiles, errorMessage }: FailedFilesListPr
         onClick={() => setOpen((v) => !v)}
         className="text-sm font-medium text-red-700 hover:underline"
       >
-        {failedFiles.length} 失败 {open ? "▼" : "▶"}
+        {failedFiles.length} 条失败 {open ? "▼" : "▶"}
       </button>
       {open && (
         <div className="rounded border border-red-200 bg-red-50 p-3 text-sm">

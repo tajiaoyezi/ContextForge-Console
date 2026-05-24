@@ -50,14 +50,14 @@ export default function MemoryListPage() {
       {/* PageHead */}
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
         <div>
-          <h1 className="text-[15px] font-semibold leading-tight">Memory Ops</h1>
+          <h1 className="text-[15px] font-semibold leading-tight">记忆运维</h1>
           <p className="text-[11px] text-[var(--fg-3)]">
-            按 agent scope 浏览 / pin / deprecate / soft-delete memory item
+            按代理范围浏览 / 置顶 / 弃用 / 软删除记忆条目
           </p>
         </div>
         <Button variant="ghost" size="sm" asChild>
           <Link href="/memory/ops-history">
-            <History size={13} /> Operation History
+            <History size={13} /> 操作历史
           </Link>
         </Button>
       </header>
@@ -69,7 +69,7 @@ export default function MemoryListPage() {
       >
         <aside className="scroll-y border-r border-[var(--line-1)] bg-[var(--bg-1)] p-3">
           <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-4)]">
-            Agent Scope
+            代理范围
           </div>
           <MemoryScopeFilter value={filter} onChange={setFilter} />
         </aside>
@@ -77,7 +77,7 @@ export default function MemoryListPage() {
         <section className="scroll-y p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-[12px] font-medium text-[var(--fg-2)]">
-              Memory 列表
+              记忆列表
               {memories ? (
                 <span className="num ml-2 text-[var(--fg-4)]">
                   · {memories.length}
@@ -112,7 +112,7 @@ export default function MemoryListPage() {
             </ul>
           ) : (
             <p className="text-[12px] text-[var(--fg-3)]">
-              暂无 memory（按 agent scope 过滤后无结果）
+              暂无记忆条目（按代理范围过滤后无结果）
             </p>
           )}
         </section>

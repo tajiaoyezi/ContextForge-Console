@@ -27,7 +27,7 @@ export default function ObservabilityDashboardPage() {
   if (isLoading) {
     return (
       <p className="p-6 text-[12px] text-[var(--fg-3)]">
-        加载 observability 聚合中…
+        加载可观测性聚合中…
       </p>
     );
   }
@@ -39,7 +39,7 @@ export default function ObservabilityDashboardPage() {
           role="alert"
         >
           加载失败：
-          {(error as Error | undefined)?.message ?? "aggregated 不可用"}
+          {(error as Error | undefined)?.message ?? "聚合数据不可用"}
         </p>
       </div>
     );
@@ -52,13 +52,13 @@ export default function ObservabilityDashboardPage() {
     >
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
         <div>
-          <h1 className="text-[15px] font-semibold leading-tight">Observability</h1>
+          <h1 className="text-[15px] font-semibold leading-tight">可观测性</h1>
           <p className="text-[11px] text-[var(--fg-3)]">
-            5 链路 (jobs / search / memory / eval / agent) 聚合视图 + 错误日志 + 性能指标
+            5 链路（任务 / 搜索 / 记忆 / 评测 / 代理）聚合视图 + 错误日志 + 性能指标
           </p>
         </div>
         <Badge tone="ok" className="mono">
-          auto-refresh · 5s
+          自动刷新 · 5s
         </Badge>
       </header>
 
@@ -72,7 +72,7 @@ export default function ObservabilityDashboardPage() {
 
         <section>
           <h2 className="mb-2 text-[12px] font-medium text-[var(--fg-2)]">
-            Recent Errors / Warnings
+            最近错误 / 警告
           </h2>
           <ErrorEventList chains={data.chains} />
         </section>
@@ -105,7 +105,7 @@ function ChainPanel({
       <header className="flex items-center justify-between">
         <LinkBadge chain={chain} />
         <span className="num text-[11px] text-[var(--fg-4)]">
-          samples: {summary.sample_count}
+          样本：{summary.sample_count}
         </span>
       </header>
       <div className="flex flex-col gap-0.5 text-[11.5px]">
@@ -130,7 +130,7 @@ function ChainPanel({
       </div>
       <div className="border-t border-[var(--line-1)] pt-1.5">
         <p className="mb-1 text-[10px] uppercase tracking-wider text-[var(--fg-4)]">
-          最近 {summary.recent_events.length} 事件
+          最近 {summary.recent_events.length} 条事件
         </p>
         <ul className="flex flex-col gap-0.5">
           {summary.recent_events
@@ -180,7 +180,7 @@ function ErrorEventList({
         className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] px-3 py-2.5 text-[12px] text-[var(--fg-3)]"
       >
         <CheckCircle2 size={14} className="text-[var(--ok)]" />
-        无错误事件 — 全链路 healthy
+        无错误事件 — 全链路健康
       </div>
     );
   }
