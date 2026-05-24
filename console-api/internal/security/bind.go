@@ -109,23 +109,30 @@ func parseBoolEnv(key string) bool {
 	return v == "true" || v == "1" || v == "yes" || v == "on"
 }
 
-// splitListEnv 按 ';' / '\n' 优先分隔 env 字符串，无则退化按 ':' 分隔（Unix 旧行为兼容）。
-// 推荐用 ';' — 兼容 Windows 路径含冒号（如 C:\workspace）+ shell 友好。
-// 多行 '\n' 兼容 .env 文件多行场景。空串返 nil（n-1 follow-up）。
+// splitListEnv 按 ';' / '\n' 分隔 env 字符串。
+//
+// 单值（含 0 个 ';' 且 0 个 '\n'）→ 返单元素 []string{trim(s)}。
+// 历史曾按 ':' 兜底分隔（Unix PATH 风格），切 ContextForge http 模式时发现
+// 把 "http://localhost:3000" 误分成 ["http", "//localhost", "3000"] →
+// CORS middleware origin 永不匹配 → 跨源全 401（_dispatch/2026-05-24/cf-build-error.md §6.2）。
+// 同样问题影响 Windows 路径 "C:\workspace"。
+//
+// 多值用 ';' 推荐（含 URL / Windows 路径均安全）；'\n' 兼容 .env 多行场景；
+// 空串返 nil（n-1 follow-up）。
 func splitListEnv(s string) []string {
 	if s == "" {
 		return nil
 	}
-	var sep string
+	var parts []string
 	switch {
 	case strings.ContainsRune(s, ';'):
-		sep = ";"
+		parts = strings.Split(s, ";")
 	case strings.ContainsRune(s, '\n'):
-		sep = "\n"
+		parts = strings.Split(s, "\n")
 	default:
-		sep = ":"
+		// fix: 单值不再按 ':' fallback（防 URL / Windows 路径误分）
+		parts = []string{s}
 	}
-	parts := strings.Split(s, sep)
 	out := make([]string, 0, len(parts))
 	for _, p := range parts {
 		if p = strings.TrimSpace(p); p != "" {

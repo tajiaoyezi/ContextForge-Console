@@ -156,16 +156,16 @@ func TestLoadConfig_EnvSeparator_Windows(t *testing.T) {
 		}
 	})
 
-	t.Run("TEST-2.1.3-followup-n-1: 无 ; / \\n 但有 : → 退化 : 分隔（Unix 旧行为兼容）", func(t *testing.T) {
+	t.Run("TEST-2.1.3-followup-n-1: 无 ; / \\n → 单值返单元素（不再按 : 分隔；fix _dispatch/2026-05-24/cf-build-error.md §6.2）", func(t *testing.T) {
 		clearSecurityEnv(t)
-		t.Setenv("CONSOLE_API_CORS_ORIGINS", "https://a.example:8080:https://b.example:9090")
+		// 历史曾按 : fallback 把 "http://a:8080:http://b:9090" 切成 4 段；fix 后单值不再分隔。
+		t.Setenv("CONSOLE_API_CORS_ORIGINS", "https://a.example:8080")
 		cfg, err := security.LoadConfig()
 		if err != nil {
 			t.Fatalf("LoadConfig err: %v", err)
 		}
-		// 注：用 : 分隔会把含端口的 origin 切碎，所以推荐 ;。本 test 仅验证退化路径存在。
-		if len(cfg.CORSOrigins) == 0 {
-			t.Fatalf(": 分隔退化路径应存在，实际空")
+		if len(cfg.CORSOrigins) != 1 || cfg.CORSOrigins[0] != "https://a.example:8080" {
+			t.Fatalf("单值期望 [%q]，实际 %v", "https://a.example:8080", cfg.CORSOrigins)
 		}
 	})
 }
