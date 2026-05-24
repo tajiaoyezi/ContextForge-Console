@@ -361,6 +361,7 @@ fi
   - core-mock service 在 docker-compose.yml 当前为 alpine placeholder（console-api 默认 mock 模式 in-process）；真 Core 接入时用户改 env CONSOLE_API_CORE_MODE=http + BASE_URL 指向真 Core
   - 集成测在 `//go:build integration` tag 下；env INTEGRATION_TEST=1 才跑（避免 unit-test 默认拉镜像）
   - GRPCAdapter scaffold (task-7.1 SPEC-DRIFT B) 未在 docker compose 验真 gRPC 接入；ModeGRPC 启动 console-api 时报错 ErrNotImplemented；v1.x 引入 grpc dep 后 docker compose env 切 grpc 验
+  - 2026-05-24 事后补救：本 task 完工时未实测 `pnpm next build`（仅跑 unit-test + typecheck），漏发现 `console-web/src/app/eval-reports/compare/page.tsx` 缺 Suspense 边界导致 Next.js 15 静态导出阶段抛 CSR bailout error → `console-web/Dockerfile RUN pnpm build` 必失败 → `docker compose up -d` 实际起不来。已由 [PR #62](https://github.com/tajiaoyezi/ContextForge-Console/pull/62) 修复（page.tsx wrap in `<Suspense>`）。教训：未来 phase 收尾 task 的 §9 Verification 必须把 production `next build` 显式纳入（非 dev 模式），避免 spec Status=Done 与可发布实际状态漂移。
 - **下游 task 影响**：
   - 项目 v1.0 可发布：docker compose + bench baseline + integration scripts 全就位；用户拉项目 + cp .env.example .env + docker compose up -d 一键起
   - chore/phase-7-done PR：本 task 完工后立即开 chore PR 推 phase-7 Status: Draft → Done（实测 §6 smoke 10 项）
