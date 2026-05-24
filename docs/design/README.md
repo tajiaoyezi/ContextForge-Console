@@ -78,3 +78,55 @@ $url = "file:///$((Resolve-Path docs/design/claude-design-v1-2026-05-24.html).Pa
 - 重新生成 design：在 claude.ai/design 用同 prompt + 调整后再 `Download HTML` 落到此处，文件名递增 `claude-design-v2-YYYY-MM-DD.html`
 - 旧版本保留（设计迭代可追溯），README 列表添加新行
 - 同 prompt 参见本仓 chat history (`/path/to/transcript`) 或将 prompt 落 `docs/design/prompts/` 子目录
+
+---
+
+## v1 实施完成记录（2026-05-24）
+
+参考稿 `claude-design-v1-2026-05-24.html` 已按上方"实施顺序建议"完整重实施到 `console-web/` 生产栈（Next.js 15 + Tailwind 4 + Radix + 自写 shadcn-style 组件库），通过 PR #67 - #74 + 本 PR 系列推进：
+
+| PR | 内容 | merged |
+|---|---|---|
+| [#67](https://github.com/tajiaoyezi/ContextForge-Console/pull/67) | Foundation — design tokens (oklch dark+light) + Inter/JetBrains Mono + ThemeProvider + 7 base UI 组件 (button/card/badge/input/label/separator/alert-dialog) | ✓ |
+| [#68](https://github.com/tajiaoyezi/ContextForge-Console/pull/68) | Layout shell — Sidebar 240px (BrandMark + 8 nav active + CoreHealthCard + UserRow) + Topbar 48px (Breadcrumb + CmdK trigger + SSE pill + ThemeToggle) | ✓ |
+| [#69](https://github.com/tajiaoyezi/ContextForge-Console/pull/69) | Search Lab — 360px config sidebar + 1fr result area + ⌘↩ 提交 + 4 状态区分 (error/empty/success/idle) | ✓ |
+| [#70](https://github.com/tajiaoyezi/ContextForge-Console/pull/70) | Index Jobs — master-detail (420px table + 1.4fr detail) | ✓ |
+| [#71](https://github.com/tajiaoyezi/ContextForge-Console/pull/71) | Memory Ops — 260px scope sidebar + 主列表 | ✓ |
+| [#72](https://github.com/tajiaoyezi/ContextForge-Console/pull/72) | Eval Reports — 320px Trigger sidebar + runs list + Compare CTA | ✓ |
+| [#73](https://github.com/tajiaoyezi/ContextForge-Console/pull/73) | Observability — 5-chain dashboard + error/warning stream | ✓ |
+| [#74](https://github.com/tajiaoyezi/ContextForge-Console/pull/74) | Dashboard (从零完整布局) + Workspaces (reskin) + Settings (从零完整布局) 收尾 3 页 | ✓ |
+| 本 PR | 收尾留痕 + 浏览器 walkthrough 8 页截图实证 | – |
+
+### 浏览器端到端 walkthrough 实证
+
+主 repo 上 `cd console-web && pnpm exec next build && node node_modules/next/dist/bin/next start -p 3777` 后 chrome --headless 截 8 页（127.0.0.1:3777 各路由）：
+
+- 实证 8 张 PNG 落 `_dispatch/2026-05-24/redesign-final-walkthrough/`（不入 git；本机 dev artifact）
+- Dashboard 实测匹配设计稿：暗色 + Sidebar 240px brand+8nav+Core·online pulse+local-user + Topbar+breadcrumb+⌘K+SSE pill + 5 KPI cards + Recent jobs/queries + recall trend SVG sparkline + Live events 含 info/warn/error 色编码
+- Search Lab / Memory / Eval / Observability / Workspaces / Settings 同样命中设计稿外壳
+
+### 与设计稿 gap（已知 + 留下游）
+
+- **Memory Ops / Memory Detail / Ops History 内嵌子组件** 未 reskin（MemoryScopeFilter / MemoryListItem 仍 task-5.1 旧 light 样式）→ sidebar 内文本溢出（"Agent ID 必填" 截断）
+- **Index Jobs children** (JobStatusBadge / JobStageProgress / FailedFilesList) 未 reskin
+- **Search Lab children** (RerankRankBadge / SourceChunkPreview / CitationLink / ScoreBadge / VirtualResultList) 未 reskin
+- **Workspaces / Memory Detail / OpsHistory / Eval Detail / Compare 等 二级页面** 未 reskin
+- **CmdK dialog 完整组件**、**Compare methods toggle 真实现**、**Recent queries 历史 panel**、**Simulate state 4 状态切换**、**SSE pill / CoreHealthCard 真接 BFF SSE/getCoreHealth** — 全留下游 PR
+
+### 实施约束
+
+- 保所有 21 个 vitest test files / 88 cases 全过（每 PR baseline verify）
+- 保所有 test 锁定的 data-testid / label / button text / aria-label 契约
+- 不动 business logic / hooks / api 层 — 仅 visual reskin
+- 8 个 PR 全独立 review + merge + cleanup，无 stacked / 跨 PR 依赖
+
+### 主 repo 视觉验证一键
+
+```powershell
+cd console-web
+pnpm install --frozen-lockfile
+pnpm exec next build
+node node_modules/next/dist/bin/next start -p 3777
+# 另开终端：浏览器 127.0.0.1:3777 走 8 页
+# 或 chrome --headless 截图自动化：见 _dispatch/2026-05-24/ 中实际命令
+```
