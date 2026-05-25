@@ -156,7 +156,7 @@ func TestLoadConfig_EnvSeparator_Windows(t *testing.T) {
 		}
 	})
 
-	t.Run("TEST-2.1.3-followup-n-1: 无 ; / \\n → 单值返单元素（不再按 : 分隔；fix _dispatch/2026-05-24/cf-build-error.md §6.2）", func(t *testing.T) {
+	t.Run("TEST-2.1.3-followup-n-1: 无 ; / \\n → 单值返单元素（不再按 : 分隔）", func(t *testing.T) {
 		clearSecurityEnv(t)
 		// 历史曾按 : fallback 把 "http://a:8080:http://b:9090" 切成 4 段；fix 后单值不再分隔。
 		t.Setenv("CONSOLE_API_CORS_ORIGINS", "https://a.example:8080")

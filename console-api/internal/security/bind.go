@@ -28,8 +28,8 @@ type Config struct {
 	TokenPath          string   // 默认 $XDG_CONFIG_HOME/contextforge-console/token fallback ~/.contextforge-console/token
 	Readonly           bool     // 默认 false；env CONSOLE_API_READONLY=true
 	PreviewEnabled     bool     // 默认 false（preview 默认关）；env CONSOLE_API_PREVIEW=true
-	CORSOrigins        []string // 默认 []（CORS deny all）；env CONSOLE_API_CORS_ORIGINS（`;` 或 `\n` 分隔多值；无则退化 `:`）
-	WorkspaceAllowlist []string // workspace root path 白名单；env CONSOLE_API_WORKSPACE_ALLOWLIST（`;` 或 `\n` 分隔；无则退化 `:`）
+	CORSOrigins        []string // 默认 []（CORS deny all）；env CONSOLE_API_CORS_ORIGINS（`;` 或 `\n` 分隔多值；单值返单元素）
+	WorkspaceAllowlist []string // workspace root path 白名单；env CONSOLE_API_WORKSPACE_ALLOWLIST（`;` 或 `\n` 分隔；单值返单元素）
 	BasicAuthUser      string   // v1.0 留接口位不实装；空则不启用
 	BasicAuthPass      string   // 同上
 }
@@ -112,10 +112,9 @@ func parseBoolEnv(key string) bool {
 // splitListEnv 按 ';' / '\n' 分隔 env 字符串。
 //
 // 单值（含 0 个 ';' 且 0 个 '\n'）→ 返单元素 []string{trim(s)}。
-// 历史曾按 ':' 兜底分隔（Unix PATH 风格），切 ContextForge http 模式时发现
-// 把 "http://localhost:3000" 误分成 ["http", "//localhost", "3000"] →
-// CORS middleware origin 永不匹配 → 跨源全 401（_dispatch/2026-05-24/cf-build-error.md §6.2）。
-// 同样问题影响 Windows 路径 "C:\workspace"。
+// 历史曾按 ':' 兜底分隔（Unix PATH 风格），但把 "http://localhost:3000" 误分成
+// ["http", "//localhost", "3000"] → CORS middleware origin 永不匹配 → 跨源全 401；
+// 同样问题影响 Windows 路径 "C:\workspace"。Fix 落在本函数（git log -p 见原 PR）。
 //
 // 多值用 ';' 推荐（含 URL / Windows 路径均安全）；'\n' 兼容 .env 多行场景；
 // 空串返 nil（n-1 follow-up）。
