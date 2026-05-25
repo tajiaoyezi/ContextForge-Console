@@ -156,7 +156,7 @@ func captureStdout(t *testing.T, fn func()) string {
 //
 // 历史 bug：CONSOLE_API_CORS_ORIGINS=http://localhost:3000 被默认 ':' 分隔器
 // 切成 ["http", "//localhost", "3000"]，CORS middleware 永不匹配 request Origin
-// → 跨源全 401（_dispatch/2026-05-24/cf-build-error.md §6.2）。
+// → 跨源全 401。
 //
 // Fix 后单值返单元素 []string{trim(s)}，URL / Windows 路径均安全。
 // 通过 LoadConfig + CONSOLE_API_CORS_ORIGINS env 黑盒验证（splitListEnv 是包内函数）。
@@ -173,9 +173,14 @@ func TestSplitListEnv_SingleValue(t *testing.T) {
 		{"semicolon 2 URLs", "http://localhost:3000;http://127.0.0.1:3000", []string{"http://localhost:3000", "http://127.0.0.1:3000"}},
 		{"semicolon empty parts trimmed", "a; ;b", []string{"a", "b"}},
 		{"semicolon all empty → nil", " ; ; ", nil},
+		{"pure semicolon → nil", ";", nil},
 		{"newline multi-line", "a\nb\nc", []string{"a", "b", "c"}},
 		{"newline with whitespace trimmed", "a\n  b  \nc", []string{"a", "b", "c"}},
+		{"pure newline → nil", "\n", nil},
 		{"single value with whitespace trimmed", "  http://localhost:3000  ", []string{"http://localhost:3000"}},
+		{"single value with tabs trimmed", "\tfoo\t", []string{"foo"}},
+		// ';' 优先于 '\n'：含两者时按 ';' 切，'\n' 留在 segment 内 → TrimSpace 把首尾换行 trim 掉
+		{"semicolon prefers over newline", "a;b\nc;d", []string{"a", "b\nc", "d"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -268,7 +268,7 @@ curl -sS $BASE_URL/v1/health | jq '{status,contract_version,error_reason}'
 | 4 | rebuild console-api + console-web | ✅ | 全 6 容器 up + healthy |
 | 5 | console-api conformance regression | ✅ | TestMockConformance + TestHTTPConformance 全 PASS（HTTPAdapter X-Confirm 注入不退化） |
 | 6 | chrome --headless 截 11 PNG | ✅ | `_dispatch/2026-05-24/cf-http-walkthrough/01-dashboard.png` ~ `11-memory-detail.png` |
-| 7 | 视觉验证 3 关键点 | ✅ | dashboard.png 显「核心 · 在线」绿（Sidebar）+「SSE · 10」绿（Topbar）+ workspaces.png 显 `smoke-ws /tmp/smoke ready` 真实数据 |
+| 7 | 视觉验证 3 关键点 | ✅ | dashboard.png 的 Sidebar 状态点显「核心 · 在线」绿 + Topbar 状态点显「SSE · 10」绿（非 Dashboard 中部 KPI card — 后者 hard-coded mock 见 §6.4）+ workspaces.png 显 `smoke-ws /tmp/smoke ready` 真实数据 |
 
 ### 6.2 切 http 模式必备 patches（本 PR 落地）
 
