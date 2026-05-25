@@ -276,7 +276,7 @@ curl -sS $BASE_URL/v1/health | jq '{status,contract_version,error_reason}'
    - 理由：ContextForge v0.7.0 Dockerfile CMD 只起 REST proxy（无 Rust gRPC core 进程）；不加此 env 则 daemon `/v1/health` 返 503 → healthcheck 永远不过
 2. **`.env.example`** `CONSOLE_API_CORS_ORIGINS` 改 `;` 分隔
    - 理由：`splitListEnv` 默认 sep `:` 会把 `http://localhost:3000` 误分成 3 段；CORS middleware 拒绝跨源 → 前端 client fetch BFF 全 401
-   - 长期 fix：走单独 PR 修 `splitListEnv` 单值无 separator 时返 `[]string{s}`
+   - 源码 fix：✅ 已落 PR #89（splitListEnv 单值返单元素）；`.env.example` `;` 仍保留作多值显式样例
 
 ### 6.3 ContextForge 团队 follow-up（4 处 Dockerfile stale）
 
@@ -293,7 +293,7 @@ curl -sS $BASE_URL/v1/health | jq '{status,contract_version,error_reason}'
 
 - **Dashboard hard-coded mock fixture**：`console-web/src/app/page.tsx` 第 4-5 行注释 "Mock 数据是静态 — 真接 BFF (SSE / getAggregated 等) 留下游 PR"；KPI 65,613 等数字不论 mock / http 模式都显
 - **S2/S3 endpoint 在 inmem-fallback 模式返 503**：daemon 起 fallback inmem 时 TraceStore / SourceChunkStore 没 wire → 503 SERVICE_UNAVAILABLE；属 contractv1 定义合法码（Console HTTPAdapter callJSON 5xx → ErrCoreUnavailable），不影响切换
-- **`console-api/internal/security/bind.go::splitListEnv` 单值 fallback `:` bug**：本 PR 用 `;` 在 .env.example workaround，源码 fix 走单独 PR
+- **`console-api/internal/security/bind.go::splitListEnv` 单值 fallback `:` bug**：✅ 源码 fix 已落 PR #89（单值返单元素，URL/Windows 路径不再误切）；本 PR `.env.example` `;` workaround 仍保留作多 origin 显式样例（向前兼容 fix）
 
 ---
 
