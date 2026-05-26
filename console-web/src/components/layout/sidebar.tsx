@@ -2,10 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { getCoreHealth } from "@/lib/api/core-health";
+import {
+  getCoreHealth,
+  getDetailedCoreHealth,
+  type ComponentHealth,
+} from "@/lib/api/core-health";
 import { NAV_ITEMS } from "./nav";
 import { HealthDot } from "./health-dot";
 
@@ -83,7 +89,6 @@ export function Sidebar() {
   );
 }
 
-/** 22x22 渐变方块 + 内嵌简化 CF logo（clip-path 形）— 设计稿 brand-mark 复刻 */
 function BrandMark() {
   return (
     <div
@@ -108,8 +113,13 @@ function BrandMark() {
  * PR 2 用 <div> 而非 <Link>/<button>：避免被 sidebar.test (TEST-1.5.5 锁定 8 link) 误算入；
  * useRouter 也会因为 test 里 `vi.mock("next/navigation")` 完全替换模块而 undefined。
  * 接 BFF 后 sidebar.test 必须用 QueryProvider 包裹 render。
+ *
+ * PR-C (v0.8 2026-05-27): 加 "Detail" toggle button — expand 后真接
+ * /api/v1/health/core/detailed 显 5 链路 ComponentHealth (db/index/embed/retriever/eval)。
+ * Toggle 用 <button> 不破 TEST-1.5.5 "exactly 8 link" 契约；按 ADR-020 detailed poll 30s。
  */
 function CoreHealthCard() {
+  const [expanded, setExpanded] = useState(false);
   const { data, isLoading, isError } = useQuery({
     queryKey: ["core-health"],
     queryFn: getCoreHealth,
@@ -117,7 +127,6 @@ function CoreHealthCard() {
     retry: 1,
   });
 
-  // 4 状态：loading / online / offline-or-unknown / error
   let tone: "ok" | "warn" | "err" | "idle" = "idle";
   let label = "加载中…";
   let sub = "—";
@@ -149,20 +158,123 @@ function CoreHealthCard() {
     <div
       role="status"
       aria-label="核心服务连接状态"
-      className="flex items-center gap-2.5 rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-2)] p-2"
+      className="flex flex-col gap-1.5 rounded-[var(--radius)] border border-[var(--line-1)] bg-[var(--bg-2)] p-2"
     >
-      <HealthDot tone={tone} pulse={tone === "ok"} />
-      <div className="flex min-w-0 flex-col leading-tight">
-        <span className="text-[12px] font-medium">{label}</span>
-        <span className="mono truncate text-[11px] text-[var(--fg-3)]" title={sub}>
-          {sub}
-        </span>
+      <div className="flex items-center gap-2.5">
+        <HealthDot tone={tone} pulse={tone === "ok"} />
+        <div className="flex min-w-0 flex-1 flex-col leading-tight">
+          <span className="text-[12px] font-medium">{label}</span>
+          <span className="mono truncate text-[11px] text-[var(--fg-3)]" title={sub}>
+            {sub}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          aria-controls="core-health-detail"
+          aria-label={expanded ? "收起核心 5 链路详情" : "展开核心 5 链路详情"}
+          className="grid size-5 shrink-0 place-items-center rounded-[var(--radius-sm)] text-[var(--fg-3)] hover:bg-[var(--bg-3)] hover:text-[var(--fg-1)]"
+        >
+          <ChevronDown
+            size={14}
+            className={cn("transition-transform", expanded && "rotate-180")}
+          />
+        </button>
       </div>
+      {expanded ? (
+        <div id="core-health-detail" className="border-t border-[var(--line-1)] pt-1.5">
+          <CoreHealthDetail />
+        </div>
+      ) : null}
     </div>
   );
 }
 
-/** User row — v1.0 单用户本地 token，无登录概念，静态显示 */
+const COMPONENT_LABELS: Record<string, string> = {
+  db: "数据库",
+  index: "索引",
+  embed: "向量化",
+  retriever: "检索",
+  eval: "评测",
+};
+
+const COMPONENT_ORDER = ["db", "index", "embed", "retriever", "eval"] as const;
+
+function CoreHealthDetail() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["core-health-detailed"],
+    queryFn: getDetailedCoreHealth,
+    refetchInterval: 30_000,
+    retry: 1,
+  });
+
+  if (isLoading) {
+    return (
+      <p className="text-[11px] text-[var(--fg-3)]">加载 5 链路细分…</p>
+    );
+  }
+  if (isError) {
+    return (
+      <p className="text-[11px] text-[var(--err)]">细分查询失败 · BFF 不可达</p>
+    );
+  }
+  const components = data?.components ?? {};
+  const totalMs = data?.total_latency_ms;
+  return (
+    <ul className="flex flex-col gap-0.5" aria-label="核心 5 链路">
+      {COMPONENT_ORDER.map((key) => (
+        <ComponentRow key={key} keyName={key} comp={components[key]} />
+      ))}
+      {typeof totalMs === "number" ? (
+        <li className="mono pt-0.5 text-right text-[10px] text-[var(--fg-4)]">
+          总延迟 {totalMs}ms
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+function componentTone(status: string | undefined): "ok" | "warn" | "err" | "idle" {
+  if (status === "healthy") return "ok";
+  if (status === "degraded") return "warn";
+  if (status === "unreachable") return "err";
+  return "idle";
+}
+
+function ComponentRow({
+  keyName,
+  comp,
+}: {
+  keyName: string;
+  comp?: ComponentHealth;
+}) {
+  const tone = componentTone(comp?.status);
+  const label = COMPONENT_LABELS[keyName] ?? keyName;
+  const latency = comp?.latency_ms;
+  const right = comp
+    ? typeof latency === "number"
+      ? `${latency}ms`
+      : "—"
+    : "未上报";
+  return (
+    <li className="flex items-center gap-1.5 text-[11px]">
+      <HealthDot tone={tone} pulse={false} />
+      <span className="flex-1 truncate text-[var(--fg-2)]" title={comp?.error_reason ?? ""}>
+        {label}
+      </span>
+      <span
+        className={cn(
+          "mono",
+          tone === "err" ? "text-[var(--err)]" : "text-[var(--fg-4)]"
+        )}
+      >
+        {right}
+      </span>
+    </li>
+  );
+}
+
 function UserRow() {
   return (
     <div className="flex items-center gap-2.5 px-1 py-1">
