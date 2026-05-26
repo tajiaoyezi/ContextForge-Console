@@ -13,6 +13,8 @@ function opTypeStyle(opType: string): string {
   switch (opType) {
     case "pin":
       return "bg-[var(--accent-soft)] text-[var(--accent-hi)]";
+    case "unpin":
+      return "bg-[var(--bg-2)] text-[var(--fg-2)]";
     case "deprecate":
       return "bg-[var(--warn-soft)] text-[var(--warn)]";
     case "soft_delete":
@@ -25,6 +27,7 @@ function opTypeStyle(opType: string): string {
 function opTypeLabel(opType: string): string {
   switch (opType) {
     case "pin": return "置顶";
+    case "unpin": return "取消置顶";
     case "deprecate": return "弃用";
     case "soft_delete": return "软删除";
     default: return opType;

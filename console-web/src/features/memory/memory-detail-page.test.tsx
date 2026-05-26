@@ -48,6 +48,16 @@ function mockGetReturn(mem: typeof mockMemoryPreviewOff) {
     if (u.includes("/api/v1/memory/mem-mock-1/soft-delete") && init?.method === "POST") {
       return { ok: true, status: 200, text: async () => "", json: async () => ({ status: "soft_deleted" }) } as Response;
     }
+    // PR-D (v0.8 2026-05-27 ADR-021): events client mock — memory-detail-page 当前不直消费
+    // events，留此 mock 防未来该页加 per-memory 操作历史 section 时 jsdom 拒 fetch 报噪。
+    if (u.includes("/api/v1/observability/events")) {
+      return {
+        ok: true,
+        status: 200,
+        text: async () => "",
+        json: async () => [],
+      } as Response;
+    }
     throw new Error(`unexpected fetch: ${u}`);
   };
 }
