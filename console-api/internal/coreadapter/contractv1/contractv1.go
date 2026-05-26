@@ -266,6 +266,9 @@ type AgentScope struct {
 // CoreHealth 聚合 Core 连接健康与契约诊断（task-1.2 §3 +2 对象之一）。字段按
 // PRD Phase 2 验收「连接状态 / 最近成功连接时间 / 错误原因」+ AC4/AC5 建模。
 // last_connected_at / error_reason 用 *T（R7：从未连接 / 无错误 ≠ 零值）。
+//
+// v0.8 ADR-020：?detailed=true 时附 Components map（5 链路细分）+ TotalLatencyMs；
+// 用 omitempty 不破坏 v0.7.x 客户端（默认不带 query 时这两个字段不出现）。
 type CoreHealth struct {
 	Status string `json:"status"` // "healthy" / "degraded" / "unreachable"
 	// ContractVersion 在健康/诊断面暴露契约版本（AC5）。
@@ -275,9 +278,48 @@ type CoreHealth struct {
 	// MissingMustHaveFields 汇总各对象缺失的 must-have 字段，供诊断页提示
 	// "Core 未提供必需字段"（AC4 / R7 / PRD §字段分级）。
 	MissingMustHaveFields []FieldAvailability `json:"missing_must_have_fields"`
+	// Components — ContextForge v0.8 P2 #7 ADR-020：?detailed=true 才返。
+	// 5 个 key: db/index/embed/retriever/eval；caller 用 nil-check 决定是否渲染细分 UI。
+	Components map[string]ComponentHealth `json:"components,omitempty"`
+	// TotalLatencyMs — detailed scan 总耗时（≤ 500ms by ADR-020；UI poll ≥ 30s）。
+	TotalLatencyMs *int64 `json:"total_latency_ms,omitempty"`
 }
 
 // HasMissingMustHaveFields 报告是否存在任一 Core 未提供的 must-have 字段。
 func (h CoreHealth) HasMissingMustHaveFields() bool {
 	return len(h.MissingMustHaveFields) > 0
+}
+
+// ComponentHealth — ContextForge v0.8 P2 #7 GET /v1/health?detailed=true 元素 (ADR-020)。
+// 5 链路 (db/index/embed/retriever/eval) 各一份。聚合：任一 unreachable → overall
+// unreachable (HTTP 503)；任一 degraded → overall degraded (HTTP 200)。
+type ComponentHealth struct {
+	Name        string  `json:"name"`
+	Status      string  `json:"status"` // "healthy" / "degraded" / "unreachable"
+	LatencyMs   *int64  `json:"latency_ms,omitempty"`
+	ErrorReason *string `json:"error_reason,omitempty"`
+}
+
+// ChunksStats — ContextForge v0.8 P1 #3 GET /v1/stats/chunks 返值（Console Dashboard
+// "已索引块" KPI 真接）。?workspace_id=<id> optional；MemStore fallback 返 {0, 0}。
+type ChunksStats struct {
+	Total      int64 `json:"total"`
+	TodayDelta int64 `json:"today_delta"`
+}
+
+// QueryRecord — ContextForge v0.8 P1 #5 GET /v1/queries 列表元素（Console Dashboard
+// "最近搜索查询" panel 真接）。Source: in-memory TraceStore，daemon restart 失。
+type QueryRecord struct {
+	QueryID     string `json:"query_id"`
+	Query       string `json:"query"`
+	TsUnix      int64  `json:"ts_unix"`
+	WorkspaceID string `json:"workspace_id"`
+}
+
+// ListEvalRunsFilter — ContextForge v0.8 P1 #4 GET /v1/eval-runs 入参。
+// 空字符串 = 不约束；Limit default 50 / max 200（adapter 层 clamp）。
+type ListEvalRunsFilter struct {
+	WorkspaceID string
+	Status      string
+	Limit       int
 }

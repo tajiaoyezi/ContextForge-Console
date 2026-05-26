@@ -21,6 +21,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -299,5 +300,59 @@ func (a *HTTPAdapter) StreamObservability(ctx context.Context) (<-chan contractv
 func (a *HTTPAdapter) Health(ctx context.Context) (contractv1.CoreHealth, error) {
 	var h contractv1.CoreHealth
 	err := a.callJSON(ctx, http.MethodGet, "/v1/health", nil, &h)
+	return h, err
+}
+
+// ────────── ContextForge v0.8 add-only endpoints ──────────
+
+// GetChunkStats —— v0.8 P1 #3 GET /v1/stats/chunks
+func (a *HTTPAdapter) GetChunkStats(ctx context.Context, workspaceID string) (contractv1.ChunksStats, error) {
+	var s contractv1.ChunksStats
+	path := "/v1/stats/chunks"
+	if workspaceID != "" {
+		q := url.Values{}
+		q.Set("workspace_id", workspaceID)
+		path += "?" + q.Encode()
+	}
+	err := a.callJSON(ctx, http.MethodGet, path, nil, &s)
+	return s, err
+}
+
+// ListEvalRuns —— v0.8 P1 #4 GET /v1/eval-runs (list with filter)
+func (a *HTTPAdapter) ListEvalRuns(ctx context.Context, filter contractv1.ListEvalRunsFilter) ([]contractv1.EvalRun, error) {
+	var runs []contractv1.EvalRun
+	q := url.Values{}
+	if filter.WorkspaceID != "" {
+		q.Set("workspace_id", filter.WorkspaceID)
+	}
+	if filter.Status != "" {
+		q.Set("status", filter.Status)
+	}
+	if filter.Limit > 0 {
+		q.Set("limit", strconv.Itoa(filter.Limit))
+	}
+	path := "/v1/eval-runs"
+	if enc := q.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	err := a.callJSON(ctx, http.MethodGet, path, nil, &runs)
+	return runs, err
+}
+
+// ListQueries —— v0.8 P1 #5 GET /v1/queries (recent search queries)
+func (a *HTTPAdapter) ListQueries(ctx context.Context, limit int) ([]contractv1.QueryRecord, error) {
+	var rows []contractv1.QueryRecord
+	path := "/v1/queries"
+	if limit > 0 {
+		path += "?limit=" + strconv.Itoa(limit)
+	}
+	err := a.callJSON(ctx, http.MethodGet, path, nil, &rows)
+	return rows, err
+}
+
+// GetDetailedHealth —— v0.8 P2 #7 GET /v1/health?detailed=true (ADR-020 5 链路细分)
+func (a *HTTPAdapter) GetDetailedHealth(ctx context.Context) (contractv1.CoreHealth, error) {
+	var h contractv1.CoreHealth
+	err := a.callJSON(ctx, http.MethodGet, "/v1/health?detailed=true", nil, &h)
 	return h, err
 }

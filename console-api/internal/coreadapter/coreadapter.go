@@ -107,4 +107,25 @@ type CoreAdapter interface {
 
 	// Health —— CoreHealth；为 R7 优雅降级 + 健康检查提示留契约位（AC4）。
 	Health(ctx context.Context) (contractv1.CoreHealth, error)
+
+	// ────────── ContextForge v0.8 add-only endpoints (Phase 8) ──────────
+
+	// GetChunkStats —— v0.8 P1 #3 GET /v1/stats/chunks (Dashboard "已索引块" KPI)。
+	// workspaceID 空 = 跨 workspace 聚合；MemStore fallback 返 {0, 0} 不 503。
+	GetChunkStats(ctx context.Context, workspaceID string) (contractv1.ChunksStats, error)
+
+	// ListEvalRuns —— v0.8 P1 #4 GET /v1/eval-runs (Dashboard "最近评测" + "召回趋势")。
+	// 空 filter 字段 = 不约束；Limit default 50 / max 200 由 server 端 clamp。
+	// Sort: started_at DESC（最近优先）。
+	ListEvalRuns(ctx context.Context, filter contractv1.ListEvalRunsFilter) ([]contractv1.EvalRun, error)
+
+	// ListQueries —— v0.8 P1 #5 GET /v1/queries (Dashboard "最近搜索查询")。
+	// limit default 20 / max 100；Source: in-memory TraceStore（daemon restart 丢）；
+	// Sort: insertion order DESC。
+	ListQueries(ctx context.Context, limit int) ([]contractv1.QueryRecord, error)
+
+	// GetDetailedHealth —— v0.8 P2 #7 GET /v1/health?detailed=true (ADR-020)。
+	// 返 CoreHealth.Components (5 链路 ComponentHealth) + TotalLatencyMs。
+	// 默认 Health() 不带 query 仍是 binary 视图；本方法 opt-in detailed 视图。
+	GetDetailedHealth(ctx context.Context) (contractv1.CoreHealth, error)
 }

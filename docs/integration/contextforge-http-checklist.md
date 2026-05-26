@@ -1,6 +1,6 @@
 # ContextForge 联调 checklist
 
-> **状态**：2026-05-26 — ContextForge **v0.7.2** ship (`ec0a621`，annotated tag `v0.7.2` + GitHub Release page live)。v0.7.0 22-endpoint conformance 100% PASS + Console 切 http 模式完成（详 §6）；v0.7.1 修 4 处 Dockerfile stale（§6.3 ✅）；v0.7.2 按 F1=(a) ADR-018 默认改 503 强制 opt-in fix silent footgun（详 §6.5）+ F2 RELEASE_NOTES + F3 Release page 全 ship。Console 端 F1/F2/F3 全 ack；F4 v0.8 长期路径（ghcr.io 公开 image + production 2-service stack）在 ContextForge 团队评估。
+> **状态**：2026-05-27 — ContextForge **v0.8.0** ship (`622155b`，annotated tag `v0.8.0` + GitHub Release page live)。22-endpoint conformance + 切 http 模式 + v0.7.1 Dockerfile fix + v0.7.2 ADR-018 footgun fix 全 ack。**v0.8.0 关闭 backlog 6 项** (P0×2 + P1×3 + P2 #7)，4 个 add-only endpoint + ADR-020/021 ship；Console 端基础设施 PR-A 本 PR 同步 contract + adapter + BFF。剩 5 项 (P2 #6 / P3 #8 #9 / P4 #10 #11) 留 v0.9.0 评估。
 >
 > **owner 标记**：
 > - **ContextForge 团队** = `H:\devlopment\code\contextforge` repo 维护者；v0.7.0 evidence 在 `docs/releases/v0.7.0-evidence.md`
@@ -18,10 +18,11 @@
 | 0.3 | Auth 模式 | ✅ | trusted-network 默认（无 token），与 Console `CONSOLE_API_CORE_AUTH_MODE` 默认一致 |
 | 0.4 | Contract version | ✅ | `v1`（与 `console-api/internal/coreadapter/contractv1` 一致） |
 | 0.5 | Daemon 启动形态 | ✅ | **2 进程**：`./contextforge-core 127.0.0.1:50551 <data-dir>` + `./contextforge console-api-serve --addr 127.0.0.1:48181 --grpc-addr 127.0.0.1:50551` |
-| 0.6 | Docker image | ⚠️ | ContextForge 无公开 registry image；需 local clone+build 或等 ContextForge ship `ghcr.io/<org>/contextforge:v0.7.x`（无 ETA）→ **用户决策项** |
+| 0.6 | Docker image | ⚠️ | ContextForge 无公开 registry image；需 local clone+build 或等 ContextForge ship `ghcr.io/<org>/contextforge:v0.x.x`（v0.8 F4 仍未 ship）→ **用户决策项** |
 | 0.7 | OpenAPI schema | ⚠️ | `docs/consoleapi/openapi.yaml` 是 v0.3 stale；**`internal/contractv1/contractv1.go` 是权威** |
 | 0.8 | v0.7.1 ship 信号 | ✅ | tag `v0.7.1`（annotated）on `233ced5`；4 处 Dockerfile stale 全修 + `ENV CONSOLE_API_FALLBACK_INMEM=1` 默认让 single-image deployment out-of-box healthy；详 §6.3 |
 | 0.9 | v0.7.2 ship 信号 | ✅ | tag `v0.7.2`（annotated）on `ec0a621` + GitHub Release page live；ADR-018 F1=(a) 默认改 503 强制 opt-in（删 image 默认 ENV）；详 §6.5 F1 |
+| 0.10 | v0.8.0 ship 信号 | ✅ | tag `v0.8.0`（annotated）on `622155b` + GitHub Release page live；6 项 backlog 关闭（P0 #1 inmem-fallback drill-down + P0 #2 memory.* event 桥接 ADR-021 + P1 #3 chunks stats + P1 #4 list eval-runs + P1 #5 queries + P2 #7 detailed health ADR-020）；add-only contract 不破 v0.7.x 客户端；详 §6.5 |
 
 ---
 
@@ -310,14 +311,33 @@ ContextForge 团队 ship v0.7.1 (`233ced5`) 同时给出 4 项 follow-up backlog
 | F1 | 默认 `CONSOLE_API_FALLBACK_INMEM=1` silent footgun — 3 选 1：(a) 默认改 503 强制 opt-in / (b) startup-banner WARN / (c) ship 2 进程 image | 中 | ✅ **v0.7.2 ship (a)** — ADR-018 默认改 503 强制 opt-in；Dockerfile 删 ENV 行；保留 env 名 `CONSOLE_API_FALLBACK_INMEM`；binary code 无变更 | ✅ **本 PR ship** — docker-compose.yml 仍显式设 `CONSOLE_API_FALLBACK_INMEM: '1'` 作 opt-in；image tag 切 `v0.7.0 → v0.7.2`；.env.example 注释 break change |
 | F2 | `RELEASE_NOTES.md` 缺 v0.7.1 段 | 低 | ✅ **v0.7.2 ship** — RELEASE_NOTES v0.7.1 + v0.7.2 完整段 | 无 |
 | F3 | GitHub Release page 创建 | 低 | ✅ **v0.7.2 ship** — v0.7.0 + v0.7.1 + v0.7.2 三个 Release page 全 live | 无 |
-| F4 | 长期 v0.8 路径：ship `contextforge-core` 独立 image + `docker-compose.production.yml` 范例 stack；single-image 明确标 dev/PoC only | 长期 | ⏳ 留独立 phase 提案（待 v0.8 phase plan） | v0.8 ship 后 Console docker-compose 切到 2-service stack；当前 §0.6 docker image 决策方案随之变化 |
+| F4 | 长期 v0.8 路径：ship `contextforge-core` 独立 image + `docker-compose.production.yml` 范例 stack；single-image 明确标 dev/PoC only | 长期 | ⏳ **v0.8 P3 #8/#9 仍未 ship**（留 v0.9.0） | v0.9 ship 后 Console docker-compose 切到 2-service stack |
+
+### 6.6 ContextForge v0.8.0 backlog 11 项进度（progress 2026-05-27）
+
+ContextForge v0.8.0 (`622155b` + tag `v0.8.0`) **关闭 6 项** (P0×2 + P1×3 + P2 #7)；剩 5 项留 v0.9.0。
+
+| # | 项 | 优先级 | ContextForge 状态 | Console 端动作 (本 PR-A + 后续 PR-B/C/D) |
+|---|---|---|---|---|
+| P0 #1 | MemStore inmem-fallback drill-down (chunkCache + traceCache FIFO cap=256) | P0 | ✅ **v0.8 ship** (PR #99) | 本 PR-A: docker-compose image bump v0.7.2 → v0.8.0；S2/S3 inmem-fallback 不再 503 |
+| P0 #2 | `memory.*` event 桥接 (ADR-021) | P0 | ✅ **v0.8 ship** (PR #100) | 后续 PR-D 消费 `GET /v1/observability/events?event_type=memory.*` |
+| P1 #3 | `GET /v1/stats/chunks` (Dashboard 已索引块 KPI) | P1 | ✅ **v0.8 ship** (PR #101) | 本 PR-A: HTTPAdapter `GetChunkStats` + BFF `/api/v1/stats/chunks`；后续 PR-B Dashboard 真接 |
+| P1 #4 | `GET /v1/eval-runs` list (Dashboard 召回趋势) | P1 | ✅ **v0.8 ship** (PR #102) | 本 PR-A: HTTPAdapter `ListEvalRuns`；BFF 现有 eval list endpoint 复用；后续 PR-B Dashboard 真接 |
+| P1 #5 | `GET /v1/queries` (Dashboard 最近搜索查询) | P1 | ✅ **v0.8 ship** (PR #103) | 本 PR-A: HTTPAdapter `ListQueries` + BFF `/api/v1/queries`；后续 PR-B Dashboard 真接 |
+| P2 #6 | `MemoryItem.is_pinned` 字段（D5 BREAKING amendment window） | P2 | ⏳ **留 v0.9.0** (需 ADR-015 D5 修订) | 等 v0.9 ship，Memory list UI 加 pin star icon |
+| P2 #7 | `GET /v1/health?detailed=true` (ADR-020 5 链路细分) | P2 | ✅ **v0.8 ship** (PR #104) | 本 PR-A: HTTPAdapter `GetDetailedHealth` + BFF `/api/v1/health/core/detailed`；后续 PR-C 5 链路 UI |
+| P3 #8 | `ghcr.io` 公开 image push | P3 | ⏳ **留 v0.9.0** | v0.9 ship 后 Console docker-compose 切 `image: ghcr.io/...:v0.9.x` |
+| P3 #9 | `docker-compose.production.yml` 范例 2-service stack | P3 | ⏳ **留 v0.9.0** | v0.9 ship 后 Console docker-compose 切 2 service 拓扑；删 `CONTEXTFORGE_REPO_PATH` |
+| P4 #10 | TraceStore SQLite 持久化（daemon restart 不丢） | P4 | ⏳ **留 v0.9.0** | 无 Console 端依赖动作 |
+| P4 #11 | `?wait=` 真 long-poll honoring | P4 | ⏳ **留 v0.9.0** | 无 Console 端依赖动作（BFF SSE bridge 现行兜底） |
 
 参考：
-- ContextForge master commit `ec0a621` (v0.7.2): https://github.com/tajiaoyezi/contextforge/commit/ec0a621
-- ContextForge tag `v0.7.2`: https://github.com/tajiaoyezi/contextforge/releases/tag/v0.7.2
-- ContextForge ADR-018 (fallback-inmem default reversal): https://github.com/tajiaoyezi/contextforge/blob/v0.7.2/docs/decisions/adr-018-fallback-inmem-default-reversal.md
-- ContextForge RELEASE_NOTES v0.7.1 + v0.7.2: https://github.com/tajiaoyezi/contextforge/blob/v0.7.2/RELEASE_NOTES.md
-- ContextForge PR #94 (v0.7.1 dockerfile fix; 含 2 轮 reviewer 意见 + F1 中等风险标记): https://github.com/tajiaoyezi/contextforge/pull/94
+- ContextForge v0.7.2 master `ec0a621` + tag https://github.com/tajiaoyezi/contextforge/releases/tag/v0.7.2
+- ContextForge v0.8.0 master `622155b` + tag https://github.com/tajiaoyezi/contextforge/releases/tag/v0.8.0
+- ContextForge ADR-018 (fallback-inmem default reversal)
+- ContextForge ADR-020 (health component breakdown) https://github.com/tajiaoyezi/contextforge/blob/v0.8.0/docs/decisions/adr-020-health-component-breakdown.md
+- ContextForge ADR-021 (memory event bus bridge) https://github.com/tajiaoyezi/contextforge/blob/v0.8.0/docs/decisions/adr-021-memory-event-bus-bridge.md
+- v0.8 evidence + artifacts: https://github.com/tajiaoyezi/contextforge/blob/v0.8.0/docs/releases/v0.8.0-evidence.md
 
 ---
 

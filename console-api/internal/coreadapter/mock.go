@@ -368,6 +368,58 @@ func (m *MockAdapter) Health(ctx context.Context) (contractv1.CoreHealth, error)
 	}, nil
 }
 
+// ────────── ContextForge v0.8 add-only mock impls ──────────
+
+// GetChunkStats Mock 返确定性数据（Dashboard "已索引块" 演示）
+func (m *MockAdapter) GetChunkStats(ctx context.Context, workspaceID string) (contractv1.ChunksStats, error) {
+	return contractv1.ChunksStats{Total: 12345, TodayDelta: 234}, nil
+}
+
+// ListEvalRuns Mock 返单条已完成 eval（含 metrics 让 Dashboard 召回趋势可渲染）
+func (m *MockAdapter) ListEvalRuns(ctx context.Context, filter contractv1.ListEvalRunsFilter) ([]contractv1.EvalRun, error) {
+	finished := mockTime.Add(time.Hour)
+	return []contractv1.EvalRun{
+		{
+			EvalRunID:      "eval-mock-1",
+			WorkspaceID:    "ws-mock-1",
+			Status:         "succeeded",
+			StartedAt:      mockTime,
+			FinishedAt:     &finished,
+			Metrics:        map[string]float64{"recall@5": 0.78, "recall@10": 0.86, "precision@5": 0.71},
+			CaseResults:    []contractv1.CaseResult{},
+			SchemaVersion:  "v1",
+			ConfigSnapshot: nil,
+		},
+	}, nil
+}
+
+// ListQueries Mock 返确定性几条最近查询
+func (m *MockAdapter) ListQueries(ctx context.Context, limit int) ([]contractv1.QueryRecord, error) {
+	return []contractv1.QueryRecord{
+		{QueryID: "qry-mock-1", Query: "rerank scope 过滤", TsUnix: mockTime.Unix(), WorkspaceID: "ws-mock-1"},
+		{QueryID: "qry-mock-2", Query: "memory deprecate API", TsUnix: mockTime.Unix() - 60, WorkspaceID: "ws-mock-1"},
+	}, nil
+}
+
+// GetDetailedHealth Mock 返 healthy + 5 链路全 healthy
+func (m *MockAdapter) GetDetailedHealth(ctx context.Context) (contractv1.CoreHealth, error) {
+	h, _ := m.Health(ctx)
+	latency := int64(42)
+	mk := func(name string) contractv1.ComponentHealth {
+		lat := int64(8)
+		return contractv1.ComponentHealth{Name: name, Status: "healthy", LatencyMs: &lat}
+	}
+	h.Components = map[string]contractv1.ComponentHealth{
+		"db":        mk("db"),
+		"index":     mk("index"),
+		"embed":     mk("embed"),
+		"retriever": mk("retriever"),
+		"eval":      mk("eval"),
+	}
+	h.TotalLatencyMs = &latency
+	return h, nil
+}
+
 // Phase 5 prereq v3 — 4 memory 方法实现（GREEN commit）
 
 func (m *MockAdapter) GetMemory(ctx context.Context, memoryID string) (contractv1.MemoryItem, error) {
