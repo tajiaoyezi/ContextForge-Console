@@ -113,3 +113,17 @@ func (a *GRPCAdapter) StreamObservability(ctx context.Context) (<-chan contractv
 func (a *GRPCAdapter) Health(ctx context.Context) (contractv1.CoreHealth, error) {
 	return contractv1.CoreHealth{}, notImplemented("Health")
 }
+
+// v0.8 add-only endpoints — scaffold (待 gRPC 完整实施 v1.x 时落地)
+func (a *GRPCAdapter) GetChunkStats(ctx context.Context, workspaceID string) (contractv1.ChunksStats, error) {
+	return contractv1.ChunksStats{}, notImplemented("GetChunkStats")
+}
+func (a *GRPCAdapter) ListEvalRuns(ctx context.Context, filter contractv1.ListEvalRunsFilter) ([]contractv1.EvalRun, error) {
+	return nil, notImplemented("ListEvalRuns")
+}
+func (a *GRPCAdapter) ListQueries(ctx context.Context, limit int) ([]contractv1.QueryRecord, error) {
+	return nil, notImplemented("ListQueries")
+}
+func (a *GRPCAdapter) GetDetailedHealth(ctx context.Context) (contractv1.CoreHealth, error) {
+	return contractv1.CoreHealth{}, notImplemented("GetDetailedHealth")
+}

@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -192,14 +193,29 @@ func NewFakeHTTPServer(t *testing.T) *httptest.Server {
 
 	// ────────── eval-runs ──────────
 	mux.HandleFunc("/v1/eval-runs", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost {
+		switch r.Method {
+		case http.MethodPost:
 			var req contractv1.EvalRunCreate
 			_ = json.NewDecoder(r.Body).Decode(&req)
 			run, _ := mock.TriggerEvalRun(r.Context(), req)
 			writeJSON(w, http.StatusOK, run)
-			return
+		case http.MethodGet:
+			// v0.8 P1 #4 list endpoint
+			q := r.URL.Query()
+			filter := contractv1.ListEvalRunsFilter{
+				WorkspaceID: q.Get("workspace_id"),
+				Status:      q.Get("status"),
+			}
+			if v := q.Get("limit"); v != "" {
+				if n, err := strconv.Atoi(v); err == nil {
+					filter.Limit = n
+				}
+			}
+			runs, _ := mock.ListEvalRuns(r.Context(), filter)
+			writeJSON(w, http.StatusOK, runs)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
 		}
-		w.WriteHeader(http.StatusMethodNotAllowed)
 	})
 	mux.HandleFunc("/v1/eval-runs/", func(w http.ResponseWriter, r *http.Request) {
 		id := strings.TrimPrefix(r.URL.Path, "/v1/eval-runs/")
@@ -224,8 +240,34 @@ func NewFakeHTTPServer(t *testing.T) *httptest.Server {
 		writeJSON(w, http.StatusOK, events)
 	})
 	mux.HandleFunc("/v1/health", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("detailed") == "true" {
+			// v0.8 P2 #7 ADR-020 detailed health
+			h, _ := mock.GetDetailedHealth(r.Context())
+			writeJSON(w, http.StatusOK, h)
+			return
+		}
 		h, _ := mock.Health(r.Context())
 		writeJSON(w, http.StatusOK, h)
+	})
+
+	// ────────── ContextForge v0.8 add-only endpoints ──────────
+
+	// v0.8 P1 #3 chunks stats
+	mux.HandleFunc("/v1/stats/chunks", func(w http.ResponseWriter, r *http.Request) {
+		s, _ := mock.GetChunkStats(r.Context(), r.URL.Query().Get("workspace_id"))
+		writeJSON(w, http.StatusOK, s)
+	})
+
+	// v0.8 P1 #5 recent queries
+	mux.HandleFunc("/v1/queries", func(w http.ResponseWriter, r *http.Request) {
+		limit := 0
+		if v := r.URL.Query().Get("limit"); v != "" {
+			if n, err := strconv.Atoi(v); err == nil {
+				limit = n
+			}
+		}
+		rows, _ := mock.ListQueries(r.Context(), limit)
+		writeJSON(w, http.StatusOK, rows)
 	})
 
 	return httptest.NewServer(mux)

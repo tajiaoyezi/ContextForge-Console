@@ -20,6 +20,7 @@ import (
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/jobs"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/memory"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/observability"
+	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/platform"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/search"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/security"
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/workspace"
@@ -146,6 +147,14 @@ func NewRouter(
 	// 序列化前调 security.MaybeRedactPreview 清 chunk_text_preview（D5）。
 	// NewRouter 签名第七次扩 — task-1.3 §10 下游 "Phase 7+ 在骨架上挂载" 授权。
 	observability.RegisterAggregatedRoutes(api, adapter, secCfg, aggregator)
+
+	// Phase 8 ContextForge v0.8 ack：3 个 add-only passthrough endpoint
+	//   - GET /stats/chunks          (P1 #3 → Dashboard "已索引块" KPI)
+	//   - GET /queries               (P1 #5 → Dashboard "最近搜索查询" panel)
+	//   - GET /health/core/detailed  (P2 #7 → CoreHealthCard 5 链路细分)
+	// 不挂 ConfirmMiddleware (全 read)；ReadonlyMiddleware 同样 read-pass.
+	// 详见 internal/platform/v8_handlers.go。
+	platform.RegisterV8Routes(api, adapter)
 
 	return r
 }
