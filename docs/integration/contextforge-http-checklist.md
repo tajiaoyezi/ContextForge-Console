@@ -1,6 +1,6 @@
 # ContextForge 联调 checklist
 
-> **状态**：2026-05-24 — ContextForge **v0.7.0** ship (`748393f`)，22-endpoint conformance 100% PASS。ContextForge 团队 11 项 P0/P1/P2 答复已收到（含 daemon 部署 / path 对账 / X-Confirm 规则 / error shape / drift 披露）。Console 侧执行 §2 切换流程即可。
+> **状态**：2026-05-26 — ContextForge **v0.7.1** ship (`233ced5`)。v0.7.0 22-endpoint conformance 100% PASS + Console 切 http 模式完成（详 §6）；v0.7.1 把切换过程中 Console 主 Agent 反馈的 4 处 Dockerfile stale 全 ship 修复（详 §6.3 ✅）。Console 端 ContextForge follow-up 全 ack；剩 F1-F4 backlog 在 ContextForge 团队侧评估（详 §6.5）。
 >
 > **owner 标记**：
 > - **ContextForge 团队** = `H:\devlopment\code\contextforge` repo 维护者；v0.7.0 evidence 在 `docs/releases/v0.7.0-evidence.md`
@@ -18,8 +18,9 @@
 | 0.3 | Auth 模式 | ✅ | trusted-network 默认（无 token），与 Console `CONSOLE_API_CORE_AUTH_MODE` 默认一致 |
 | 0.4 | Contract version | ✅ | `v1`（与 `console-api/internal/coreadapter/contractv1` 一致） |
 | 0.5 | Daemon 启动形态 | ✅ | **2 进程**：`./contextforge-core 127.0.0.1:50551 <data-dir>` + `./contextforge console-api-serve --addr 127.0.0.1:48181 --grpc-addr 127.0.0.1:50551` |
-| 0.6 | Docker image | ⚠️ | ContextForge 无公开 registry image；需 local clone+build 或等 ContextForge ship `ghcr.io/<org>/contextforge:v0.7.0`（无 ETA）→ **用户决策项** |
+| 0.6 | Docker image | ⚠️ | ContextForge 无公开 registry image；需 local clone+build 或等 ContextForge ship `ghcr.io/<org>/contextforge:v0.7.x`（无 ETA）→ **用户决策项** |
 | 0.7 | OpenAPI schema | ⚠️ | `docs/consoleapi/openapi.yaml` 是 v0.3 stale；**`internal/contractv1/contractv1.go` 是权威** |
+| 0.8 | v0.7.1 ship 信号 | ✅ | tag `v0.7.1`（annotated）on `233ced5`；4 处 Dockerfile stale 全修 + `ENV CONSOLE_API_FALLBACK_INMEM=1` 默认让 single-image deployment out-of-box healthy；详 §6.3 + ContextForge F1-F4 backlog 详 §6.5 |
 
 ---
 
@@ -278,22 +279,42 @@ curl -sS $BASE_URL/v1/health | jq '{status,contract_version,error_reason}'
    - 理由：`splitListEnv` 默认 sep `:` 会把 `http://localhost:3000` 误分成 3 段；CORS middleware 拒绝跨源 → 前端 client fetch BFF 全 401
    - 源码 fix：✅ 已落 PR #89（splitListEnv 单值返单元素）；`.env.example` `;` 仍保留作多值显式样例
 
-### 6.3 ContextForge 团队 follow-up（4 处 Dockerfile stale）
+### 6.3 ContextForge 团队 follow-up（4 处 Dockerfile stale）— ✅ 全 ship 在 v0.7.1
 
-切换过程中主 Agent 已 patch 落 `H:/devlopment/code/contextforge/` 内（**未 commit**，待 ContextForge 团队 review），详见 `_dispatch/2026-05-24/cf-build-error.md`：
+ContextForge 团队 review APPROVE + merge 上游主 Agent 推的 chore PR #94，master `233ced5` 打 annotated tag `v0.7.1`。4 项全修：
 
-| # | stale 项 | 主 Agent 临时 patch | ContextForge 团队建议 fix |
+| # | stale 项 | 主 Agent 临时 patch | ContextForge v0.7.1 实际修复 |
 |---|---|---|---|
-| 1 | 顶级缺 `.dockerignore` | 写本地 `.dockerignore` 排除 `target/` 9.3 GB | 接收并 ship 到 master |
-| 2 | Dockerfile `golang:1.22-bullseye` < `go.mod 1.26` | 改 `golang:1.26-bookworm` | bump 到 1.26+，注意 1.26 dropped bullseye 必须 bookworm |
-| 3 | Dockerfile `rust:1.82-bullseye` < transitive deps 要 ≥ 1.88 | 改 `rust:1.93-slim-bookworm` | bump 到 1.88+；ship `rust-toolchain.toml` 锁版本 |
-| 4 | Dockerfile CMD 缺 gRPC core 进程 / `--fallback-inmem` | Console 侧 docker-compose 加 `CONSOLE_API_FALLBACK_INMEM=1` 规避 | ship 2 进程 image / supervisord / 默认 CMD 加 `--fallback-inmem` |
+| 1 | 顶级缺 `.dockerignore` | 写本地 `.dockerignore` 排除 `target/` 9.3 GB | ✅ ship 新 `.dockerignore`（build context GB 级 → ~50 MB）|
+| 2 | Dockerfile `golang:1.22-bullseye` < `go.mod 1.26` | 改 `golang:1.26-bookworm` | ✅ bump 到 `golang:1.26-bookworm` |
+| 3 | Dockerfile `rust:1.82-bullseye` < transitive deps 要 ≥ 1.88 | 改 `rust:1.93-slim-bookworm` | ✅ bump 到 `rust:1.93-slim-bookworm` |
+| 4 | Dockerfile CMD 缺 gRPC core 进程 / `--fallback-inmem` | Console 侧 docker-compose 加 `CONSOLE_API_FALLBACK_INMEM=1` 规避 | ✅ ship `ENV CONSOLE_API_FALLBACK_INMEM=1` 默认；single-image out-of-box healthy（含 F1 silent footgun 风险，详 §6.5） |
+
+实测 v0.7.1 default + override 两路径均符合 ADR-016 §D4 契约：
+- Default `docker run contextforge-daemon:v0.7.1` → `backend=inmem-fallback` / `/v1/health` 200 / docker healthcheck ✅
+- Override `docker run -e CONSOLE_API_FALLBACK_INMEM=0 ...` → `backend=degraded` / 503 / 用户须另起 `contextforge-core` daemon
 
 ### 6.4 已知遗留（不阻塞，留 follow-up）
 
 - **Dashboard hard-coded mock fixture**：`console-web/src/app/page.tsx` 第 4-5 行注释 "Mock 数据是静态 — 真接 BFF (SSE / getAggregated 等) 留下游 PR"；KPI 65,613 等数字不论 mock / http 模式都显
 - **S2/S3 endpoint 在 inmem-fallback 模式返 503**：daemon 起 fallback inmem 时 TraceStore / SourceChunkStore 没 wire → 503 SERVICE_UNAVAILABLE；属 contractv1 定义合法码（Console HTTPAdapter callJSON 5xx → ErrCoreUnavailable），不影响切换
 - **`console-api/internal/security/bind.go::splitListEnv` 单值 fallback `:` bug**：✅ 源码 fix 已落 PR #89（单值返单元素，URL/Windows 路径不再误切）；本 PR `.env.example` `;` workaround 仍保留作多 origin 显式样例（向前兼容 fix）
+
+### 6.5 ContextForge v0.7.1 F1-F4 backlog（owner = ContextForge 团队评估实施）
+
+ContextForge 团队 ship v0.7.1 同时给出 4 项 follow-up backlog 在 ContextForge 侧评估；Console 端 standby，等 F1 决策后启动相应 follow-up chore PR。
+
+| # | 项 | 风险等级 | Console 端依赖动作 |
+|---|---|---|---|
+| F1 | 默认 `CONSOLE_API_FALLBACK_INMEM=1` 的 silent footgun（healthcheck 通过反而掩盖 in-memory 降级；容器重启数据全失）— 3 选 1：(a) 默认改 503 强制 opt-in / (b) CMD 加 startup-banner 长 WARN / (c) ship 2 进程 image 标 single-image 为 dev-only | **中** | F1=(a) → Console docker-compose 仍保留 `CONSOLE_API_FALLBACK_INMEM=1` 作显式 opt-in；F1=(b)/(c) → Console docker-compose env 注释更新 |
+| F2 | `RELEASE_NOTES.md` 缺 v0.7.1 段 | 低 | 无 |
+| F3 | GitHub Release page 创建（升级 annotated tag 为正式 Release） | 低 | 无 |
+| F4 | 长期 v0.8 路径：ship `contextforge-core` 独立 image + `docker-compose.production.yml` 范例 stack；single-image 明确标 dev/PoC only | 长期 | v0.8 ship 后 Console docker-compose 切到 2-service stack；当前 §0.6 docker image 决策方案随之变化 |
+
+参考：
+- ContextForge master commit `233ced5`：https://github.com/tajiaoyezi/contextforge/commit/233ced5
+- ContextForge tag `v0.7.1`：https://github.com/tajiaoyezi/contextforge/releases/tag/v0.7.1
+- ContextForge PR #94（含 2 轮 reviewer 完整意见 + F1 中等风险标记）：https://github.com/tajiaoyezi/contextforge/pull/94
 
 ---
 
