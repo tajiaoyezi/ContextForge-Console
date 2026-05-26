@@ -1,7 +1,10 @@
 // v1.0 redesign (PR #74): Dashboard 完整布局 4 KPI + 2 list + Trend + Live events
-// PR #93 (2026-05-26): 5/8 panel 真接 BFF；ContextForge v0.7.2 contract 未暴露的 3 KPI
-// + 2 panel（已索引块 / 记忆条目 / 平均召回率 / 最近查询 / 召回趋势）打 "—" 占位。
-// 详 docs/integration/contextforge-http-checklist.md §6.4。
+// PR #93 (2026-05-26): 5/8 panel 真接 BFF；3 KPI + 2 panel 留 "—" 占位等 ContextForge v0.8 expose
+// PR-B (v0.8, 2026-05-27): 4 占位真接 — "已索引块" / "平均召回率@10" / "最近搜索查询" / "核心召回趋势"
+//   - chunks       → /api/v1/stats/chunks
+//   - 召回率/趋势   → /api/v1/eval-runs (现有，n=10) metrics["recall@10"] 聚合
+//   - 最近查询      → /api/v1/queries
+// "记忆条目" 仍占位 (需 agent_id 上下文，仅详情页可推断)。
 // 保 data-testid="dashboard-page" + textContent 含 "仪表盘" 保 TEST-1.5.1 契约。
 "use client";
 
@@ -10,8 +13,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, Brain, Database, Layers, Search } from "lucide-react";
 import Link from "next/link";
 
+import { getChunkStats } from "@/lib/api/chunk-stats";
 import { getCoreHealth } from "@/lib/api/core-health";
+import { listRecentEvalRuns, type EvalRun } from "@/lib/api/eval";
 import { listJobs, type IndexJob } from "@/lib/api/jobs";
+import { listRecentQueries, type QueryRecord } from "@/lib/api/queries";
 import { subscribeSSE, type ObservabilityEvent } from "@/lib/api/sse";
 
 export default function DashboardPage() {
@@ -39,33 +45,23 @@ export default function DashboardPage() {
         <section className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
           <CoreCard />
           <ActiveJobsKpi />
-          <Placeholder
-            icon={Database}
-            label="已索引块"
-            tone="cyan"
-            sub="ContextForge v0.8 expose 后接"
-          />
+          <ChunkStatsKpi />
           <Placeholder
             icon={Brain}
             label="记忆条目"
             tone="accent"
             sub="需 agent_id 上下文（仅详情页可推断）"
           />
-          <Placeholder
-            icon={Activity}
-            label="平均召回率@10"
-            tone="ok"
-            sub="eval-runs 聚合留 v0.8"
-          />
+          <RecallKpi />
         </section>
 
         <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <RecentJobsCard />
-          <RecentQueriesPlaceholder />
+          <RecentQueriesCard />
         </section>
 
         <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <TrendPlaceholder />
+          <RecallTrendCard />
           <LiveEventsCard />
         </section>
       </div>
@@ -160,6 +156,97 @@ function ActiveJobsKpi() {
         {value}
       </div>
       <p className="text-[11px] text-[var(--fg-3)]">{sub}</p>
+    </article>
+  );
+}
+
+function ChunkStatsKpi() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["dashboard-chunk-stats"],
+    queryFn: () => getChunkStats(),
+    refetchInterval: 60_000,
+    retry: 1,
+  });
+
+  let value = "—";
+  let sub = "加载中";
+  if (isError) {
+    sub = "BFF 不可达";
+  } else if (!isLoading && data) {
+    value = data.total.toLocaleString();
+    const delta = data.today_delta;
+    const sign = delta > 0 ? "+" : "";
+    sub = `今日 ${sign}${delta.toLocaleString()}`;
+  }
+
+  return (
+    <article
+      className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] p-3"
+      title={sub}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-4)]">
+          已索引块
+        </span>
+        <Database size={14} className="text-[var(--cyan)]" />
+      </div>
+      <div className="num text-[18px] font-semibold leading-none text-[var(--fg-1)]">
+        {value}
+      </div>
+      <p className="text-[11px] text-[var(--fg-3)] truncate">{sub}</p>
+    </article>
+  );
+}
+
+function avgRecallAt10(runs: EvalRun[]): number | null {
+  const succeeded = runs.filter((r) => r.status === "succeeded");
+  const vals: number[] = [];
+  for (const r of succeeded) {
+    const v = r.metrics["recall@10"];
+    if (typeof v === "number" && Number.isFinite(v)) vals.push(v);
+  }
+  if (vals.length === 0) return null;
+  return vals.reduce((a, b) => a + b, 0) / vals.length;
+}
+
+function RecallKpi() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["dashboard-eval-runs"],
+    queryFn: () => listRecentEvalRuns(undefined, 10),
+    refetchInterval: 60_000,
+    retry: 1,
+  });
+
+  let value = "—";
+  let sub = "加载中";
+  if (isError) {
+    sub = "BFF 不可达";
+  } else if (!isLoading && data) {
+    const avg = avgRecallAt10(data);
+    if (avg === null) {
+      value = "—";
+      sub = "暂无 succeeded runs";
+    } else {
+      value = `${(avg * 100).toFixed(1)}%`;
+      sub = `最近 ${data.length} runs · recall@10`;
+    }
+  }
+
+  return (
+    <article
+      className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] p-3"
+      title={sub}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-4)]">
+          平均召回率@10
+        </span>
+        <Activity size={14} className="text-[var(--ok)]" />
+      </div>
+      <div className="num text-[18px] font-semibold leading-none text-[var(--fg-1)]">
+        {value}
+      </div>
+      <p className="text-[11px] text-[var(--fg-3)] truncate">{sub}</p>
     </article>
   );
 }
@@ -282,7 +369,24 @@ function RecentJobsCard() {
   );
 }
 
-function RecentQueriesPlaceholder() {
+function formatQueryAge(tsUnix: number): string {
+  const deltaSec = Math.max(0, Math.floor(Date.now() / 1000 - tsUnix));
+  if (deltaSec < 60) return `${deltaSec}s`;
+  if (deltaSec < 3600) return `${Math.floor(deltaSec / 60)}m`;
+  if (deltaSec < 86400) return `${Math.floor(deltaSec / 3600)}h`;
+  return `${Math.floor(deltaSec / 86400)}d`;
+}
+
+function RecentQueriesCard() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["dashboard-queries"],
+    queryFn: () => listRecentQueries(10),
+    refetchInterval: 30_000,
+    retry: 1,
+  });
+
+  const recent: QueryRecord[] = (data ?? []).slice(0, 5);
+
   return (
     <article className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
       <header className="flex items-center justify-between border-b border-[var(--line-1)] px-3 py-2.5">
@@ -297,30 +401,114 @@ function RecentQueriesPlaceholder() {
           打开实验室 →
         </Link>
       </header>
-      <div className="flex h-[160px] flex-col items-center justify-center gap-1 px-3 text-center">
-        <p className="text-[11.5px] text-[var(--fg-3)]">暂无数据</p>
-        <p className="text-[10.5px] text-[var(--fg-4)]">
-          ContextForge 当前不暴露 query history 列表
-        </p>
-      </div>
+      {isLoading ? (
+        <p className="px-3 py-3 text-[11.5px] text-[var(--fg-3)]">加载中...</p>
+      ) : isError ? (
+        <p className="px-3 py-3 text-[11.5px] text-[var(--err)]">加载失败</p>
+      ) : recent.length === 0 ? (
+        <div className="flex h-[160px] flex-col items-center justify-center gap-1 px-3 text-center">
+          <p className="text-[11.5px] text-[var(--fg-3)]">暂无查询</p>
+          <p className="text-[10.5px] text-[var(--fg-4)]">
+            in-memory TraceStore — daemon 重启会清空
+          </p>
+        </div>
+      ) : (
+        <ul className="divide-y divide-[var(--line-1)]">
+          {recent.map((q) => (
+            <li
+              key={q.query_id}
+              className="flex items-center gap-3 px-3 py-2 text-[11.5px]"
+            >
+              <span className="flex-1 truncate text-[var(--fg-1)]" title={q.query}>
+                {q.query || <span className="text-[var(--fg-4)]">(空)</span>}
+              </span>
+              <span className="mono text-[var(--fg-3)]" title={q.workspace_id}>
+                {q.workspace_id || "—"}
+              </span>
+              <span className="mono w-8 text-right text-[var(--fg-4)]">
+                {formatQueryAge(q.ts_unix)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </article>
   );
 }
 
-function TrendPlaceholder() {
+function RecallTrendCard() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["dashboard-eval-runs"],
+    queryFn: () => listRecentEvalRuns(undefined, 10),
+    refetchInterval: 60_000,
+    retry: 1,
+  });
+
+  const points = (data ?? [])
+    .filter((r) => r.status === "succeeded")
+    .map((r) => r.metrics["recall@10"])
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v))
+    .slice()
+    .reverse();
+
+  const latest = points.length > 0 ? points[points.length - 1] : null;
+  const latestPct = latest !== null ? `${(latest * 100).toFixed(1)}%` : "—";
+
   return (
     <article className="rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] p-3">
       <header className="mb-2 flex items-center justify-between">
         <div>
           <h2 className="text-[12px] font-medium">核心召回趋势</h2>
-          <p className="text-[11px] text-[var(--fg-3)]">eval-runs 聚合留 v0.8</p>
+          <p className="text-[11px] text-[var(--fg-3)]">recall@10 · 最近 10 succeeded eval-runs</p>
         </div>
-        <span className="num text-[14px] font-semibold text-[var(--fg-4)]">—</span>
+        <span className="num text-[14px] font-semibold text-[var(--fg-1)]">{latestPct}</span>
       </header>
-      <div className="flex h-16 items-center justify-center">
-        <p className="text-[11px] text-[var(--fg-4)]">趋势数据待 ContextForge v0.8 expose</p>
-      </div>
+      {isLoading ? (
+        <p className="px-3 py-3 text-[11.5px] text-[var(--fg-3)]">加载中...</p>
+      ) : isError ? (
+        <p className="px-3 py-3 text-[11.5px] text-[var(--err)]">加载失败</p>
+      ) : points.length === 0 ? (
+        <div className="flex h-16 items-center justify-center">
+          <p className="text-[11px] text-[var(--fg-4)]">暂无 succeeded eval-runs</p>
+        </div>
+      ) : (
+        <Sparkline values={points} />
+      )}
     </article>
+  );
+}
+
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length === 0) return null;
+  const width = 240;
+  const height = 48;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  const step = values.length > 1 ? width / (values.length - 1) : 0;
+  const path = values
+    .map((v, i) => {
+      const x = i * step;
+      const y = height - ((v - min) / range) * height;
+      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="h-16 w-full"
+      preserveAspectRatio="none"
+      aria-label="recall@10 趋势"
+      role="img"
+    >
+      <path
+        d={path}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth="1.5"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
   );
 }
 

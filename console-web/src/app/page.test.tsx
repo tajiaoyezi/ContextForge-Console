@@ -14,6 +14,16 @@ vi.mock("@/lib/api/core-health", () => ({
 vi.mock("@/lib/api/jobs", () => ({
   listJobs: () => new Promise(() => {}),
 }));
+// PR-B (v0.8 2026-05-27): 4 占位真接 BFF — 3 新 client 须 mock 防 fetch fail
+vi.mock("@/lib/api/chunk-stats", () => ({
+  getChunkStats: () => new Promise(() => {}),
+}));
+vi.mock("@/lib/api/queries", () => ({
+  listRecentQueries: () => new Promise(() => {}),
+}));
+vi.mock("@/lib/api/eval", () => ({
+  listRecentEvalRuns: () => new Promise(() => {}),
+}));
 
 function wrapper({ children }: { children: ReactNode }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
