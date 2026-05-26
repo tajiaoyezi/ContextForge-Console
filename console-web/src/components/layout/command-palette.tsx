@@ -1,7 +1,8 @@
 // 全局命令面板：⌘K / Ctrl+K 触发 → cmdk dialog
 //   - 导航组：8 个 NAV_ITEMS 路由跳转（与 Sidebar 同步）
 //   - 主题组：浅色 / 深色 / 跟随系统 切换
-//   - 输入框输入自动模糊搜索（cmdk 内置）
+//   - cmdk Command.Item keywords prop 注入中英文 + 缩写别名（"ws" 找工作区
+//     "evl" 找评测报告 "obs" 找可观测性等；cmdk 内置 command-score 算法 fuzzy match）
 // 高级扩展（工作区 / 任务 / 记忆 ID 搜索 + 后端接 listWorkspaces）留下游 PR。
 "use client";
 
@@ -72,7 +73,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               return (
                 <Command.Item
                   key={item.href}
-                  value={`nav ${item.label} ${item.href}`}
+                  value={item.label}
+                  keywords={item.keywords}
                   onSelect={() => runThenClose(() => router.push(item.href))}
                   className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius)] px-2 py-1.5 text-[13px] text-[var(--fg-2)] aria-selected:bg-[var(--bg-2)] aria-selected:text-[var(--fg-1)]"
                 >
@@ -92,7 +94,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             className="text-[10px] font-semibold uppercase tracking-wider text-[var(--fg-4)] [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5"
           >
             <Command.Item
-              value="theme dark 深色"
+              value="切换为深色主题"
+              keywords={["dark", "theme", "夜间", "暗", "night"]}
               onSelect={() => runThenClose(() => setTheme("dark"))}
               className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius)] px-2 py-1.5 text-[13px] text-[var(--fg-2)] aria-selected:bg-[var(--bg-2)] aria-selected:text-[var(--fg-1)]"
             >
@@ -100,7 +103,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <span>切换为深色主题</span>
             </Command.Item>
             <Command.Item
-              value="theme light 浅色"
+              value="切换为浅色主题"
+              keywords={["light", "theme", "白天", "亮", "day"]}
               onSelect={() => runThenClose(() => setTheme("light"))}
               className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius)] px-2 py-1.5 text-[13px] text-[var(--fg-2)] aria-selected:bg-[var(--bg-2)] aria-selected:text-[var(--fg-1)]"
             >
@@ -108,7 +112,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <span>切换为浅色主题</span>
             </Command.Item>
             <Command.Item
-              value="theme system 系统"
+              value="跟随系统主题"
+              keywords={["system", "auto", "theme", "自动", "默认"]}
               onSelect={() => runThenClose(() => setTheme("system"))}
               className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius)] px-2 py-1.5 text-[13px] text-[var(--fg-2)] aria-selected:bg-[var(--bg-2)] aria-selected:text-[var(--fg-1)]"
             >
