@@ -10,6 +10,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Command } from "cmdk";
+import * as Dialog from "@radix-ui/react-dialog";
+import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import { Moon, Search, Sun, Monitor } from "lucide-react";
 
 import { NAV_ITEMS } from "./nav";
@@ -42,6 +44,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-sm pt-[18vh]"
       data-testid="command-palette"
     >
+      {/* a11y: Radix Dialog 要求 DialogTitle + DialogDescription；视觉隐藏但 SR 朗读 */}
+      <VisuallyHidden.Root>
+        <Dialog.Title>命令面板</Dialog.Title>
+        <Dialog.Description>
+          搜索并跳转到页面、切换主题；上下键移动、Enter 选中、Esc 关闭
+        </Dialog.Description>
+      </VisuallyHidden.Root>
       <div
         className="w-full max-w-xl overflow-hidden rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)] text-[var(--fg-1)] shadow-[var(--shadow-overlay)]"
         onClick={(e) => e.stopPropagation()}
