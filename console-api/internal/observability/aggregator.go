@@ -147,11 +147,27 @@ func (a *Aggregator) Snapshot() AggregatedView {
 }
 
 // EventsFilter ListEvents 过滤。
+// EventType "" = 不约束；以 ".*" 结尾视作前缀匹配 (eg "memory.*" → 前缀 "memory.")；
+// 否则严格相等 (PR-D v0.8 ADR-021 memory.* event 桥接消费侧约定)。
 type EventsFilter struct {
-	Source   string
-	Severity string
-	Since    time.Time
-	Limit    int // 默认 50 上限 500
+	Source    string
+	Severity  string
+	EventType string
+	Since     time.Time
+	Limit     int // 默认 50 上限 500
+}
+
+// matchEventType 按 EventsFilter.EventType 语义匹配。
+// pattern == "" → 总命中；pattern 以 ".*" 结尾 → 前缀匹配；否则严格相等。
+func matchEventType(pattern, value string) bool {
+	if pattern == "" {
+		return true
+	}
+	if len(pattern) > 2 && pattern[len(pattern)-2:] == ".*" {
+		prefix := pattern[:len(pattern)-1] // 保留尾巴 "." 作为分隔符的一部分
+		return len(value) >= len(prefix) && value[:len(prefix)] == prefix
+	}
+	return pattern == value
 }
 
 // ListEvents 按 filter 查 rolling buffer 历史事件。
@@ -172,6 +188,9 @@ func (a *Aggregator) ListEvents(filter EventsFilter) []contractv1.ObservabilityE
 		}
 		for _, ev := range c.events {
 			if filter.Severity != "" && filter.Severity != ev.Severity {
+				continue
+			}
+			if !matchEventType(filter.EventType, ev.EventType) {
 				continue
 			}
 			if !filter.Since.IsZero() && ev.Timestamp.Before(filter.Since) {

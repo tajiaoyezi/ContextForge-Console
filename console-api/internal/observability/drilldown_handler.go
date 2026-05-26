@@ -14,7 +14,8 @@ import (
 
 // RegisterAggregatedRoutes 注册聚合相关路由（router.go 在 /api/v1 group 调用）。
 //   - GET  /api/v1/observability/aggregated   返 AggregatedView snapshot
-//   - GET  /api/v1/observability/events       query: source / severity / since / limit
+//   - GET  /api/v1/observability/events       query: source / severity / event_type / since / limit
+//     event_type 支持 "foo.bar" 严格等或 "foo.*" 前缀 (PR-D ADR-021 memory.* 桥接消费)
 //   - POST /api/v1/observability/drilldown    body: DrilldownRequest
 //
 // 中间件链：/api/v1 group 已挂 AuthMiddleware + ReadonlyMiddleware；drilldown
@@ -34,8 +35,9 @@ func aggregatedHandler(agg *Aggregator) gin.HandlerFunc {
 func eventsHandler(agg *Aggregator) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		filter := EventsFilter{
-			Source:   c.Query("source"),
-			Severity: c.Query("severity"),
+			Source:    c.Query("source"),
+			Severity:  c.Query("severity"),
+			EventType: c.Query("event_type"),
 		}
 		if v := c.Query("since"); v != "" {
 			if t, err := time.Parse(time.RFC3339, v); err == nil {

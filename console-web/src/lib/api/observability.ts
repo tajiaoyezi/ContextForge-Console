@@ -1,4 +1,8 @@
 // task-7.2 §5.3 lib/api/observability.ts — Zod schemas + fetch wrappers。
+//
+// PR-D (v0.8 2026-05-27 ADR-021): EventsFilter 加 event_type；
+// ObservabilityEventSchema 允 optional payload_json (Core memory.* event bridge 携带
+// {op, memory_id, actor, ...}；BFF 透传不重 schema)。
 import { z } from "zod";
 import { apiFetch } from "./_fetch";
 
@@ -13,6 +17,9 @@ export const ObservabilityEventSchema = z.object({
   timestamp: z.string(),
   trace_id: z.string().nullable().optional(),
   job_id: z.string().nullable().optional(),
+  // payload_json — ADR-021 memory.* 桥接事件附 {op, memory_id, actor, ...}
+  // schema 不约束键名 (Core 端 PR #100 演进自由)；前端按字段惯例读 + 兜底解析。
+  payload_json: z.record(z.unknown()).nullable().optional(),
 });
 export type ObservabilityEvent = z.infer<typeof ObservabilityEventSchema>;
 
@@ -50,6 +57,8 @@ export interface DrilldownRequest {
 export interface EventsFilter {
   source?: string;
   severity?: string;
+  // event_type "foo.bar" 严格等；"foo.*" 前缀 (PR-D ADR-021)
+  event_type?: string;
   since?: string;
   limit?: number;
 }
@@ -64,6 +73,7 @@ export async function listEvents(filter?: EventsFilter): Promise<ObservabilityEv
   const params = new URLSearchParams();
   if (filter?.source) params.set("source", filter.source);
   if (filter?.severity) params.set("severity", filter.severity);
+  if (filter?.event_type) params.set("event_type", filter.event_type);
   if (filter?.since) params.set("since", filter.since);
   if (filter?.limit !== undefined) params.set("limit", String(filter.limit));
   const qs = params.toString();
