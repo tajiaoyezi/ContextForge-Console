@@ -186,7 +186,13 @@ type MemoryItem struct {
 	UpdatedAt      time.Time         `json:"updated_at"`
 	HitCount       int               `json:"hit_count"`
 	Status         string            `json:"status"`
-	Availability   FieldAvailability `json:"field_availability"`
+	// IsPinned —— ADR-022 D1 add-only：ContextForge v0.10+ 真正落字段；v0.9 及更早
+	// 响应缺 key 时 Go JSON unmarshal 自动 fallback 到 bool 零值 false（兼容路径核心）。
+	// 类型固定 bool（非 *bool）：Memory pin 状态永远有值，缺省 false；指针 omitempty
+	// 会让 UI 渲染歧义。Pin RPC 行为不变（POST /v1/memory/{id}/pin），本字段仅供
+	// 读路径排序 / icon 渲染消费，前置 v0.10 ship 后 UI 才会启用对应 feature。
+	IsPinned     bool              `json:"is_pinned"`
+	Availability FieldAvailability `json:"field_availability"`
 }
 
 // MemoryOperation —— task-5.1 §5.3 MemoryOpsStore 落库 API 层表达；
