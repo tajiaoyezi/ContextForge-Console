@@ -140,7 +140,8 @@ func TestContractV1MustHaveFields(t *testing.T) {
 		assertMustHave(t, "Citation", contractv1.Citation{},
 			[]string{"citation_id", "source_file_path", "chunk_id", "line_start", "line_end", "confidence"})
 		assertMustHave(t, "MemoryItem", contractv1.MemoryItem{},
-			[]string{"memory_id", "agent_scope", "content_preview", "source_type", "source_ref", "created_at", "updated_at", "hit_count", "status"})
+			// is_pinned 系 ADR-022 D1 add-only 扩展（v0.10+ 真正落值；v0.9 及更早 unmarshal fallback false）。
+			[]string{"memory_id", "agent_scope", "content_preview", "source_type", "source_ref", "created_at", "updated_at", "hit_count", "status", "is_pinned"})
 		// task-6.1 v5 prereq：加 status 字段（running/succeeded/failed/cancelled）— PRD
 		// §Technical Approach EvalRun must-have 字段在 task-6.1 §3 / §5.3 明确列入
 		assertMustHave(t, "EvalRun", contractv1.EvalRun{},
