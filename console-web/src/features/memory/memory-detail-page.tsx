@@ -82,8 +82,16 @@ export default function MemoryDetailPage({ params }: MemoryDetailPageProps) {
     <div data-testid="memory-detail-page" className="-m-6 flex h-[calc(100vh-3rem)] flex-col">
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--line-1)] bg-[var(--bg-1)] px-4">
         <div>
-          <h1 className="mono text-[14px] font-semibold leading-tight text-[var(--fg-1)]">
+          <h1 className="mono flex items-center gap-2 text-[14px] font-semibold leading-tight text-[var(--fg-1)]">
             {mem.memory_id}
+            {mem.is_pinned ? (
+              <span
+                data-testid="memory-pinned-badge"
+                className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-hi)]"
+              >
+                <Pin size={10} /> 已置顶
+              </span>
+            ) : null}
           </h1>
           <div className="mt-0.5 text-[11px] text-[var(--fg-3)]">
             <span className="mono">{mem.agent_scope}</span> · 状态：

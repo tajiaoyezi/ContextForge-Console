@@ -13,6 +13,10 @@ import { apiFetch, apiFetchVoid } from "./_fetch";
 // 镜像 contractv1.MemoryItem must-have 9 字段（PRD §Technical Approach +
 // spec §5.3 注释）：memory_id / agent_scope / content_preview / source_type /
 // source_ref / created_at / updated_at / hit_count / status。
+//
+// is_pinned 系 ADR-022 D1 add-only 扩展。ContextForge v0.10+ daemon 响应带真值；
+// v0.9 及更早响应缺 key → `.default(false)` 让 Zod 接受 undefined → false，避免
+// fail-closed 把"老 daemon + 新 web"组合拒掉（ADR-022 D4 兼容路径）。
 export const MemoryItemSchema = z.object({
   memory_id: z.string(),
   agent_scope: z.string(),
@@ -23,6 +27,7 @@ export const MemoryItemSchema = z.object({
   updated_at: z.string(),
   hit_count: z.number().int().nonnegative(),
   status: z.string(),
+  is_pinned: z.boolean().default(false),
 });
 export type MemoryItem = z.infer<typeof MemoryItemSchema>;
 

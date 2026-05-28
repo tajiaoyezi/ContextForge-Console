@@ -49,6 +49,25 @@ describe("TEST-5.1-lib-memory: lib/api/memory.ts Zod + confirm 注入", () => {
     expect(parsed.success).toBe(false);
   });
 
+  // ADR-022 D4 兼容路径回归
+  it("MemoryItemSchema legacy 响应（v0.9 daemon 缺 is_pinned key）→ fallback false", () => {
+    // validMem 本来就不含 is_pinned，等价于 v0.9 daemon 响应
+    const parsed = MemoryItemSchema.safeParse(validMem);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.is_pinned).toBe(false);
+    }
+  });
+
+  it("MemoryItemSchema new 响应（v0.10+ daemon 含 is_pinned: true）→ 读到 true", () => {
+    const fresh = { ...validMem, is_pinned: true };
+    const parsed = MemoryItemSchema.safeParse(fresh);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.is_pinned).toBe(true);
+    }
+  });
+
   it("listMemory 注入 agent_id + scope query；fail-closed on schema drift", async () => {
     (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
