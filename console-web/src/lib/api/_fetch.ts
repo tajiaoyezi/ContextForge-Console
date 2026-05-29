@@ -64,12 +64,20 @@ async function rawFetch(path: string, opts: ApiFetchOptions = {}): Promise<Respo
   });
 }
 
-/** 调 BFF endpoint 并经 Zod schema fail-closed 校验响应；返 parsed data。 */
-export async function apiFetch<T>(
+/**
+ * 调 BFF endpoint 并经 Zod schema fail-closed 校验响应；返 parsed data。
+ *
+ * 返回类型用 `z.output<S>`（= parsed/transform 后的输出型）而非旧的 `z.ZodType<T>`→`T`：
+ * 当 schema 含 `.default()` 等令 input≠output 的算子时（如 ADR-022 `is_pinned:
+ * z.boolean().default(false)`），`z.ZodType<T>` 会把 `T` 推成 input 型（is_pinned 可选），
+ * 与调用方声明的 output 型（is_pinned: boolean）冲突致 tsc 报错。`parsed.data` 本就是
+ * `z.output<S>`，据实声明即修正且零运行时变更，并对未来所有 `.default()` 响应 schema 健壮。
+ */
+export async function apiFetch<S extends z.ZodTypeAny>(
   path: string,
-  schema: z.ZodType<T>,
+  schema: S,
   opts: ApiFetchOptions = {}
-): Promise<T> {
+): Promise<z.output<S>> {
   const res = await rawFetch(path, opts);
   if (!res.ok) {
     const text = await res.text().catch(() => "");
