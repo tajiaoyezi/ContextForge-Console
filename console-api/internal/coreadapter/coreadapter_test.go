@@ -569,6 +569,43 @@ func TestPinMemory(t *testing.T) {
 			t.Errorf("PinMemory 不存在的 memory 应返 error，但得到 nil")
 		}
 	})
+
+	// ---- ADR-022：is_pinned 真字段（mem-mock-1 默认置顶；PinMemory false→true）----
+	t.Run("ADR-022: mem-mock-1 默认 IsPinned=true；PinMemory 把 mem-mock-2 false→true", func(t *testing.T) {
+		ctx := context.Background()
+		a := NewMockAdapter()
+
+		// 默认置顶项：驱动列表 pin 排序 + icon + 详情 badge 的本地演示
+		m1, err := a.GetMemory(ctx, "mem-mock-1")
+		if err != nil {
+			t.Fatalf("GetMemory mem-mock-1 失败: %v", err)
+		}
+		if !m1.IsPinned {
+			t.Errorf("mem-mock-1 应默认 IsPinned=true，实得 false")
+		}
+
+		// mem-mock-2 默认未置顶 → PinMemory 后落真字段 true（v0.10+ 持久化语义）
+		before, err := a.GetMemory(ctx, "mem-mock-2")
+		if err != nil {
+			t.Fatalf("GetMemory mem-mock-2 失败: %v", err)
+		}
+		if before.IsPinned {
+			t.Fatalf("mem-mock-2 前置应 IsPinned=false")
+		}
+		if err := a.PinMemory(ctx, "mem-mock-2"); err != nil {
+			t.Fatalf("PinMemory 不应返回错误: %v", err)
+		}
+		after, err := a.GetMemory(ctx, "mem-mock-2")
+		if err != nil {
+			t.Fatalf("GetMemory mem-mock-2 后置失败: %v", err)
+		}
+		if !after.IsPinned {
+			t.Errorf("PinMemory 后 mem-mock-2 应 IsPinned=true，实得 false")
+		}
+		if after.Status != before.Status {
+			t.Errorf("PinMemory 仍应非破坏性（status 不变），前 %q 后 %q", before.Status, after.Status)
+		}
+	})
 }
 
 // ---- TEST-1.2-v3.3 / SCEN-1.2-v3.3: DeprecateMemory 改 status + 重复 error ----

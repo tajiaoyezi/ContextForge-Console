@@ -1,6 +1,6 @@
 # ContextForge 联调 checklist
 
-> **状态**：2026-05-27 — ContextForge **v0.8.0** ship (`622155b`，annotated tag `v0.8.0` + GitHub Release page live)。22-endpoint conformance + 切 http 模式 + v0.7.1 Dockerfile fix + v0.7.2 ADR-018 footgun fix 全 ack。**v0.8.0 关闭 backlog 6 项** (P0×2 + P1×3 + P2 #7)，4 个 add-only endpoint + ADR-020/021 ship；Console 端基础设施 PR-A 本 PR 同步 contract + adapter + BFF。剩 5 项 (P2 #6 / P3 #8 #9 / P4 #10 #11) 留 v0.9.0 评估。
+> **状态**：2026-05-29 — ContextForge **v0.10.0** ship（tag `v0.10.0` + Release page live）：**ADR-022 `MemoryItem.is_pinned` add-only 字段 backend 落地** + **公开 GHCR daemon 镜像** `ghcr.io/tajiaoyezi/contextforge-daemon:v0.10.0`，闭合原 §6.6 P2 #6（is_pinned）+ P3 #8（GHCR image）。Console 端 ack：mock 落真 is_pinned + docker-compose 切 GHCR pull + 文档收口（详 §0.11 / §6.7）。历史：v0.8.0 (`622155b`) 关闭 6 项 backlog（详 §0.10 / §6.6），v0.7.1/v0.7.2 Dockerfile + ADR-018 footgun fix 全 ack。**当前剩 3 项 (P3 #9 / P4 #10 #11) 留 future**：production 2-service stack / TraceStore 持久化 / long-poll honoring。
 >
 > **owner 标记**：
 > - **ContextForge 团队** = `H:\devlopment\code\contextforge` repo 维护者；v0.7.0 evidence 在 `docs/releases/v0.7.0-evidence.md`
@@ -18,11 +18,12 @@
 | 0.3 | Auth 模式 | ✅ | trusted-network 默认（无 token），与 Console `CONSOLE_API_CORE_AUTH_MODE` 默认一致 |
 | 0.4 | Contract version | ✅ | `v1`（与 `console-api/internal/coreadapter/contractv1` 一致） |
 | 0.5 | Daemon 启动形态 | ✅ | **2 进程**：`./contextforge-core 127.0.0.1:50551 <data-dir>` + `./contextforge console-api-serve --addr 127.0.0.1:48181 --grpc-addr 127.0.0.1:50551` |
-| 0.6 | Docker image | ⚠️ | ContextForge 无公开 registry image；需 local clone+build 或等 ContextForge ship `ghcr.io/<org>/contextforge:v0.x.x`（v0.8 F4 仍未 ship）→ **用户决策项** |
+| 0.6 | Docker image | ✅ | **v0.10.0 ship 公开 GHCR 镜像** `ghcr.io/tajiaoyezi/contextforge-daemon:v0.10.0`（+ `:latest`，verify-image.yml 已验证）；用户决策 = **切 GHCR pull**，docker-compose.yml contextforge service 已切 `image:` 拉取并删 `build:` 块；详 §6.7 |
 | 0.7 | OpenAPI schema | ⚠️ | `docs/consoleapi/openapi.yaml` 是 v0.3 stale；**`internal/contractv1/contractv1.go` 是权威** |
 | 0.8 | v0.7.1 ship 信号 | ✅ | tag `v0.7.1`（annotated）on `233ced5`；4 处 Dockerfile stale 全修 + `ENV CONSOLE_API_FALLBACK_INMEM=1` 默认让 single-image deployment out-of-box healthy；详 §6.3 |
 | 0.9 | v0.7.2 ship 信号 | ✅ | tag `v0.7.2`（annotated）on `ec0a621` + GitHub Release page live；ADR-018 F1=(a) 默认改 503 强制 opt-in（删 image 默认 ENV）；详 §6.5 F1 |
 | 0.10 | v0.8.0 ship 信号 | ✅ | tag `v0.8.0`（annotated）on `622155b` + GitHub Release page live；6 项 backlog 关闭（P0 #1 inmem-fallback drill-down + P0 #2 memory.* event 桥接 ADR-021 + P1 #3 chunks stats + P1 #4 list eval-runs + P1 #5 queries + P2 #7 detailed health ADR-020）；add-only contract 不破 v0.7.x 客户端；详 §6.5 |
+| 0.11 | v0.10.0 ship 信号 | ✅ | tag `v0.10.0` + GitHub Release page live；**ADR-022 `MemoryItem.is_pinned` add-only 字段完整 backend 落地**（task-17.1 PR #118 + Phase 17 closeout PR #119）；`GET /v1/memory[/{id}]` 响应带真实持久化 `is_pinned`；公开 GHCR 镜像 ship（见 §0.6）；backend 现读 Console master `415ee30` 上 `MemoryItem.IsPinned` 镜像，双方 contract 对齐。v0.9.0 为 backend 内部 release，无 Console-facing contract delta（无独立 ack）。详 §6.7 |
 
 ---
 
@@ -57,8 +58,8 @@
 | # | Method | Path | Status | 期望响应 |
 |---|---|---|---|---|
 | M1 | `GET` | `/v1/memory?agent_id=&scope=&namespace=&include_soft_deleted=` | 200 | `[]MemoryItem`；三 filter 可选 + `include_soft_deleted=true` 包含 soft_deleted（默认 false） |
-| M2 | `GET` | `/v1/memory/{memoryID}` | 200/404 | `MemoryItem`（**`is_pinned` 字段不暴露** per ADR-015 D5；pin 状态从 audit + updated_at bump 侧推） |
-| M3 | `POST` | `/v1/memory/{memoryID}/pin` | 204 | 空 body；**不需 X-Confirm**（非破坏性） |
+| M2 | `GET` | `/v1/memory/{memoryID}` | 200/404 | `MemoryItem`（**v0.10+ 起暴露 `is_pinned: bool`** per ADR-022 修订 ADR-015 D5；直接读真值，取代旧 audit / updated_at 侧推；v0.9 及更早缺 key → unmarshal fallback `false`） |
+| M3 | `POST` | `/v1/memory/{memoryID}/pin` | 204 | 空 body；**不需 X-Confirm**（非破坏性）；v0.10+ 持久化使后续 `GET` 的 `is_pinned=true`（ADR-022） |
 | M4 | `POST` | `/v1/memory/{memoryID}/deprecate` | 204/412 | 空 body；**需 `X-Confirm: yes`**（不带返 412） |
 | M5 | `POST` | `/v1/memory/{memoryID}/soft-delete` | 204/412 | 空 body；**需 `X-Confirm: yes`**（不带返 412） |
 
@@ -235,12 +236,12 @@ curl -sS $BASE_URL/v1/health | jq '{status,contract_version,error_reason}'
 | **GRPC adapter** | scaffold-only，所有方法 `ErrNotImplemented` | v1.x 启用；当前永远用 http |
 | **CLI adapter** | 工厂返 `ErrNotImplemented` | v2 之前不做 |
 | **Contract v2 升级** | `ContractVersion = "v1"` 写死 | 若 ContextForge 提 v2 → 走 contract migration ADR 路径 |
-| **`is_pinned` 字段** | ADR-015 D5 contractv1 字段锁，不暴露 | UI 从 audit event + updated_at bump 侧推 pin 状态 |
+| **`is_pinned` 字段** | ✅ **v0.10+ 暴露真实持久化 `is_pinned: bool`**（ADR-022 修订 ADR-015 D5）；v0.9 及更早缺 key → unmarshal fallback `false` | UI 直接读真值（pin 排序 / icon / 详情 badge），不再 audit/updated_at 侧推；详 §6.7 |
 | **Eval cancel** | v0.7 ContextForge 不支持 | UI 隐藏 cancel 按钮（PR-3） |
 | **`dataset_ref`** | v0.7 light-weight harness 未消费，固定 BuiltinGoldenQuestions | 可传可不传；UI 表单项可保留 |
 | **OpenAPI doc** | `docs/consoleapi/openapi.yaml` 是 v0.3 stale | 以 ContextForge `internal/contractv1/contractv1.go` 为权威；ContextForge 后续 follow-up 补 |
 | **`memory.*` event 桥接** | v0.7 audit 未跨到 EventBus | UI 从 memory updated_at 侧推；不依赖事件 |
-| **ContextForge docker image** | 无公开 registry image (`contextforge-daemon:v0.3.0` 是 local build tag) | 用户决策：local clone+build vs 等 ContextForge ship `ghcr.io/<org>/contextforge:v0.7.0` |
+| **ContextForge docker image** | ✅ **v0.10.0 ship 公开 GHCR 镜像** `ghcr.io/tajiaoyezi/contextforge-daemon:v0.10.0`（+ `:latest`，verify-image.yml 验证） | 用户决策已定 = **切 GHCR pull**；docker-compose.yml 已切 `image:` 拉取并删 `build:`；详 §0.6 / §6.7 |
 
 ---
 
@@ -324,9 +325,9 @@ ContextForge v0.8.0 (`622155b` + tag `v0.8.0`) **关闭 6 项** (P0×2 + P1×3 +
 | P1 #3 | `GET /v1/stats/chunks` (Dashboard 已索引块 KPI) | P1 | ✅ **v0.8 ship** (PR #101) | 本 PR-A: HTTPAdapter `GetChunkStats` + BFF `/api/v1/stats/chunks`；后续 PR-B Dashboard 真接 |
 | P1 #4 | `GET /v1/eval-runs` list (Dashboard 召回趋势) | P1 | ✅ **v0.8 ship** (PR #102) | 本 PR-A: HTTPAdapter `ListEvalRuns`；BFF 现有 eval list endpoint 复用；后续 PR-B Dashboard 真接 |
 | P1 #5 | `GET /v1/queries` (Dashboard 最近搜索查询) | P1 | ✅ **v0.8 ship** (PR #103) | 本 PR-A: HTTPAdapter `ListQueries` + BFF `/api/v1/queries`；后续 PR-B Dashboard 真接 |
-| P2 #6 | `MemoryItem.is_pinned` 字段（D5 BREAKING amendment window） | P2 | ⏳ **留 v0.9.0** (需 ADR-015 D5 修订) | 等 v0.9 ship，Memory list UI 加 pin star icon |
+| P2 #6 | `MemoryItem.is_pinned` 字段（D5 BREAKING amendment window） | P2 | ⏳ **留 v0.9.0** (需 ADR-015 D5 修订) | 等 v0.9 ship，Memory list UI 加 pin star icon（**后续 v0.10.0 ship，见 §6.7**） |
 | P2 #7 | `GET /v1/health?detailed=true` (ADR-020 5 链路细分) | P2 | ✅ **v0.8 ship** (PR #104) | 本 PR-A: HTTPAdapter `GetDetailedHealth` + BFF `/api/v1/health/core/detailed`；后续 PR-C 5 链路 UI |
-| P3 #8 | `ghcr.io` 公开 image push | P3 | ⏳ **留 v0.9.0** | v0.9 ship 后 Console docker-compose 切 `image: ghcr.io/...:v0.9.x` |
+| P3 #8 | `ghcr.io` 公开 image push | P3 | ⏳ **留 v0.9.0** | v0.9 ship 后 Console docker-compose 切 `image: ghcr.io/...:v0.9.x`（**后续 v0.10.0 ship，见 §6.7**） |
 | P3 #9 | `docker-compose.production.yml` 范例 2-service stack | P3 | ⏳ **留 v0.9.0** | v0.9 ship 后 Console docker-compose 切 2 service 拓扑；删 `CONTEXTFORGE_REPO_PATH` |
 | P4 #10 | TraceStore SQLite 持久化（daemon restart 不丢） | P4 | ⏳ **留 v0.9.0** | 无 Console 端依赖动作 |
 | P4 #11 | `?wait=` 真 long-poll honoring | P4 | ⏳ **留 v0.9.0** | 无 Console 端依赖动作（BFF SSE bridge 现行兜底） |
@@ -338,6 +339,30 @@ ContextForge v0.8.0 (`622155b` + tag `v0.8.0`) **关闭 6 项** (P0×2 + P1×3 +
 - ContextForge ADR-020 (health component breakdown) https://github.com/tajiaoyezi/contextforge/blob/v0.8.0/docs/decisions/adr-020-health-component-breakdown.md
 - ContextForge ADR-021 (memory event bus bridge) https://github.com/tajiaoyezi/contextforge/blob/v0.8.0/docs/decisions/adr-021-memory-event-bus-bridge.md
 - v0.8 evidence + artifacts: https://github.com/tajiaoyezi/contextforge/blob/v0.8.0/docs/releases/v0.8.0-evidence.md
+
+### 6.7 ContextForge v0.10.0 ack — ADR-022 is_pinned + GHCR 镜像（progress 2026-05-29）
+
+ContextForge v0.10.0 (tag `v0.10.0` + Release page) ship，闭合 §6.6 两项原 ⏳ backlog：
+
+| # | 项 | ContextForge 状态 | Console 端动作（本 PR） |
+|---|---|---|---|
+| P2 #6 | `MemoryItem.is_pinned` 真字段（ADR-022 修订 ADR-015 D5） | ✅ v0.10.0（task-17.1 PR #118 + Phase 17 closeout PR #119） | mock 落真 `is_pinned`（mem-mock-1 默认置顶 + `PinMemory` false→true，删旧 dead `pinnedMemories` map）。契约 PR #101 + UI PR #102 已先行 ship |
+| P3 #8 | `ghcr.io` 公开 daemon 镜像 | ✅ v0.10.0 `ghcr.io/tajiaoyezi/contextforge-daemon:v0.10.0`（verify-image.yml） | docker-compose.yml contextforge service 切 GHCR pull + 删 `build:` 块（清单 §0.6 用户决策）；.env.example 同步切换步骤 |
+
+兼容性（add-only，零破坏）：
+- Console v0.7–v0.9 老客户端读 v0.10 响应：JSON unmarshal 忽略未知 `is_pinned` key → 零破坏
+- Console v0.10+ 新客户端读 v0.9 老 daemon：缺 key fallback bool 零值 `false` → UI 显「全部未 pin」合理兜底
+- 双向回归测试：`contractv1/memory_item_is_pinned_test.go`（Go）+ `console-web/src/lib/api/memory.test.ts`（Zod）
+
+仍 ⏳（不阻塞，无 Console 依赖动作）：§6.6 P3 #9（production 2-service stack）/ P4 #10（TraceStore 持久化）/ P4 #11（long-poll honoring）；上游标 `[SPEC-DEFER:phase-future.*]`。
+
+end-to-end 闭环：backend protocol（v0.10.0）+ Console 契约（#101）+ UI surface（#102）+ mock/集成 ack（本 PR）→ **Console PR #91/#93 review backlog 11/11 fully closed（backend + UI 双闭环）**。
+
+参考：
+- ContextForge v0.10.0 Release https://github.com/tajiaoyezi/contextforge/releases/tag/v0.10.0
+- task-17.1 实现 PR https://github.com/tajiaoyezi/contextforge/pull/118
+- Phase 17 closeout (ADR-022 Accepted) PR https://github.com/tajiaoyezi/contextforge/pull/119
+- ADR-022 全文 https://github.com/tajiaoyezi/contextforge/blob/v0.10.0/docs/decisions/adr-022-memory-is-pinned-field-amendment.md
 
 ---
 
@@ -354,7 +379,8 @@ ContextForge v0.8.0 (`622155b` + tag `v0.8.0`) **关闭 6 项** (P0×2 + P1×3 +
   # [--auth-token <X>] 可选；空 = trusted-network
   # [--fallback-inmem] 可选；gRPC 不可达时降级 in-memory MemStore
 
-# Build from source (ContextForge 无公开 binary release)
+# Build from source（contributor / 离线场景；v0.10.0 起已有公开 GHCR daemon 镜像
+# docker pull ghcr.io/tajiaoyezi/contextforge-daemon:v0.10.0，默认 docker-compose 即拉它）
 cd <contextforge-repo>
 cargo build -p contextforge-core --release
 go build -o contextforge ./cmd/contextforge

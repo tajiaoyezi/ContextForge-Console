@@ -48,16 +48,16 @@ services:
     restart: on-failure
 
   contextforge:
-    # ContextForge v0.8.0 daemon — Console contract v1 REST surface on 0.0.0.0:48181
-    # profile-gated：默认不启，避免 mock 流程被强 build；切 http 模式用：
-    #   docker compose --profile contextforge up -d contextforge   # 等 healthy
-    #   docker compose up -d console-api console-web              # 再起 BFF + UI
-    # build context 路径来自 .env 的 CONTEXTFORGE_REPO_PATH（默认相对 ../contextforge）
+    # ContextForge v0.10.0 daemon — Console contract v1 REST surface on 0.0.0.0:48181
+    # profile-gated：默认不启，避免 mock 流程被强拉镜像；切 http 模式用：
+    #   docker compose --profile contextforge pull contextforge        # 拉 GHCR 镜像
+    #   docker compose --profile contextforge up -d contextforge       # 等 healthy
+    #   docker compose up -d console-api console-web                    # 再起 BFF + UI
+    # v0.10.0 起改 GHCR 公开镜像拉取（清单 §0.6 用户决策 = 切 GHCR pull）：不再需要本地
+    # clone ../contextforge 来 build。若要回退本地 build，把下面 image 改 contextforge-daemon
+    # 本地 tag 并加回 build:{context:${CONTEXTFORGE_REPO_PATH:-../contextforge},dockerfile:Dockerfile}。
     profiles: ['contextforge']
-    build:
-      context: ${CONTEXTFORGE_REPO_PATH:-../contextforge}
-      dockerfile: Dockerfile
-    image: contextforge-daemon:v0.8.0
+    image: ghcr.io/tajiaoyezi/contextforge-daemon:v0.10.0
     ports:
       - '127.0.0.1:48181:48181'  # secure-by-default 仅 localhost bind
     volumes:
@@ -69,10 +69,12 @@ services:
       # v0.7.0/v0.7.1 时是 image 默认即生效 + Console 这边重复设；v0.7.2 起 image 默认 deny，
       # 必须靠 Console docker-compose 这行 opt-in 才能让 daemon 落 in-memory MemStore 模式
       # （ADR-016 §D4）让 /v1/health 返 200。
-      # ContextForge v0.8+ ship 2 进程 production stack 后可移除此 env + 切到 2 service 拓扑。
+      # v0.10.0 单镜像仍走 fallback-inmem 路径（dev/PoC）；ContextForge ship 2 进程
+      # production stack（清单 §6.6 P3 #9，仍 ⏳）后可移除此 env + 切到 2 service 拓扑。
       CONSOLE_API_FALLBACK_INMEM: '1'
     healthcheck:
-      # ContextForge Dockerfile 装了 curl 故走 curl /v1/health
+      # v0.10.0 GHCR 镜像沿用同 Dockerfile，装了 curl 故走 curl /v1/health；
+      # 若上游某版改 distroless 致此处 unhealthy，改 binary self-exec 探测（参 console-api healthz）。
       test: ['CMD', 'curl', '-fsS', 'http://localhost:48181/v1/health']
       interval: 5s
       timeout: 3s
