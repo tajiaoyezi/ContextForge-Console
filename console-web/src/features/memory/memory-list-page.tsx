@@ -15,6 +15,7 @@ import {
   type MemoryScopeFilterValue,
 } from "./components/memory-scope-filter";
 import { MemoryListItem } from "./components/memory-list-item";
+import { sortMemoriesByPin } from "./memory-sort";
 
 export default function MemoryListPage() {
   const [filter, setFilter] = useState<MemoryScopeFilterValue>({
@@ -106,15 +107,10 @@ export default function MemoryListPage() {
             </p>
           ) : memories && memories.length > 0 ? (
             <ul className="flex flex-col divide-y divide-[var(--line-1)] rounded-[var(--radius-md)] border border-[var(--line-1)] bg-[var(--bg-1)]">
-              {/* ADR-022 D1 visual closure：pinned 项排前；同 pin 状态内按 updated_at 降序保 v1.0 既有顺序语义 */}
-              {[...memories]
-                .sort((a, b) => {
-                  if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
-                  return b.updated_at.localeCompare(a.updated_at);
-                })
-                .map((m) => (
-                  <MemoryListItem key={m.memory_id} memory={m} />
-                ))}
+              {/* ADR-022 D1 visual closure：pinned 项排前 + 组内 updated_at 降序（见 memory-sort.ts，已单测覆盖混合数组 AC） */}
+              {sortMemoriesByPin(memories).map((m) => (
+                <MemoryListItem key={m.memory_id} memory={m} />
+              ))}
             </ul>
           ) : (
             <p className="text-[12px] text-[var(--fg-3)]">
