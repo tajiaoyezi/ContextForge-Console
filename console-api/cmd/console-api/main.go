@@ -137,9 +137,15 @@ func main() {
 	reconciler := jobs.NewReconciler(jobsSvc)
 	go reconciler.Run(ctx)
 
-	// task-5.1 §5.3 装配：memory 治理服务 + InMemoryMemoryOpsStore（v1.0 fallback；
-	// migration 0003_memory_ops.{up,down}.sql 已就位，切 pgxMemoryOpsStore 留 v1.x）。
-	memOpsStore := store.NewInMemoryMemoryOpsStore()
+	// task-5.1 §5.3 装配：memory 治理服务 + MemoryOpsStore。
+	// task-5.2 (ADR-003 D3)：MemoryOpsStore backend 经 CONSOLE_API_MEMORY_OPS_STORE env 选 —— 默认 InMemory
+	// （out-of-box 零 PG，不破 phase-5 mock smoke）；=pg 切 PgMemoryOpsStore（DATABASE_URL + 全量
+	// migration.Up 0001→latest）；PG 不可达 fail-fast（显式 opt-in 不静默回退）。per-store env（独立于 jobs）。
+	memOpsStore, memOpsStoreCleanup, err := store.SelectMemoryOpsStore(ctx, os.Getenv("CONSOLE_API_MEMORY_OPS_STORE"), os.Getenv("DATABASE_URL"))
+	if err != nil {
+		log.Fatalf("store.SelectMemoryOpsStore: %v", err)
+	}
+	defer memOpsStoreCleanup()
 	memSvc := memory.NewService(adapter, memOpsStore, hub)
 
 	// task-6.1 §5.3 装配：eval 编排服务 + InMemoryEvalRunsStore（v1.0 fallback；
