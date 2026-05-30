@@ -1,6 +1,6 @@
 # Task `5.2`: `pg-memory-ops`
 
-**Status**: Ready
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— ADR-003 D3 持久化三件套之 memory_ops 收口；AC 由 ADR-003 D3 持久化承诺 + task-5.1 §10「切 pgxMemoryOpsStore 留 v1.x」+ 2026-05-30 backlog 审计推导。落地路径**精确镜像 task-3.4（jobs-pgx）已 ship 模式**：`database/sql` + lib/pq + `*sql.DB`（非 pgx），复用 task-3.4 建的 `OpenPool` / `migration.MigrationsFS` / `SelectJobsStore` 基础设施；范围 + 默认姿态经用户 2026-05-30 决策：**per-store env 开关**（`CONSOLE_API_MEMORY_OPS_STORE`，独立于 jobs 的 `CONSOLE_API_JOBS_STORE`）+ **env opt-in，默认仍 InMemory**）。
