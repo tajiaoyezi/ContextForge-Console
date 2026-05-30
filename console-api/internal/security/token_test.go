@@ -260,3 +260,28 @@ func TestAuthMiddleware(t *testing.T) {
 		}
 	})
 }
+
+// TestFirstRunLinkIsAuthHandled (regression, 2026-05-30): the printed first-run
+// access link must target an auth-handled path (the /api/v1/* group, where
+// AuthMiddleware processes ?token= → Set-Cookie + 302), NOT the bare root "/".
+// The router (httpapi.NewRouter) mounts AuthMiddleware only on /api/v1; "/" has no
+// handler/middleware, so the advertised http://<addr>/?token=... returned 404 and
+// never set the console_api_token cookie (found via live browser testing — the UI
+// then 401'd every BFF call). See TestAuthMiddleware "?token=正确" for the cookie
+// mechanics this link relies on.
+func TestFirstRunLinkIsAuthHandled(t *testing.T) {
+	clearSecurityEnv(t)
+	dir := t.TempDir()
+	cfg := &security.Config{BindAddr: "127.0.0.1:8080", TokenPath: filepath.Join(dir, "token")}
+	stdout := captureStdout(t, func() {
+		if _, _, err := security.EnsureToken(cfg); err != nil {
+			t.Fatalf("EnsureToken err: %v", err)
+		}
+	})
+	if strings.Contains(stdout, "://"+cfg.BindAddr+"/?token=") {
+		t.Fatalf("首启链接指向裸根 /?token=（根不在 AuthMiddleware 下 → 404 不设 cookie）: %q", stdout)
+	}
+	if !strings.Contains(stdout, "/api/v1/") {
+		t.Fatalf("首启链接应指向 auth-handled /api/v1/* 路径才能真正设 cookie，实际 stdout=%q", stdout)
+	}
+}

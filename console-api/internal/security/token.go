@@ -61,8 +61,12 @@ func generateAndPersist(cfg *Config, path string) (string, bool, error) {
 	}
 
 	// 首启一次性访问链接（AC2）— stdout 唯一输出位（不进 log，AC6）。
+	// 必须指向 auth-handled 路径（/api/v1/*，AuthMiddleware 处理 ?token= → Set-Cookie + 302）。
+	// 根 "/" 不在 AuthMiddleware 下（httpapi.NewRouter 只把 AuthMiddleware 挂在 /api/v1 group），
+	// 照点裸根会 404 且不设 cookie。/api/v1/health/core 是常驻 GET：设完 cookie 后 302 落到
+	// 200 健康 JSON，顺带自证 token 生效。
 	fmt.Fprintf(os.Stdout,
-		"\n[security] Console API first-run access link (use once to set cookie):\n  http://%s/?token=%s\n  (token persisted at %s; use Authorization: Bearer <token> on subsequent requests)\n\n",
+		"\n[security] Console API first-run access link (open once to set the auth cookie):\n  http://%s/api/v1/health/core?token=%s\n  (token persisted at %s; use Authorization: Bearer <token> on subsequent requests)\n\n",
 		cfg.BindAddr, tok, path)
 
 	return tok, true, nil
