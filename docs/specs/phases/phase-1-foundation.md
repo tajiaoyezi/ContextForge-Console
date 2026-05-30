@@ -39,6 +39,9 @@
 | 1.3 | console-api | `../tasks/task-1.3-console-api.md` |
 | 1.4 | store | `../tasks/task-1.4-store.md` |
 | 1.5 | console-web | `../tasks/task-1.5-console-web.md` |
+| 1.6 | migration-init-fix | `../tasks/task-1.6-migration-init-fix.md` |
+
+> task-1.6 是 phase 收尾后追加的 **v1.x 修复**：task-3.4（issue #41）首次对真 PG 全量 migrate 暴露预存 bug —— 0001_init 占位表 `eval_runs` 与 0004 同名致 collision。删 0001 死占位表（index_jobs/memory_operations/eval_runs）+ 回退 task-3.4 的 UpTo workaround + 收口 task-1.4 TEST-1.4.4。phase Status 维持 Done，task-1.6 独立 Ready→Done 推进。
 
 ## 5. 依赖关系
 
