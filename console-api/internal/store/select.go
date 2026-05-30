@@ -11,15 +11,14 @@ import (
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/store/migration"
 )
 
-// jobsMigrationVersion 是 jobs 表所在 migration 版本（0002_jobs）。jobs pg 模式只迁到此版本
-// （up-only，UpTo）—— jobs-only scope 不应用 0003/0004（其 store 仍 InMemory），且规避 0004
-// eval_runs 预存 migration bug（见 migration/upto.go 注释 + 本 task §10）。
-const jobsMigrationVersion = 2
-
 // SelectJobsStore 按 backend 选 JobsStore：
 //   - backend "" / 非 "pg" → InMemoryJobsStore（默认，不碰 DB），cleanup 为 no-op
-//   - backend "pg"        → OpenPool(dsn) + migration.Up + NewPgJobsStore；任一失败返 error（fail-fast）
+//   - backend "pg"        → OpenPool(dsn) + 全量 migration.Up + NewPgJobsStore；任一失败返 error（fail-fast）
 // 返回 (store, cleanup, error)；cleanup 释放 pool（caller defer）。
+//
+// task-1.6：0001 占位 eval_runs collision 已修，全量 migration.Up（0001→latest）在真 PG 干净，
+// 故回退标准 Up()（原 UpTo(2) workaround 删）。pg 模式会建全部域表（jobs/memory_ops/eval_runs/
+// console_meta/workspaces）；memory_ops/eval_runs 表暂未用（其 store 仍 InMemory），空表无害。
 func SelectJobsStore(ctx context.Context, backend, dsn string) (JobsStore, func(), error) {
 	switch backend {
 	case "pg":
@@ -29,8 +28,8 @@ func SelectJobsStore(ctx context.Context, backend, dsn string) (JobsStore, func(
 		if err != nil {
 			return nil, nil, fmt.Errorf("SelectJobsStore pg (migrate conn): %w", err)
 		}
-		merr := migration.UpTo(ctx, migDB, migration.MigrationsFS, jobsMigrationVersion)
-		_ = migDB.Close() // UpTo 成功时其内部已关；getMigrateInstance 失败时此处兜底（double-close 无害）
+		merr := migration.Up(ctx, migDB, migration.MigrationsFS)
+		_ = migDB.Close() // Up 成功时其内部 m.Close() 已关 migDB；失败路径此处兜底（double-close 无害）
 		if merr != nil {
 			return nil, nil, fmt.Errorf("SelectJobsStore pg migrate: %w", merr)
 		}

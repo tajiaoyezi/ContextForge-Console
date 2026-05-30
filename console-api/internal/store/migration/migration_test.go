@@ -55,13 +55,14 @@ func TestMigrationSkeletal(t *testing.T) {
 
 		// 这 3 张占位表被 0002 jobs / 0003 memory_ops / 0004 eval_runs（真实 schema）取代；
 		// 留在 0001 会致 0004 eval_runs 同名 collision（CREATE IF NOT EXISTS no-op → CREATE
-		// INDEX(started_at) 缺列失败）。AC1：0001 不得再建它们。
-		assert.NotContains(t, sqlContent, "index_jobs")
-		assert.NotContains(t, sqlContent, "memory_operations")
-		assert.NotContains(t, sqlContent, "eval_runs")
+		// INDEX(started_at) 缺列失败）。AC1：0001 不得再 CREATE 它们。
+		// 断言 CREATE 语句（非裸表名）—— 解释性注释里会提及表名，断 CREATE 语句才精确。
+		assert.NotContains(t, sqlContent, "TABLE IF NOT EXISTS index_jobs")
+		assert.NotContains(t, sqlContent, "TABLE IF NOT EXISTS memory_operations")
+		assert.NotContains(t, sqlContent, "TABLE IF NOT EXISTS eval_runs")
 		// console_meta / workspaces 保留
-		assert.Contains(t, sqlContent, "console_meta")
-		assert.Contains(t, sqlContent, "workspaces")
+		assert.Contains(t, sqlContent, "TABLE IF NOT EXISTS console_meta")
+		assert.Contains(t, sqlContent, "TABLE IF NOT EXISTS workspaces")
 	})
 
 	t.Run("TEST-1.4.5: store package does not import Core internal packages (D1 boundary protection)", func(t *testing.T) {
