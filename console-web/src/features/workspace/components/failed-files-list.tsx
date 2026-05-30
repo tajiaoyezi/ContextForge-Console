@@ -4,7 +4,9 @@
 import { useState } from "react";
 
 export interface FailedFilesListProps {
-  failedFiles: string[];
+  // contractv1.IndexJob.failed_files is an integer COUNT (not a path list) — the
+  // BFF / Core only report how many files failed, never which.
+  failedFiles: number;
   errorMessage: string | null;
 }
 
@@ -17,22 +19,11 @@ export function FailedFilesList({ failedFiles, errorMessage }: FailedFilesListPr
         onClick={() => setOpen((v) => !v)}
         className="text-[12px] font-medium text-[var(--err)] hover:text-[var(--err)] hover:underline"
       >
-        {failedFiles.length} 条失败 {open ? "▼" : "▶"}
+        {failedFiles} 条失败 {open ? "▼" : "▶"}
       </button>
-      {open && (
+      {open && errorMessage && (
         <div className="rounded-[var(--radius-sm)] border border-[var(--err)] bg-[var(--err-soft)] p-3 text-[12px]">
-          {failedFiles.length > 0 && (
-            <ul className="mb-2 list-disc pl-5">
-              {failedFiles.map((f) => (
-                <li key={f} className="mono text-[11px] text-[var(--fg-1)]">
-                  {f}
-                </li>
-              ))}
-            </ul>
-          )}
-          {errorMessage && (
-            <pre className="mono whitespace-pre-wrap break-all text-[11px] text-[var(--fg-1)]">{errorMessage}</pre>
-          )}
+          <pre className="mono whitespace-pre-wrap break-all text-[11px] text-[var(--fg-1)]">{errorMessage}</pre>
         </div>
       )}
     </div>
