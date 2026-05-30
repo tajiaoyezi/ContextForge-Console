@@ -113,6 +113,13 @@ func main() {
 	probe := observability.NewHealthProbe(adapter, 10*time.Second, 3)
 	go probe.Run(ctx)
 
+	// task-3.3 (issue #43)：mock 模式下给 MockAdapter 注入 hub（作 EventPublisher）+ 应用级 ctx，
+	// 使 TriggerIndex 后台模拟 parse/chunk/embed/index 阶段进度经 SSE 推送（phase-3 §6 AC-P3-5）。
+	// 真 HTTP/gRPC adapter 进度来自 daemon 事件流（留 task-7.2），类型断言只命中 mock。
+	if mock, ok := adapter.(*coreadapter.MockAdapter); ok {
+		mock.SetProgressPublisher(hub, ctx, 0) // every=0 → 默认 ~2s（落在 phase-3 §6 smoke 的 25s SSE 窗口）
+	}
+
 	// task-3.1 §5.3 装配：jobs 编排服务 + 后台 reconciler。
 	// JobsStore 暂用 InMemoryJobsStore（v1.0 fallback；task-1.4 PG pool 暴露后
 	// 切 pgxJobsStore v1.x — migration 0002_jobs.{up,down}.sql 已就位）。

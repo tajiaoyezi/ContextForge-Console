@@ -15,10 +15,22 @@ package coreadapter
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/tajiaoyezi/ContextForge-Console/console-api/internal/coreadapter/contractv1"
 )
+
+// mockProgressStages 是模拟的四阶段 + 累进 percent（对齐 PRD Phase 3「parse/chunk/embed/index」）。
+var mockProgressStages = []struct {
+	name    string
+	percent int
+}{
+	{"parse", 25},
+	{"chunk", 50},
+	{"embed", 75},
+	{"index", 100},
+}
 
 // EventPublisher 是 coreadapter 发布 ObservabilityEvent 的窄接口（DIP；仅依赖 contractv1）。
 // *observability.Hub 的 Publish(contractv1.ObservabilityEvent) 结构上满足之。
@@ -39,6 +51,39 @@ func (m *MockAdapter) SetProgressPublisher(pub EventPublisher, appCtx context.Co
 
 // simulateIndexProgress 后台模拟四阶段 job_progress（TriggerIndex 在 pub != nil 时 go 起）。
 // 入参由 TriggerIndex 在持锁时捕获后传入（避免 goroutine 读共享字段，race-clean）。
+//
+// 每阶段前等 every，其间 select ctx.Done() 响应取消 —— ctx 是应用级 ctx（R-reqctx），
+// 取消即退出（AC3）；走完 index/100 自终止（bounded，多次 TriggerIndex 各自有界，不泄漏）。
 func (m *MockAdapter) simulateIndexProgress(ctx context.Context, pub EventPublisher, every time.Duration, jobID string) {
-	// RED 骨架：emission 逻辑未实现（GREEN 阶段填）。
+	if ctx == nil {
+		ctx = context.Background() // 防御：SetProgressPublisher 期望非 nil ctx；兜底避免 ctx.Done() panic
+	}
+	if every <= 0 {
+		every = 2 * time.Second // 默认：四阶段 ~6s 铺满，稳落 phase-3 §6 smoke 的 25s SSE 窗口
+	}
+	for _, st := range mockProgressStages {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+		pub.Publish(newMockProgressEvent(jobID, st.name, st.percent))
+	}
+}
+
+// newMockProgressEvent 内联构造 job_progress 事件，shape 对齐 jobs.buildEvent（因 import
+// cycle 不能直接调 jobs.PublishProgress，见本文件顶部 R-cycle 注）。grep 只看 event_type，
+// Source="coreadapter.mock" 标明 mock 来源、不扰 5 链路 source 路由。
+func newMockProgressEvent(jobID, stage string, percent int) contractv1.ObservabilityEvent {
+	id := jobID // 局部拷贝防 *string 指针共享
+	return contractv1.ObservabilityEvent{
+		EventID:      fmt.Sprintf("evt-mock-job_progress-%s-%d", stage, time.Now().UnixNano()),
+		EventType:    "job_progress",
+		Severity:     "info",
+		Source:       "coreadapter.mock",
+		Message:      fmt.Sprintf("stage=%s percent=%d", stage, percent),
+		Timestamp:    time.Now(),
+		JobID:        &id,
+		Availability: complete("ObservabilityEvent"),
+	}
 }
