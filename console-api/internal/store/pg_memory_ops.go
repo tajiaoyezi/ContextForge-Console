@@ -128,7 +128,8 @@ func (s *PgMemoryOpsStore) List(ctx context.Context, filter MemoryOpsFilter) ([]
 		return nil, err
 	}
 	defer rows.Close()
-	var recs []MemoryOpRecord
+	// 非 nil 空 slice，与 InMemoryMemoryOpsStore.List 逐字节对齐（无匹配返 [] 非 nil）。
+	recs := []MemoryOpRecord{}
 	for rows.Next() {
 		r, err := scanMemoryOpRecord(rows)
 		if err != nil {
