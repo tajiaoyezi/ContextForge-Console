@@ -121,13 +121,18 @@ func main() {
 	}
 
 	// task-3.1 §5.3 装配：jobs 编排服务 + 后台 reconciler。
-	// JobsStore 暂用 InMemoryJobsStore（v1.0 fallback；task-1.4 PG pool 暴露后
-	// 切 pgxJobsStore v1.x — migration 0002_jobs.{up,down}.sql 已就位）。
+	// task-3.4 (issue #41)：JobsStore backend 经 CONSOLE_API_JOBS_STORE env 选 —— 默认 InMemory
+	// （out-of-box 零 PG，不破 phase-3 mock smoke）；=pg 切 PgJobsStore（DATABASE_URL + migration.Up
+	// 应用 0002_jobs）；PG 不可达 fail-fast（用户显式 opt-in 不静默回退）。
 	jobsCfg, err := jobs.LoadConfig()
 	if err != nil {
 		log.Fatalf("jobs.LoadConfig: %v", err)
 	}
-	jobsStore := store.NewInMemoryJobsStore()
+	jobsStore, jobsStoreCleanup, err := store.SelectJobsStore(ctx, os.Getenv("CONSOLE_API_JOBS_STORE"), os.Getenv("DATABASE_URL"))
+	if err != nil {
+		log.Fatalf("store.SelectJobsStore: %v", err)
+	}
+	defer jobsStoreCleanup()
 	jobsSvc := jobs.NewService(adapter, jobsStore, hub, jobsCfg)
 	reconciler := jobs.NewReconciler(jobsSvc)
 	go reconciler.Run(ctx)

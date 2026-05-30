@@ -1,6 +1,6 @@
 # Task `3.4`: `jobs-pgx`
 
-**Status**: Ready
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— issue #41 v1.x 收口，AC 由 issue #41 + ADR-003 D3 持久化承诺 + task-3.1 §10「JobsStore 切真 PG 后置 v1.x」推导；落地路径经 5 路并行调查 + spec reviewer 修正 1 处 blocking：**driver 用 lib/pq 非 pgx**（pgx 不在 go.mod；lib/pq 已在 go.sum 间接依赖且 golang-migrate/postgres 本为 `*pq.Error` 设计），架构用 `*sql.DB` 非 `*pgxpool.Pool`；范围 + 默认姿态经用户 2026-05-30 决策：**只 jobs（关 #41）** + **env opt-in，默认仍 InMemory**）。
@@ -180,11 +180,11 @@ func (s *PgJobsStore) ListByStatus(ctx context.Context, statuses []string) ([]Jo
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-3.4.1 | - | TEST-3.4.1 (integration) | runtime-smoke | Spec Ready |
-| AC2 | SCEN-3.4.1 | - | TEST-3.4.2 (integration) | runtime-smoke | Spec Ready |
-| AC3 | SCEN-3.4.2 | TEST-3.4.3 | - | unit-test | Spec Ready |
-| AC4 | SCEN-3.4.2 | TEST-3.4.4 | - | unit-test | Spec Ready |
-| AC5 | - | - | phase-3 §6 smoke + go vet | typecheck + runtime-smoke | Spec Ready |
+| AC1 | SCEN-3.4.1 | - | TEST-3.4.1 (integration) | runtime-smoke | Done |
+| AC2 | SCEN-3.4.1 | - | TEST-3.4.2 (integration) | runtime-smoke | Done |
+| AC3 | SCEN-3.4.2 | TEST-3.4.3 | - | unit-test | Done |
+| AC4 | SCEN-3.4.2 | TEST-3.4.4 | - | unit-test | Done |
+| AC5 | - | - | phase-3 §6 smoke + go vet | typecheck + runtime-smoke | Done |
 
 ## 8. Risks
 
@@ -207,9 +207,29 @@ func (s *PgJobsStore) ListByStatus(ctx context.Context, statuses []string) ([]Jo
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
-- **§9 Verification 结果**：`<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+- **完成日期**：2026-05-30
+- **改动文件**：
+  - `console-api/internal/store/pool.go`（新增：`OpenPool` —— lib/pq `postgres` driver + Ping + 连接池参数）
+  - `console-api/internal/store/pg_jobs.go`（新增：`PgJobsStore` 8 方法 over `*sql.DB` + `scanJobRecord`/`execAffectOne` helper + 编译期断言）
+  - `console-api/internal/store/select.go`（新增：`SelectJobsStore` env 选择 —— 默认 InMemory / `=pg` 切 Pg + migration 独立连接 + fail-fast）
+  - `console-api/internal/store/migration/embed.go`（新增：生产侧 `//go:embed migrations/*.sql` → `MigrationsFS`）
+  - `console-api/internal/store/migration/upto.go`（新增：`UpTo` up-only 迁到指定版本 —— jobs 只迁 0002，规避 0004 预存 bug）
+  - `console-api/internal/store/select_test.go`（新增：TEST-3.4.3/3.4.3b/3.4.4 选择逻辑单测，CI 跑）
+  - `console-api/internal/store/pg_jobs_integration_test.go`（新增：TEST-3.4.1/3.4.2 `//go:build integration` 真 PG 测试）
+  - `console-api/cmd/console-api/main.go`（修改：store 装配改 `store.SelectJobsStore(ctx, env, dsn)` + `defer cleanup`）
+- **commit 列表**：
+  - `c718056` test(store): 加 TEST-3.4.1~3.4.4 RED + §5.3 骨架
+  - `2ad6809` feat(store): 实现 PgJobsStore 8 方法 + OpenPool + SelectJobsStore + main.go env 选择
+  - `b4c83cf` fix(store): jobs pg 经 UpTo(2) 迁移 + migration 独立连接
+- **§9 Verification 结果**：
+  - install: ✅（bash tools/s2v-install.sh — go mod download + pnpm install 全过；**go.sum 零改**，lib/pq 复用既有间接依赖）
+  - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet ./...（lib/pq 编译过，AC5 无新模块）+ tsc --noEmit）
+  - unit-test: ✅ console-api go test ./... 全包 ok / 0 failed（含 TEST-3.4.3/3.4.3b/3.4.4 选择逻辑；集成测试 `//go:build integration` 被默认 go test 排除）+ console-web vitest 107 passed / 24 文件
+  - runtime-smoke: ✅ 真 docker PG（`postgres:16-alpine` -p 5432:5432）实测 —— ① 集成测试 `INTEGRATION_TEST=1 DATABASE_URL=... go test -tags=integration ./internal/store/`：TEST-3.4.1 8 方法 round-trip 全字段一致 + TEST-3.4.1b Update*/ErrJobNotFound + TEST-3.4.1c List 分页/total/order + ListByStatus + **TEST-3.4.2 新实例读同库旧 record（重启持久化）全 PASS**；② **服务重启端到端**：`CONSOLE_API_JOBS_STORE=pg` 起 server → POST /jobs (job-mock-1) → kill → 重启 → GET /jobs **仍含 job-mock-1**（PG 持久化，InMemory 会丢）
+- **剩余风险 / 未做项**：
+  - ⚠️ **发现并规避一个预存 migration bug**（非本 task 引入）：`0001_init` 建了占位表 `eval_runs`（generic schema），`0004_eval_runs`（task-6.1）复用同名 → `CREATE TABLE IF NOT EXISTS` 成 no-op，后续 `CREATE INDEX(started_at)` 在缺列占位表上失败。**首次对真 PG 全量 migrate 才暴露**（migration 单测用 fake driver）。属 eval_runs/init migration（task-6.1/task-1.4）非 jobs；本 task 用 `UpTo(2)` 只迁 jobs migration 规避，**该 bug 仍在、建议起独立 issue 修**（0001 删占位 eval_runs/index_jobs/memory_operations，或 0004 先 DROP）—— memory_ops/eval_runs 将来切 pg 前必须先修
+  - memory_ops / eval_runs 仍 InMemory（用户 jobs-only scope；各留未来 issue，可复用本 task 的 `OpenPool`/`UpTo`/`SelectJobsStore` 基础设施）
+  - R-dirty：migrate 中断留 `schema_migrations.dirty=true` → startup fatal；缓解用一次性库 / 手动 force（v1.x 单次运行可接受）
+  - lib/pq 处维护模式（稳定，足够 v1.x；如需 pgx 原生需走 R7 加依赖 + 适配 golang-migrate 错误分类）
+  - `.env.example` 未补 `DATABASE_URL` 示例行（默认 InMemory 不需要；production 用 pg 时由运维设 env，docker-compose 已接线 `DATABASE_URL`）
+- **下游 task 影响**：无（add-only 第二 `JobsStore` 实现，不改接口 / service / reconciler / contractv1；service/reconciler 经依赖注入零感切换）。memory_ops/eval_runs 的 pg 切换可复用本 task pool/UpTo/select 基础设施（但须先修上述 0004 migration bug）
