@@ -148,14 +148,20 @@ func main() {
 	defer memOpsStoreCleanup()
 	memSvc := memory.NewService(adapter, memOpsStore, hub)
 
-	// task-6.1 §5.3 装配：eval 编排服务 + InMemoryEvalRunsStore（v1.0 fallback；
-	// migration 0004_eval_runs.{up,down}.sql 已就位，切 pgxEvalRunsStore 留 v1.x）。
+	// task-6.1 §5.3 装配：eval 编排服务 + EvalRunsStore。
 	// trigger 是写操作（受 ReadonlyMiddleware 拦截）；不挂 ConfirmMiddleware（非破坏性）。
+	// task-6.2 (ADR-003 D3)：EvalRunsStore backend 经 CONSOLE_API_EVAL_RUNS_STORE env 选 —— 默认 InMemory
+	// （out-of-box 零 PG，不破 phase-6 mock smoke）；=pg 切 PgEvalRunsStore（DATABASE_URL + 全量
+	// migration.Up 0001→latest）；PG 不可达 fail-fast（显式 opt-in 不静默回退）。per-store env（独立于 jobs / memory_ops）。
 	evalCfg, err := eval.LoadConfig()
 	if err != nil {
 		log.Fatalf("eval.LoadConfig: %v", err)
 	}
-	evalRunsStore := store.NewInMemoryEvalRunsStore()
+	evalRunsStore, evalRunsStoreCleanup, err := store.SelectEvalRunsStore(ctx, os.Getenv("CONSOLE_API_EVAL_RUNS_STORE"), os.Getenv("DATABASE_URL"))
+	if err != nil {
+		log.Fatalf("store.SelectEvalRunsStore: %v", err)
+	}
+	defer evalRunsStoreCleanup()
 	evalSvc := eval.NewService(adapter, evalRunsStore, hub, evalCfg)
 
 	// task-7.2 §5.3 装配：observability Aggregator + AdapterIngestor 后台 goroutine
