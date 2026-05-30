@@ -26,6 +26,12 @@ type MockAdapter struct {
 	jobs       map[string]contractv1.IndexJob
 	workspaces map[string]contractv1.Workspace
 	memories   map[string]contractv1.MemoryItem
+
+	// task-3.3 (issue #43)：job_progress 模拟注入（经 SetProgressPublisher 设置）。
+	// progressPub nil → 不模拟（向后兼容）。progressCtx 是应用级 ctx（非 per-request）。
+	progressPub      EventPublisher
+	progressCtx      context.Context
+	progressInterval time.Duration
 }
 
 // NewMockAdapter 构造 Mock Adapter。
@@ -288,6 +294,12 @@ func (m *MockAdapter) TriggerIndex(ctx context.Context, workspaceID string) (con
 		Availability:    complete("IndexJob"),
 	}
 	m.jobs[jobID] = job
+
+	// task-3.3 (issue #43)：注入了 publisher 则后台模拟 parse/chunk/embed/index 阶段进度。
+	// 持锁捕获注入值传入 goroutine（race-clean）；goroutine 绑应用级 progressCtx（非入参 ctx）。
+	if m.progressPub != nil {
+		go m.simulateIndexProgress(m.progressCtx, m.progressPub, m.progressInterval, jobID)
+	}
 	return job, nil
 }
 
