@@ -33,8 +33,13 @@
 | 3.1 | jobs | `../tasks/task-3.1-jobs.md` |
 | 3.2 | workspace | `../tasks/task-3.2-workspace.md` |
 | 3.3 | mock-job-progress | `../tasks/task-3.3-mock-job-progress.md` |
+| 3.4 | jobs-pgx | `../tasks/task-3.4-jobs-pgx.md` |
 
-> task-3.3 是 phase 收尾后追加的 **v1.x 增量**（issue #43）：让 Mock CoreAdapter 模拟 parse/chunk/embed/index 阶段进度，使本 phase §6 AC-P3-5 在 mock 模式从 partial 转真过。phase Status 维持 Done（原 2 task 历史已 Done + AC-P3-5 partial 经 issue #43 跟踪验收），task-3.3 独立按 Ready→Done 推进。
+> task-3.3 / 3.4 是 phase 收尾后追加的 **v1.x 增量**：
+> - **3.3**（issue #43）：Mock CoreAdapter 模拟 parse/chunk/embed/index 阶段进度，使本 phase §6 AC-P3-5 在 mock 模式从 partial 转真过。
+> - **3.4**（issue #41）：JobsStore InMemory → PgxJobsStore（env opt-in，默认仍 InMemory），兑现 ADR-003 D3 持久化，重启不丢任务历史。
+>
+> phase Status 维持 Done（原 2 task 历史已 Done），3.3/3.4 各自独立按 Ready→Done 推进。
 
 ## 5. 依赖关系
 
