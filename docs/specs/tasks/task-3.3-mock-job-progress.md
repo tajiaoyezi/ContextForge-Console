@@ -104,12 +104,19 @@ type EventPublisher interface {
 //   appCtx       context.Context  // 应用级 ctx（非 per-request）；进度 goroutine 绑定它（§8 R-reqctx）
 //   progressEvery time.Duration   // 阶段间隔；默认 ~2s（smoke 真实感 + 落在 25s 窗口）；测试注入极小值（确定性）
 
-// 构造注入（least-churn 机制由实施定，二选一，均须 nil/zero 安全）:
+// 构造注入（least-churn 机制由实施定，三选一，均须 nil/zero 安全）:
+//   ⚠️ main.go 顺序约束（reviewer 实证）：adapter 现构造在 main.go:103，而 hub(:112)/应用级
+//      ctx(:110，context.WithCancel(context.Background())) 在其**后**。故 (a)/(b) 需先把
+//      NewCoreAdapter 下移到 hub/ctx 之后；(c) setter 无须下移、改动最小 —— **推荐 (c)**。
 //   (a) NewCoreAdapter(cfg *Config) 维持签名 —— Config 增可选字段 EventPublisher/AppCtx/MockProgressEvery，
-//       ModeMock 分支把它们透传给 NewMockAdapter；main.go 填 cfg 字段。
+//       ModeMock 分支透传给 NewMockAdapter；main.go 填 cfg 字段（需把构造下移到 hub/ctx 之后）。
 //   (b) 增 NewMockAdapterWithProgress(pub, appCtx, every) 变体，NewMockAdapter() 委托其（nil,nil,0）；
-//       config.go ModeMock 分支按 cfg 是否带 publisher 选构造路径。
-// 无论哪种：现有 NewMockAdapter() / NewCoreAdapter(cfg) 既有调用方与单测**不传 publisher 即不变行为**。
+//       config.go ModeMock 分支按 cfg 是否带 publisher 选构造路径（同样需下移构造）。
+//   (c) ★推荐：在具体 *MockAdapter 上加 setter SetProgressPublisher(pub EventPublisher,
+//       appCtx context.Context, every time.Duration)；main.go 在 hub/ctx 建好后、对 ModeMock 的
+//       adapter 做类型断言 if m, ok := adapter.(*coreadapter.MockAdapter); ok { m.SetProgressPublisher(hub, ctx, every) }。
+//       无须改 NewCoreAdapter 签名 / 不下移构造 / 不碰 Config —— churn 最小。
+// 无论哪种：现有 NewMockAdapter() / NewCoreAdapter(cfg) 既有调用方与单测**不调 setter / 不传 publisher 即不变行为**（AC2）。
 
 // TriggerIndex 改动（add-only，紧接现有 m.jobs[jobID] = job 之后、return 之前）:
 //   if m.pub != nil {
@@ -121,7 +128,9 @@ type EventPublisher interface {
 //   - 首阶段在短延迟后发、其后每 progressEvery 发一阶段；每次 publish 前 select { case <-ctx.Done(): return; case <-timer: }
 //   - 事件用 contractv1.ObservabilityEvent 内联构造，shape 对齐 jobs.buildEvent:
 //       EventID="evt-mock-job_progress-<UnixNano>", EventType="job_progress", Severity="info",
-//       Source="mock", Message=fmt.Sprintf("stage=%s percent=%d", stage, pct),
+//       Source="coreadapter.mock"（对齐现有 mock StreamObservability 事件来源 + 不扰 5 链路 source 路由；
+//                                 grep 只看 event_type，source 值不影响 AC4），
+//       Message=fmt.Sprintf("stage=%s percent=%d", stage, pct),
 //       Timestamp=time.Now(), JobID=&jobID(局部拷贝), Availability=complete("ObservabilityEvent")
 //   - 走完 index/100 后 return（bounded，自终止，不泄漏；多次 TriggerIndex 各自有界）
 func (m *MockAdapter) simulateIndexProgress(ctx context.Context, jobID string)
@@ -133,7 +142,7 @@ func (m *MockAdapter) simulateIndexProgress(ctx context.Context, jobID string)
 
 <!-- 模式 A：已基于 issue #43 + phase-3 AC-P3-5 + PRD Phase 3 验收推导完整写出。review 发现偏差直接改内容，勿删本注释，勿混合 <TBD> 写法。 -->
 
-- [ ] **AC1** (issue #43 Option A / phase-3 §6 AC-P3-5 / PRD §Implementation Phases · Phase 3 验收"展示 parse/chunk/embed/index 阶段进度"): 注入 spy `EventPublisher` 调 `TriggerIndex` 后，在 bounded 超时内收到 ≥4 个 `EventType=="job_progress"` 事件，`Message` 依次覆盖 `stage=parse/chunk/embed/index`（percent 单调 25/50/75/100），`JobID` 解引用 == `TriggerIndex` 返回的 jobID。
+- [ ] **AC1** (issue #43 Option A / phase-3 §6 AC-P3-5 / PRD §Implementation Phases · Phase 3 验收"展示 parse/chunk/embed/index 阶段进度"): 注入 spy `EventPublisher` + **ms 级 `progressEvery`（测试注入保确定性）** 调 `TriggerIndex` 后，在与该间隔成比例的 bounded 超时内收到 ≥4 个 `EventType=="job_progress"` 事件，`Message` 依次覆盖 `stage=parse/chunk/embed/index`（percent 单调 25/50/75/100），`JobID` 解引用 == `TriggerIndex` 返回的 jobID。
 - [ ] **AC2** (向后兼容 / nil-safe): 不注入 publisher（nil）时 `TriggerIndex` 行为与现状逐字节一致——同步返回 `status="queued"` 的 IndexJob，**不** spawn goroutine、不 panic、不 emit 任何事件；既有 `NewMockAdapter()` 调用方与 task-1.2 单测无回归。
 - [ ] **AC3** (goroutine 生命周期 / 无泄漏): 进度 goroutine 绑定注入的**应用级 ctx**（非 `TriggerIndex` 入参的 per-request ctx）；ctx 取消后 promptly 退出（测试：注入可取消 ctx + 极小间隔，收首个事件后 cancel，断言不再有新事件 / goroutine 收敛）；走完四阶段自终止，bounded 不无限堆积。
 - [ ] **AC4** (phase-3 §6 端到端 smoke AC-P3-5 转真过): mock 模式下跑 phase-3 §6 端到端 smoke，AC-P3-5 步 `curl ... --max-time 25 .../api/v1/events | head -80 | grep -qE '"event_type":"job_progress"'` 真过（此前 partial）；其余 6 AC 不回归。
@@ -153,7 +162,7 @@ func (m *MockAdapter) simulateIndexProgress(ctx context.Context, jobID string)
 
 - **R-cycle**（import cycle，高·已定位）：朴素方案"MockAdapter 持 `*observability.Hub` 字段 / 直接调 `jobs.PublishProgress`"**编译不过**——`observability` 与 `jobs` 均 import `coreadapter`，反向 import 即环。**缓解（本 spec 强制）**：包内窄接口 `EventPublisher`（仅依赖 contractv1）+ 装配点注入 hub（DIP）；mock 内联构造事件不 import jobs。
 - **R-reqctx**（request ctx 早取消，高·已定位）：朴素方案 `go m.simulateIndexProgress(ctx, ...)` 用 `TriggerIndex` 的入参 ctx（gin request ctx），HTTP 响应一返回该 ctx 即取消 → goroutine 当场死、一个事件都发不出。**缓解（本 spec 强制）**：goroutine 绑定构造注入的**应用级 ctx**，非 per-request ctx。
-- **R-smoke-timing**（smoke 收不到，中·设计缓解）：Hub 纯广播无 replay；smoke 先 POST /jobs 触发、再开 SSE curl，且 `head -80` 截断。若 connect 晚于四阶段发完窗口（~3×progressEvery）或 `job_progress` 排在 mock-heartbeat 之后超 80 行则可能 miss。**缓解**：progressEvery 默认 ~2s（四阶段铺满 ~6s，远小于 25s 窗口）+ 首阶段短延迟近即发；实施时核对 mock-heartbeat 发率确保首个 `job_progress` 落在 `head -80` 内；smoke 失败优先调 progressEvery 而非放松断言。
+- **R-smoke-timing**（smoke 收不到，中·设计缓解 + reviewer 实证）：Hub 纯广播无 replay；smoke 先 POST /jobs 触发、再开 SSE curl（`--max-time 25` + `head -80` 截断）。**关键**：AC4 依赖四阶段中**≥1 个落在 SSE connect 之后**——首阶段 parse 可能在客户端订阅前就发出而丢失（无 replay），属**良性**，因 chunk/embed/index 仍在 25s 窗口内陆续到达，grep 照样命中。mock-heartbeat 是 **10s ticker**（reviewer 核 `sse_hub.go`），25s 窗口内至多 1~2 个，**冲不爆 `head -80`**（80 行 ≈ 40 事件），故 `job_progress` 不会被 heartbeat 挤出截断窗口。**缓解**：progressEvery 默认 ~2s（四阶段铺满 ~6s，远小于 25s 窗口）；smoke 失败优先调 progressEvery 而非放松断言。
 - **R4**（Mock 与真实 Adapter 漂移，低）：本 task 让 mock 发 job_progress，但真 adapter 路径仍不发（留 task-7.2）。属**有意的 mock-only 拟真**，不构成契约承诺；事件 shape 对齐 task-3.1 既定 `job_progress` 故消费端（UI/SSE）无需区分来源。
 
 ## 9. Verification Plan
