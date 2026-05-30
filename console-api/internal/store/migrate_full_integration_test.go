@@ -40,16 +40,20 @@ func TestMigrationFullChain(t *testing.T) {
 
 	tableExists := func(name string) bool {
 		var n int
-		_ = db.QueryRowContext(ctx,
+		if err := db.QueryRowContext(ctx,
 			"SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name=$1", name,
-		).Scan(&n)
+		).Scan(&n); err != nil {
+			t.Fatalf("query table %q: %v", name, err) // 不吞错：query 失败不得伪装成"表不存在"
+		}
 		return n > 0
 	}
 	columnExists := func(table, col string) bool {
 		var n int
-		_ = db.QueryRowContext(ctx,
+		if err := db.QueryRowContext(ctx,
 			"SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name=$1 AND column_name=$2", table, col,
-		).Scan(&n)
+		).Scan(&n); err != nil {
+			t.Fatalf("query column %q.%q: %v", table, col, err)
+		}
 		return n > 0
 	}
 
