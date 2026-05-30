@@ -1,6 +1,6 @@
 # Task `1.6`: `migration-init-fix`
 
-**Status**: Ready
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— 修复 task-3.4 实施中发现的预存 migration bug；根因 + 修法经实测定位，AC 由"全量 migrate 须在真 PG 干净"推导。**含对 task-1.4 `TEST-1.4.4` 的 SPEC-DRIFT 修正**：该测试断言 0001 建 3 张占位表，而这些占位表正是 bug 源 —— 见 §1 / §8）。
