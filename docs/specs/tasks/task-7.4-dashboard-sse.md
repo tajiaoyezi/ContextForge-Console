@@ -17,7 +17,7 @@ task-7.2 的 observability dashboard 用 `useQuery({ queryKey:["observability","
 
 ## 2. Goal
 
-observability dashboard 去掉 `refetchInterval:5000`，改 `refetchInterval:30000`（慢兜底，覆盖 SSE 重连缺口 / 聚合时间窗老化）+ 加 `subscribeSSE` 订阅：收到任一 observability 事件即 `queryClient.invalidateQueries({queryKey:["observability","aggregated"]})` 触发即时 refetch（React Query 自动去重突发事件）；卸载时 unsub。精确镜像 `index-jobs-page.tsx` 既有 `subscribeSSE → invalidateQueries` 模式。
+observability dashboard 去掉 `refetchInterval:5000`，改 `refetchInterval:30000`（慢兜底，覆盖 SSE 重连缺口 / 聚合时间窗老化）+ 加 `subscribeSSE` 订阅：收到**真实链路事件**即 `queryClient.invalidateQueries({queryKey:["observability","aggregated"]})` 触发即时 refetch（React Query 自动去重突发事件）；卸载时 unsub。**须按 `event_type` 过滤掉每 10s 广播的 `mock-heartbeat` keepalive**（`sse_hub.go` runMockHeartbeat，EventType="mock-heartbeat" / Source="observability"）—— 否则空闲也每 10s 触发 refetch，"空闲少打（30s 兜底）"的收益名不副实（变成 ~10s）。镜像 `index-jobs-page.tsx` 既有 `subscribeSSE`（按 `event_type` 过滤）→ `invalidateQueries` 模式。顺带更新 header badge `自动刷新 · 5s` → `SSE · 实时`（反映新刷新机制，不再误导）。
 
 ## 3. Scope
 
@@ -25,15 +25,22 @@ observability dashboard 去掉 `refetchInterval:5000`，改 `refetchInterval:300
 
 - **`console-web/src/features/observability/observability-dashboard-page.tsx`**：
   - `useQuery` 的 `refetchInterval: 5000` → `30000`（慢兜底）。
-  - 加 `const qc = useQueryClient()` + `useEffect(() => { const unsub = subscribeSSE(() => qc.invalidateQueries({ queryKey: ["observability", "aggregated"] })); return unsub; }, [qc])`（订阅 → 任一事件 invalidate → refetch；cleanup unsub）。
+  - 加 `const qc = useQueryClient()` + `useEffect(() => { const unsub = subscribeSSE((evt) => { if (evt.event_type === "mock-heartbeat") return; qc.invalidateQueries({ queryKey: ["observability", "aggregated"] }); }); return unsub; }, [qc])`（订阅 → **非 heartbeat 真实事件** invalidate → refetch；cleanup unsub）。
   - import `useEffect` / `useQueryClient` / `subscribeSSE`。
-- **单测** `console-web/src/features/observability/observability-dashboard-page.test.tsx`（新建或扩既有）：mock `subscribeSSE` 捕获 handler + mock `getAggregated`（vi.fn）→ 渲染 → 断初次 fetch 1 次 → 经捕获 handler 触发一个事件 → 断 `getAggregated` 被再调（refetch；SSE 驱动）；并断卸载调 unsub（subscribeSSE 返回的 cleanup 被调）。
+  - header badge `自动刷新 · 5s`（约 L60-62）→ `SSE · 实时`（文本改，反映新机制）。
+- **单测** `console-web/src/features/observability/observability-dashboard-page.test.tsx`（新建）：**测试机制须显式**（无现成 SSE-refetch 测试可镜像 —— `page.test.tsx` 只把 `subscribeSSE` mock 成 no-op、`index-jobs-page.test.tsx` 根本不测 SSE；仅复用其 QueryClientProvider wrapper + subscribeSSE-mock 套路）：
+  - `vi.mock("@/lib/api/sse")` 把 `subscribeSSE` mock 成 `(h) => { capturedHandler = h; return unsubSpy; }`（**捕获 handler**）；
+  - `vi.mock` `getAggregated` 为 `vi.fn().mockResolvedValue({ chains: {} })`（**须 resolve 合法 AggregatedView** —— 否则 query 永 loading、无 active observer，invalidate 不触发 refetch）；
+  - QueryClient `defaultOptions.queries.retry=false`；
+  - TEST-7.4.1：render → `await waitFor(() => expect(getAggregated).toHaveBeenCalledTimes(1))` → `act(() => capturedHandler(realEvt))`（real chain 事件）→ `await waitFor(() => expect(getAggregated).toHaveBeenCalledTimes(2))`；
+  - TEST-7.4.2：`act(() => capturedHandler(heartbeatEvt))`（event_type="mock-heartbeat"）→ 断 `getAggregated` **不**再被调（仍 1 次；heartbeat 被过滤）；
+  - TEST-7.4.3：`unmount()` → 断 `unsubSpy` 被调（清理）。
 
 ### Out Of Scope
 
 - ❌ 改 `subscribeSSE` client（已完备：unsub + 指数退避重连 + schema fail-closed）。
 - ❌ 抽 `<EventStream>` 共享组件（task-7.2 §5.3 可选第二半，本 task 不做）。
-- ❌ 按 event source / type 过滤 invalidate（聚合 snapshot 覆盖全 5 链路 + 任一事件可能改变之 → 不过滤最简且正确；React Query 去重突发，heartbeat 触发的 refetch 无害）。
+- ❌ 按 5 链路 source 白名单精细过滤（**只排除 `mock-heartbeat` keepalive 即够** —— 其余真实事件均可能改变聚合 snapshot，全放行；不引入 source 白名单的耦合 / 漏事件风险。仅 heartbeat 是每 10s 必发的"噪声"，必须滤）。
 - ❌ debounce / 节流（React Query `invalidateQueries` 在 in-flight refetch 期间不叠加，自然去重；不引入额外 timer 复杂度）。
 - ❌ push-P95<1s 性能 smoke（task-7.3 范畴，非本 task）。
 - ❌ 后端 / aggregator 改动（纯前端接线）。
@@ -76,23 +83,27 @@ const { data, error, isLoading } = useQuery({
   refetchInterval: 30000, // 慢兜底（SSE 重连缺口 / 聚合时间窗老化）；实时刷新走 SSE
 });
 useEffect(() => {
-  // 任一 observability 事件可能改变聚合 snapshot → invalidate 触发即时 refetch
-  // （React Query 对 in-flight refetch 期间的重复 invalidate 自然去重，无需 debounce）。
-  const unsub = subscribeSSE(() => {
+  const unsub = subscribeSSE((evt) => {
+    // 排除每 10s 的 mock-heartbeat keepalive（不改聚合 snapshot；否则空闲也每 10s refetch）。
+    if (evt.event_type === "mock-heartbeat") return;
+    // 真实链路事件可能改变聚合 snapshot → invalidate 触发即时 refetch
+    // （React Query 对 in-flight refetch 期间的重复 invalidate 自然去重，无需 debounce）。
     qc.invalidateQueries({ queryKey: ["observability", "aggregated"] });
   });
   return unsub;
 }, [qc]);
+
+// header badge：「自动刷新 · 5s」→「SSE · 实时」
 ```
 
 ## 6. Acceptance Criteria
 
 <!-- 模式 A：已基于 index-jobs-page 既有模式 + 2026-05-30 审计推导完整写出。review 发现偏差直接改，勿混合 <TBD>。 -->
 
-- [ ] **AC1** (SSE 事件驱动刷新): dashboard 经 `subscribeSSE` 订阅；收到一个 observability 事件后，触发 `getAggregated` refetch（`queryKey:["observability","aggregated"]` invalidate）。单测：mock `subscribeSSE` 捕获 handler + mock `getAggregated`（vi.fn）→ 渲染 → 初次调用 1 次 → 经 handler 触发事件 → `getAggregated` 再被调（≥2 次）。
-- [ ] **AC2** (固定 5s 轮询移除 + 慢兜底): `refetchInterval` 由 `5000` 改 `30000`（不再固定 5s 高频轮询）；初次渲染仍正常拉取并渲染 5 链路聚合（渲染 / 数据 shape 不变）。
-- [ ] **AC3** (订阅清理): 组件卸载调 `subscribeSSE` 返回的 unsub（释放 EventSource，无泄漏）。单测：mock subscribeSSE 返回 spy unsub → unmount → 断 unsub 被调。
-- [ ] **AC4** (无回归 / 无新依赖): `pnpm exec tsc --noEmit` 过 + 既有 dashboard 渲染单测不破；vitest 全绿；`pnpm build` 过（dashboard 路由编译）；**无新依赖、pnpm-lock 不变**。
+- [ ] **AC1** (SSE 真实事件驱动即时刷新): dashboard 经 `subscribeSSE` 订阅；收到一个**非 heartbeat 真实事件**后触发 `getAggregated` refetch（invalidate `["observability","aggregated"]`）。TEST-7.4.1：mock `subscribeSSE` 捕获 handler + `getAggregated` `mockResolvedValue({chains:{}})` → render → `await waitFor` 初次调用 1 次 → `act` 触发 real 事件 → `await waitFor` `getAggregated` 被调 2 次。
+- [ ] **AC2** (heartbeat 过滤 / 空闲不刷): `event_type==="mock-heartbeat"` 事件**不**触发 refetch（否则空闲每 10s 打后端，"30s 兜底"收益名不副实）。TEST-7.4.2：`act` 触发 heartbeat 事件 → 断 `getAggregated` 仍 1 次（未因 heartbeat refetch）。
+- [ ] **AC3** (订阅清理): 组件卸载调 `subscribeSSE` 返回的 unsub（释放 EventSource，无泄漏）。TEST-7.4.3：mock subscribeSSE 返回 spy unsub → `unmount()` → 断 unsub 被调。
+- [ ] **AC4** (5s→30s + badge + 无回归 / 无新依赖): `refetchInterval` 由 `5000` 改 `30000`（不再固定 5s 高频轮询）；header badge `自动刷新 · 5s` → `SSE · 实时`（不再误导）；初次渲染仍正常拉取并渲染 5 链路聚合（渲染 / 数据 shape 不变，既有 dashboard 渲染单测不破）；`tsc --noEmit` 过 + vitest 全绿 + `pnpm build` 过（dashboard 路由编译）；**无新依赖、pnpm-lock 不变**。
 
 ## 7. SDD / BDD / TDD Traceability
 
@@ -105,7 +116,8 @@ useEffect(() => {
 
 ## 8. Risks
 
-- **R-refetch-storm**（突发事件 refetch 风暴，已评估）：高频事件下每事件 invalidate。**缓解**：React Query `invalidateQueries` 在 in-flight refetch 期间不叠加新 fetch（自然去重）；聚合 endpoint 是进程内 snapshot（廉价）；不引入 debounce 复杂度（§3 Out-of-Scope）。
+- **R-heartbeat**（heartbeat 致空闲负载收益落空，spec review 实证 + 已缓解）：SSE Hub `runMockHeartbeat` 每 10s 广播 `mock-heartbeat` 事件（`sse_hub.go:84-92`，EventType="mock-heartbeat" / Source="observability"），经 schema 校验后到达 handler。若不过滤 → "invalidate on any event" 使**空闲也每 10s refetch**，"30s 兜底 vs 5s" 的核心收益名不副实（实为 ~10s）。**缓解（本 task 必做）**：handler 内 `if (evt.event_type === "mock-heartbeat") return` 先过滤（AC2 / TEST-7.4.2 守门）→ 空闲仅 30s 兜底刷新，真实事件即时刷新。
+- **R-refetch-storm**（突发事件 refetch 风暴，已评估）：高频真实事件下每事件 invalidate。**缓解**：React Query `invalidateQueries` 在 in-flight refetch 期间不叠加新 fetch（自然去重）；聚合 endpoint 是进程内 snapshot（廉价）；不引入 debounce 复杂度（§3 Out-of-Scope）。
 - **R-aging**（聚合时间窗老化，已缓解）：若 aggregator 用时间窗 rolling buffer，snapshot 可能无新事件也变（旧事件老化出窗）→ 纯 SSE 会漏。**缓解**：保留 30s 慢兜底 `refetchInterval` 覆盖之 + SSE 重连缺口。
 - **R-test-eventsource**（jsdom 无 EventSource，已知）：测试须 mock `subscribeSSE`（同 `page.test.tsx`），否则 jsdom `EventSource undefined`；`subscribeSSE` 本身 SSR/测试无 EventSource 静默跳过，但单测仍 mock 之以捕获 handler 做断言。
 - **R-default-render**（渲染不回归）：仅改刷新触发机制，渲染 / 数据 shape 不变；AC2/AC4 守门既有 dashboard 渲染单测 + build 不破。
