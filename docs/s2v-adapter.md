@@ -239,7 +239,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 4 | search-lab | docs/specs/phases/phase-4-search-lab.md | Done | 2 |
 | 5 | memory-ops | docs/specs/phases/phase-5-memory-ops.md | Done | 2 |
 | 6 | eval-reports | docs/specs/phases/phase-6-eval-reports.md | Done | 2 |
-| 7 | integration | docs/specs/phases/phase-7-integration.md | Done | 4 |
+| 7 | integration | docs/specs/phases/phase-7-integration.md | Done | 5 |
 
 > 该索引由 `/s2v-add phase <name>` 自动追加；手动修改时保持一致。
 
@@ -274,6 +274,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 7.2 | observability | docs/specs/tasks/task-7.2-observability.md | Done | Phase7 #2 / 依赖 7.1,2.2 |
 | 7.3 | integration | docs/specs/tasks/task-7.3-integration.md | Done | Phase7 #3 / 依赖 7.1,7.2 |
 | 7.4 | dashboard-sse | docs/specs/tasks/task-7.4-dashboard-sse.md | Done | Phase7 #4 / v1.x（审计 P3）/ 依赖 7.2,2.2 |
+| 7.5 | playwright-fcp | docs/specs/tasks/task-7.5-playwright-fcp.md | Ready | Phase7 #5 / v1.x（审计 P3）/ 依赖 7.3 |
 
 > Worktree 列已删（旧 team tier 多 agent 预建 worktree 池约定不再适用 — solo-autonomous tier 下主 Agent 按需 per-task / per-chore 建 worktree，命名 `ContextForge-Console-wt-<scope>/`，详 AGENTS.md §1）。
 
