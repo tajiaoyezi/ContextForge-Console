@@ -210,6 +210,7 @@ memSvc := memory.NewService(adapter, memOpsStore, hub)
 - **commit 列表**：
   - `5b2c937` test(store): 加 TEST-5.2.1~5.2.4 RED 测试 + PgMemoryOpsStore/SelectMemoryOpsStore 骨架
   - `067dabe` feat(store): 实现 PgMemoryOpsStore 3 方法 + SelectMemoryOpsStore + main.go env 选择
+  - `b3d96a0` refactor(store): List 返非 nil 空 slice 对齐 InMemory 契约（code review nit）
 - **§9 Verification 结果**：
   - install: ✅（bash tools/s2v-install.sh — go mod download + pnpm install 4s 全过；**go.sum 零改**，lib/pq 复用既有 direct dep）
   - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet ./...（AC5 无新模块）+ console-web tsc --noEmit，exit 0）
