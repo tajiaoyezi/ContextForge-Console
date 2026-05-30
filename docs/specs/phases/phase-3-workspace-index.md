@@ -34,6 +34,7 @@
 | 3.2 | workspace | `../tasks/task-3.2-workspace.md` |
 | 3.3 | mock-job-progress | `../tasks/task-3.3-mock-job-progress.md` |
 | 3.4 | jobs-pgx | `../tasks/task-3.4-jobs-pgx.md` |
+| 3.5 | mock-progress-env | `../tasks/task-3.5-mock-progress-env.md` |
 
 > task-3.3 / 3.4 是 phase 收尾后追加的 **v1.x 增量**：
 > - **3.3**（issue #43）：Mock CoreAdapter 模拟 parse/chunk/embed/index 阶段进度，使本 phase §6 AC-P3-5 在 mock 模式从 partial 转真过。

@@ -235,7 +235,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 |---|---|---|---|---|
 | 1 | foundation | docs/specs/phases/phase-1-foundation.md | Done | 6 |
 | 2 | platform-baseline | docs/specs/phases/phase-2-platform-baseline.md | Done | 2 |
-| 3 | workspace-index | docs/specs/phases/phase-3-workspace-index.md | Done | 4 |
+| 3 | workspace-index | docs/specs/phases/phase-3-workspace-index.md | Done | 5 |
 | 4 | search-lab | docs/specs/phases/phase-4-search-lab.md | Done | 2 |
 | 5 | memory-ops | docs/specs/phases/phase-5-memory-ops.md | Done | 2 |
 | 6 | eval-reports | docs/specs/phases/phase-6-eval-reports.md | Done | 2 |
@@ -263,6 +263,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 3.2 | workspace | docs/specs/tasks/task-3.2-workspace.md | Done | Phase3 #2 / 依赖 3.1,P2 |
 | 3.3 | mock-job-progress | docs/specs/tasks/task-3.3-mock-job-progress.md | Done | Phase3 #3 / v1.x（issue #43）/ 依赖 1.2,2.2,3.1 |
 | 3.4 | jobs-pgx | docs/specs/tasks/task-3.4-jobs-pgx.md | Done | Phase3 #4 / v1.x（issue #41）/ 依赖 1.4,3.1 |
+| 3.5 | mock-progress-env | docs/specs/tasks/task-3.5-mock-progress-env.md | Ready | Phase3 #5 / v1.x（审计 P3）/ 依赖 3.3,7.1 |
 | 4.1 | search-lab | docs/specs/tasks/task-4.1-search-lab.md | Done | Phase4 #1 / 依赖 P2 |
 | 4.2 | search-lab | docs/specs/tasks/task-4.2-search-lab.md | Done | Phase4 #2 / 依赖 4.1 |
 | 5.1 | memory | docs/specs/tasks/task-5.1-memory.md | Done | Phase5 #1 / 依赖 P2 |
