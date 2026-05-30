@@ -2,10 +2,12 @@
 // v1.0 redesign (PR #73): PageHead + 5 链路 grid + ErrorEventList with design tokens
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2 } from "lucide-react";
 
 import { getAggregated, type ChainSummary } from "@/lib/api/observability";
+import { subscribeSSE } from "@/lib/api/sse";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { LinkBadge, type ChainKey } from "./components/link-badge";
 
@@ -18,11 +20,22 @@ const SEVERITY_TONE: Record<string, BadgeProps["tone"]> = {
 };
 
 export default function ObservabilityDashboardPage() {
+  const qc = useQueryClient();
   const { data, error, isLoading } = useQuery({
     queryKey: ["observability", "aggregated"],
     queryFn: getAggregated,
-    refetchInterval: 5000, // 5s 自动刷新
+    refetchInterval: 30000, // 慢兜底（SSE 重连缺口 / 聚合时间窗老化）；实时刷新走 SSE（task-7.4）
   });
+
+  // task-7.4：SSE 事件驱动即时刷新（替原 5s 固定轮询）。排除每 10s 的 mock-heartbeat
+  // keepalive（不改聚合 snapshot），真实链路事件 invalidate 触发 refetch；卸载 unsub。
+  useEffect(() => {
+    const unsub = subscribeSSE((evt) => {
+      if (evt.event_type === "mock-heartbeat") return;
+      qc.invalidateQueries({ queryKey: ["observability", "aggregated"] });
+    });
+    return unsub;
+  }, [qc]);
 
   if (isLoading) {
     return (
@@ -58,7 +71,7 @@ export default function ObservabilityDashboardPage() {
           </p>
         </div>
         <Badge tone="ok" className="mono">
-          自动刷新 · 5s
+          SSE · 实时
         </Badge>
       </header>
 
