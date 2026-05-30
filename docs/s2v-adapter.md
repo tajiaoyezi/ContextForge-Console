@@ -256,7 +256,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 1.3 | console-api | docs/specs/tasks/task-1.3-console-api.md | Done | Phase1 #3 / 依赖 1.1,1.2 |
 | 1.4 | store | docs/specs/tasks/task-1.4-store.md | Done | Phase1 #4 / 依赖 1.1,1.3 |
 | 1.5 | console-web | docs/specs/tasks/task-1.5-console-web.md | Done | Phase1 #5 / 依赖 1.1,1.3 |
-| 1.6 | migration-init-fix | docs/specs/tasks/task-1.6-migration-init-fix.md | Ready | Phase1 #6 / v1.x（task-3.4 发现的 0004 collision）/ 依赖 1.4,3.4 |
+| 1.6 | migration-init-fix | docs/specs/tasks/task-1.6-migration-init-fix.md | Done | Phase1 #6 / v1.x（task-3.4 发现的 0004 collision）/ 依赖 1.4,3.4 |
 | 2.1 | security | docs/specs/tasks/task-2.1-security.md | Done | Phase2 #1 / 依赖 P1 |
 | 2.2 | observability | docs/specs/tasks/task-2.2-observability.md | Done | Phase2 #2 / 依赖 P1,2.1 |
 | 3.1 | jobs | docs/specs/tasks/task-3.1-jobs.md | Done | Phase3 #1 / 依赖 P2 |
