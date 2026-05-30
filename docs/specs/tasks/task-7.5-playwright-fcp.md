@@ -69,10 +69,16 @@ const FCP_BUDGET_MS = 3000; // task-7.3 AC5 / PRD §Constraints 前端首屏 < 3
 for (const path of ["/", "/observability"]) {
   test(`FCP < ${FCP_BUDGET_MS}ms @ ${path}`, async ({ page }) => {
     await page.goto(path, { waitUntil: "load" });
-    // 真实浏览器 First Contentful Paint（paint timing；非 curl HTML round-trip）
-    const fcp = await page.evaluate(() => {
-      const e = performance.getEntriesByType("paint").find((p) => p.name === "first-contentful-paint");
-      return e ? e.startTime : null;
+    // 真实浏览器 First Contentful Paint（paint timing；非 curl HTML round-trip）。
+    // evaluate 内轮询 paint entry（≤2s）—— `load` 不保证 paint entry 已可查（PerformanceObserver
+    // 异步注册），防 race 返 null（review 抓的 blocker）。
+    const fcp = await page.evaluate(async () => {
+      for (let i = 0; i < 40; i++) {
+        const e = performance.getEntriesByType("paint").find((p) => p.name === "first-contentful-paint");
+        if (e) return e.startTime;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return null;
     });
     console.log(`[fcp] ${path} = ${fcp}ms`);
     expect(fcp, "first-contentful-paint paint entry 应存在").not.toBeNull();
@@ -83,9 +89,10 @@ for (const path of ["/", "/observability"]) {
 
 ```bash
 # tools/bench/web-fcp.sh（重写要点）
-#   BASE=${CONSOLE_WEB_URL:-http://localhost:3000}
-#   cd console-web && PLAYWRIGHT_BASE_URL="$BASE" pnpm exec playwright test e2e/fcp.spec.ts --reporter=list | tee /tmp/fcp.out
-#   解析 [fcp] 行 → 写 docs/benchmarks/web-fcp.md（标 real FCP via Playwright；Target P95 < 3s）
+#   ROOT=$(pwd); BASE=${CONSOLE_WEB_URL:-http://localhost:3000}
+#   ( cd console-web && PLAYWRIGHT_BASE_URL="$BASE" pnpm exec playwright test e2e/fcp.spec.ts --reporter=list ) | tee /tmp/fcp.out
+#   # 注意路径：spec stdout 的 [fcp] 行在 console-web cwd 跑；写 doc 用 repo-root 绝对/相对路径（$ROOT/docs/benchmarks/web-fcp.md）
+#   解析 [fcp] 行 → 写 "$ROOT/docs/benchmarks/web-fcp.md"（标 real FCP via Playwright；Target P95 < 3s）；退出码沿用 playwright test
 ```
 
 ## 6. Acceptance Criteria
@@ -94,7 +101,7 @@ for (const path of ["/", "/observability"]) {
 
 - [ ] **AC1** (真实 FCP 测量): `console-web/e2e/fcp.spec.ts` 经真浏览器（chromium）+ Performance Paint Timing API 取 `first-contentful-paint` startTime（**非 curl HTML round-trip**），断言非空且 < 3000ms；至少覆盖 `/`（首屏仪表盘）。`pnpm exec playwright test e2e/fcp.spec.ts` 在 stack 起时全过。
 - [ ] **AC2** (web-fcp.sh 替为真浏览器): `tools/bench/web-fcp.sh` 重写为运行 Playwright FCP spec（替 curl round-trip），保持 `bash tools/bench/web-fcp.sh` 入参/退出码契约（phase-7 §6 smoke 条目仍有效）；写 `docs/benchmarks/web-fcp.md` 标"real FCP via Playwright paint timing"。
-- [ ] **AC3** (结构有效 / 无新依赖): `pnpm exec playwright test --list` 列出 fcp.spec.ts 的 test（结构有效，无语法/import 错）；`tsc --noEmit` 不破（若 e2e 在 tsconfig include 内）；**无新依赖、pnpm-lock 不变**（@playwright/test 已在仓）。
+- [ ] **AC3** (结构 + 类型有效 / 无新依赖): `pnpm exec playwright test --list` 列出 fcp.spec.ts 的 test（结构有效，无语法/import 错）；`tsc --noEmit` 过（console-web tsconfig `**/*.ts` 含 e2e/ → fcp.spec.ts 受 tsc 检，须 typecheck 干净）；**无新依赖、pnpm-lock 不变**（@playwright/test 已在仓）。
 - [ ] **AC4** (live 实测 / runtime-smoke): 本机起 console-web（生产 build + start，:3000）后跑 `pnpm exec playwright test e2e/fcp.spec.ts` —— 实测真实 FCP 值 < 3000ms，留证据（实测 ms 数）。
 
 ## 7. SDD / BDD / TDD Traceability
@@ -108,11 +115,11 @@ for (const path of ["/", "/observability"]) {
 
 ## 8. Risks
 
-- **R-fcp-api**（paint entry 可用性，已评估）：`performance.getEntriesByType("paint")` 的 `first-contentful-paint` 在 chromium `page.goto(load)` 后应已记录；若 race（极快/极慢页）可能空 → spec 断言非空先 fail-loud（AC1）。chromium（Desktop Chrome）支持 paint timing。
+- **R-fcp-api**（paint entry race，spec review 抓的 blocker + 已缓解）：`page.goto(load)` 的 `load` 事件**不保证** `first-contentful-paint` paint entry 已可查（PerformanceObserver 异步注册）→ 直读可能 race 返 null（非仅"极快/极慢页"）。**缓解（本 task 必做）**：`page.evaluate` 内**轮询 paint entry ≤2s**（40×50ms）再返，而非依赖 fail-loud（§5.3）。chromium（Desktop Chrome）支持 paint timing。
 - **R-manual-only**（不进 CI，已知）：Playwright e2e 项目既定 manual-only（需 stack + browser，CI 不跑）。本 task 不改该模型；CI 仍只 typecheck + unit（e2e 不进 CI，本 task 不致 CI red）。AC3 `--list` + AC4 live 实测为本 task 验证（主 Agent 跑留证据）。
 - **R-dev-vs-prod-fcp**（dev 模式 FCP 不代表，已缓解）：dev server（pnpm dev）有 HMR 开销，FCP 偏高不代表生产。**缓解**：live 实测用**生产 build**（`pnpm build && pnpm start`）测 FCP（AC4），非 dev。
 - **R-stack-up**（需 console-web 起，已评估）：FCP = 首屏 paint（shell/loading 即触发），**不强依赖 console-api/数据成功**（BFF 失败也先 paint loading 态）→ live 实测可仅起 console-web（生产 build + start :3000），console-api 可选。
-- **R-tsconfig-e2e**（tsc 是否覆盖 e2e，已评估）：若 `e2e/` 不在 console-web tsconfig include，`tsc --noEmit` 不检该 spec（不致 false fail）；Playwright 自身编译（`test --list` / run）覆盖之 → AC3 用 `--list` 作结构验证主路径。
+- **R-tsconfig-e2e**（tsc 覆盖 e2e，spec review 实证修正）：console-web `tsconfig.json` 的 `include` 含 `**/*.ts` → **`tsc --noEmit` 会检 `e2e/fcp.spec.ts`**（非"可能不检"）。故 spec.ts 须 typecheck 干净（@playwright/test 类型在 devDependencies），AC3 受 **tsc + `playwright test --list` 双守门**（tsc 类型 + --list 结构）。
 
 ## 9. Verification Plan
 
