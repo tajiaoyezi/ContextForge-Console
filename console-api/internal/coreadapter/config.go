@@ -67,6 +67,12 @@ func LoadConfig() (*Config, error) {
 	cfg.MTLSCertPath = os.Getenv("CONSOLE_API_CORE_MTLS_CERT")
 	cfg.MTLSKeyPath = os.Getenv("CONSOLE_API_CORE_MTLS_KEY")
 	cfg.MTLSCAPath = os.Getenv("CONSOLE_API_CORE_MTLS_CA")
+	// mock 进度阶段间隔（仅 mock 模式用；解析容错同 HTTPTimeout —— 非法 / ≤0 留 0 → 2s 默认）。
+	if v := strings.TrimSpace(os.Getenv("CONSOLE_API_MOCK_PROGRESS_INTERVAL")); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			cfg.MockProgressInterval = d
+		}
+	}
 	return cfg, nil
 }
 
