@@ -1,6 +1,6 @@
 # Task `7.5`: `playwright-fcp`
 
-**Status**: In Progress
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— task-7.3 §3 AC5 的 SPEC-DRIFT B 收口：`tools/bench/web-fcp.sh` 当前用 curl round-trip **近似** FCP（只测 server HTML 响应时间，非真实浏览器 paint timing），其文件头自报"真实 FCP 留 v1.x 引入 playwright 后扩"。@playwright/test 已在仓（PR #96）+ chromium browser 本机已装 → 本 task 用真浏览器 Performance Paint Timing API 测**真实 FCP** 替 curl 近似。范围经用户 2026-05-30 决策：**聚焦真实 FCP**（fps 虚拟滚动 + 真 main-flow 计时仍留 v1.x）。
@@ -108,10 +108,10 @@ for (const path of ["/", "/observability"]) {
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-7.5.1 | - | TEST-7.5.1 (e2e/fcp.spec.ts) | runtime-smoke | Not Started |
-| AC2 | SCEN-7.5.1 | - | web-fcp.sh 重写 | runtime-smoke | Not Started |
-| AC3 | - | - | playwright test --list | typecheck | Not Started |
-| AC4 | SCEN-7.5.1 | - | live 实测 FCP < 3s | runtime-smoke | Not Started |
+| AC1 | SCEN-7.5.1 | - | TEST-7.5.1 (e2e/fcp.spec.ts) | runtime-smoke | Done |
+| AC2 | SCEN-7.5.1 | - | web-fcp.sh 重写 | runtime-smoke | Done |
+| AC3 | - | - | playwright test --list | typecheck | Done |
+| AC4 | SCEN-7.5.1 | - | live 实测 FCP < 3s | runtime-smoke | Done |
 
 ## 8. Risks
 
@@ -132,13 +132,18 @@ for (const path of ["/", "/observability"]) {
 
 ## 10. Completion Notes
 
-- **完成日期**：<TBD-after-impl>
-- **改动文件**：<TBD-after-impl>
-- **commit 列表**：<TBD-after-impl>
+- **完成日期**：2026-05-30
+- **改动文件**：
+  - `console-web/e2e/fcp.spec.ts`（新增：真实 FCP Playwright spec —— Performance Paint Timing API 取 `first-contentful-paint` startTime，断言 < 3000ms；`test.beforeAll` 预热服务端避冷启动噪声 + evaluate 内轮询 paint entry ≤6s 防 race）
+  - `tools/bench/web-fcp.sh`（重写：由 curl HTML round-trip 近似改为运行 Playwright FCP spec（真浏览器）+ 解析 `[fcp]` 行写 `docs/benchmarks/web-fcp.md`；保持 `bash tools/bench/web-fcp.sh` 契约）
+  - （`docs/benchmarks/web-fcp.md` 为脚本生成 artifact，未入 git —— 同旧 curl 版未提交惯例）
+- **commit 列表**：
+  - `c19ce33` feat(bench): 真实 FCP Playwright spec (e2e/fcp.spec.ts) 替 web-fcp.sh curl 近似
+  - （e2e benchmark tooling —— spec 即测试，无 unit RED/GREEN；验证经 `--list` + tsc + live 实测）
 - **§9 Verification 结果**：
-  - install: <TBD-after-impl>
-  - typecheck: <TBD-after-impl>
-  - unit-test: <TBD-after-impl>
-  - runtime-smoke: <TBD-after-impl>
-- **剩余风险 / 未做项**：<TBD-after-impl>
-- **下游 task 影响**：<TBD-after-impl>
+  - install: ✅（bash tools/s2v-install.sh — pnpm install 4.1s；**pnpm-lock 零改**，@playwright/test 已在仓）
+  - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet + console-web tsc --noEmit，exit 0；fcp.spec.ts 受 tsconfig `**/*.ts` 检，typecheck 干净）
+  - unit-test: ✅ console-web vitest 25 文件 / 110 passed（不破既有；e2e specs 不由 vitest 跑）+ console-api go test 全包 ok（无 Go 改动）
+  - runtime-smoke: ✅ ① `pnpm exec playwright test --list` 列出 fcp.spec.ts 2 test（FCP < 3000ms @ / 与 @ /observability，结构有效）；② **live 实测**（本机 console-web 生产 build + `pnpm start` :3000）`bash tools/bench/web-fcp.sh`：**真实浏览器 FCP `/`=128ms、`/observability`=104ms，均 < 3000ms 全过**（chromium paint timing，非 curl HTML round-trip）；诊断并修了冷启动首屏 FCP 晚于 load 致 2s 轮询返 null → 加 beforeAll 预热 + 轮询窗 6s
+- **剩余风险 / 未做项**：虚拟滚动 fps（`scenario-virtual-scroll.sh` ≥30fps）+ 真实浏览器 main-flow 计时（替 `main-flow-timing.sh` curl）仍留 v1.x（用户决策聚焦 FCP，更重/价值比低）；Playwright e2e manual-only（不进 CI，本 task 不改该模型）
+- **下游 task 影响**：无（add-only e2e benchmark spec + 替 web-fcp.sh 脚本；不改 playwright.config / smoke.spec.ts / src 渲染逻辑）
