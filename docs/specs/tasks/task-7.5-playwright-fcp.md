@@ -1,6 +1,6 @@
 # Task `7.5`: `playwright-fcp`
 
-**Status**: Ready
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— task-7.3 §3 AC5 的 SPEC-DRIFT B 收口：`tools/bench/web-fcp.sh` 当前用 curl round-trip **近似** FCP（只测 server HTML 响应时间，非真实浏览器 paint timing），其文件头自报"真实 FCP 留 v1.x 引入 playwright 后扩"。@playwright/test 已在仓（PR #96）+ chromium browser 本机已装 → 本 task 用真浏览器 Performance Paint Timing API 测**真实 FCP** 替 curl 近似。范围经用户 2026-05-30 决策：**聚焦真实 FCP**（fps 虚拟滚动 + 真 main-flow 计时仍留 v1.x）。
