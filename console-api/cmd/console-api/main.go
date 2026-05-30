@@ -122,8 +122,8 @@ func main() {
 
 	// task-3.1 §5.3 装配：jobs 编排服务 + 后台 reconciler。
 	// task-3.4 (issue #41)：JobsStore backend 经 CONSOLE_API_JOBS_STORE env 选 —— 默认 InMemory
-	// （out-of-box 零 PG，不破 phase-3 mock smoke）；=pg 切 PgJobsStore（DATABASE_URL + migration.Up
-	// 应用 0002_jobs）；PG 不可达 fail-fast（用户显式 opt-in 不静默回退）。
+	// （out-of-box 零 PG，不破 phase-3 mock smoke）；=pg 切 PgJobsStore（DATABASE_URL + 全量
+	// migration.Up 0001→latest，task-1.6 修 collision 后可标准 Up）；PG 不可达 fail-fast（显式 opt-in 不静默回退）。
 	jobsCfg, err := jobs.LoadConfig()
 	if err != nil {
 		log.Fatalf("jobs.LoadConfig: %v", err)

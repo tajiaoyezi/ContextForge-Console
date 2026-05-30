@@ -14,27 +14,7 @@ CREATE TABLE IF NOT EXISTS workspaces (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS index_jobs (
-    id VARCHAR(255) PRIMARY KEY,
-    workspace_id VARCHAR(255) NOT NULL,
-    status VARCHAR(50) NOT NULL,
-    schema_version INT NOT NULL DEFAULT 1,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS memory_operations (
-    id VARCHAR(255) PRIMARY KEY,
-    workspace_id VARCHAR(255) NOT NULL,
-    schema_version INT NOT NULL DEFAULT 1,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS eval_runs (
-    id VARCHAR(255) PRIMARY KEY,
-    workspace_id VARCHAR(255) NOT NULL,
-    schema_version INT NOT NULL DEFAULT 1,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
+-- task-1.6：原 index_jobs / memory_operations / eval_runs 占位表已删 —— 它们被各域真实表
+-- 取代（0002 jobs / 0003 memory_ops / 0004 eval_runs），是死脚手架；且 eval_runs 与 0004
+-- 同名致 collision（0004 CREATE IF NOT EXISTS no-op → CREATE INDEX(started_at) 缺列失败，
+-- 全量 migrate 在真 PG 必炸）。0001 仅保 console_meta + workspaces 基础表。
