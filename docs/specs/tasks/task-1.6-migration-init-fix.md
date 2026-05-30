@@ -1,6 +1,6 @@
 # Task `1.6`: `migration-init-fix`
 
-**Status**: In Progress
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— 修复 task-3.4 实施中发现的预存 migration bug；根因 + 修法经实测定位，AC 由"全量 migrate 须在真 PG 干净"推导。**含对 task-1.4 `TEST-1.4.4` 的 SPEC-DRIFT 修正**：该测试断言 0001 建 3 张占位表，而这些占位表正是 bug 源 —— 见 §1 / §8）。
@@ -87,11 +87,11 @@ task-3.4（issue #41）首次对**真 PostgreSQL** 跑全量 `migration.Up` 时�
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-1.6.1 | TEST-1.6.1 | - | unit-test | Spec Ready |
-| AC2 | SCEN-1.6.1 | - | TEST-1.6.2 (integration) | runtime-smoke | Spec Ready |
-| AC3 | SCEN-1.6.1 | - | TEST-3.4.1/3.4.2 (integration, 复用) | runtime-smoke | Spec Ready |
-| AC4 | SCEN-1.6.1 | TEST-1.4.4 (revised) | - | unit-test | Spec Ready |
-| AC5 | - | - | phase-3 §6 smoke | typecheck + runtime-smoke | Spec Ready |
+| AC1 | SCEN-1.6.1 | TEST-1.6.1 | - | unit-test | Done |
+| AC2 | SCEN-1.6.1 | - | TEST-1.6.2 (integration) | runtime-smoke | Done |
+| AC3 | SCEN-1.6.1 | - | TEST-3.4.1/3.4.2 (integration, 复用) | runtime-smoke | Done |
+| AC4 | SCEN-1.6.1 | TEST-1.4.4 (revised) | - | unit-test | Done |
+| AC5 | - | - | phase-3 §6 smoke | typecheck + runtime-smoke | Done |
 
 ## 8. Risks
 
@@ -111,9 +111,28 @@ task-3.4（issue #41）首次对**真 PostgreSQL** 跑全量 `migration.Up` 时�
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
-- **§9 Verification 结果**：`<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+- **完成日期**：2026-05-30
+- **改动文件**：
+  - `console-api/internal/store/migration/migrations/0001_init.up.sql`（删 index_jobs/memory_operations/eval_runs 三死占位表；保 console_meta + workspaces）
+  - `console-api/internal/store/migration/migrations/0001_init.down.sql`（同步删对那 3 张的 DROP）
+  - `console-api/internal/store/migration/migration_test.go`（TEST-1.4.4 删 3 占位断言；加 TEST-1.6.1 负向断言 0001 不 CREATE 它们）
+  - `console-api/internal/store/select.go`（jobs pg 回退标准 `migration.Up`；删 `jobsMigrationVersion` const）
+  - `console-api/internal/store/migration/upto.go`（**删除** —— 回退后无 caller）
+  - `console-api/internal/store/pg_jobs_integration_test.go`（migrate 调用 `UpTo(2)`→`Up()`）
+  - `console-api/internal/store/migrate_full_integration_test.go`（**新增** TEST-1.6.2 全链 migrate 集成测试）
+- **commit 列表**：
+  - `33f567b` test(store): 收口 TEST-1.4.4 占位断言 + 加 TEST-1.6.1 RED
+  - `0c4251f` feat(store): 修 0001 占位表 collision + 回退 jobs UpTo→标准 Up
+- **§9 Verification 结果**：
+  - install: ✅（bash tools/s2v-install.sh）
+  - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet + tsc）
+  - unit-test: ✅ console-api go test ./... 全包 ok / 0 failed（含 TEST-1.6.1 + 收口后 TEST-1.4.4）+ console-web vitest 107 passed / 24 文件
+  - runtime-smoke: ✅ 真 docker PG（`postgres:16-alpine` -p 5432:5432）实测 —— ① **TEST-1.6.2 全链 `migration.Up`（0001→0004）干净**，`\dt` 见 console_meta/workspaces/jobs/memory_ops/eval_runs 真实表、**无 index_jobs/memory_operations 死占位表**、eval_runs 有 started_at（0004 真表生效）；② TEST-3.4.1/3.4.2 jobs（经标准 `Up()`）8 方法 round-trip + 重启持久化全 PASS；③ 服务重启端到端（`CONSOLE_API_JOBS_STORE=pg` POST job → 重启 → GET /jobs 仍含）
+- **剩余风险 / 未做项**：
+  - 0004 collision 根治 —— 全量 `migration.Up` 在真 PG 现已干净；memory_ops/eval_runs 将来切 pg 无 migration 障碍（各自未来 issue）
+  - `console_meta` / `workspaces` 占位表保留（前者 meta、后者未被同名真实表取代；保守不删 —— 它们不撞名、无害）
+  - migration 现已对真 PG 验证（之前仅 fake driver）；后续改 migration 须保持真 PG 全链可 Up
+- **下游 task 影响**：
+  - **task-3.4**：其 `UpTo(2)` workaround 已由本 task 回退为标准 `Up()`；task-3.4 §10「剩余风险」中"0004 collision 待修"项现已 closed（本 task 修复）
+  - **task-1.4**：TEST-1.4.4 占位断言由本 task 收口（SPEC-DRIFT，§8 R-spec-drift-1.4）；task-1.4 顶部 Status / 其余 AC 不动
+  - 未来 memory_ops/eval_runs 切 pg：可直接用全量 `Up()`，无需 workaround
