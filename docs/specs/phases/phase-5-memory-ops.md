@@ -32,6 +32,7 @@ MemoryOps 记忆治理闭环：按 agent scope 浏览 memory item，可 inspect 
 | Task | 模块 | Spec |
 |---|---|---|
 | 5.1 | memory | `../tasks/task-5.1-memory.md` |
+| 5.2 | pg-memory-ops | `../tasks/task-5.2-pg-memory-ops.md` |
 
 ## 5. 依赖关系
 
