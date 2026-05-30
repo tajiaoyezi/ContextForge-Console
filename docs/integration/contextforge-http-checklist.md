@@ -106,7 +106,7 @@ ContextForge 统一 ErrorBody：`{"error":{"code":"<CODE>","message":"..."}}`
 - Header: `X-Confirm: yes`（**必须固定字面量 "yes"**，true / 1 都不通过）
 - Query: `?confirm=true`（必须固定字面量 "true"）
 
-**Console HTTPAdapter 状态**：⚠️ 目前**未自动注入 X-Confirm header** — 必须补，否则切 http 后这 3 个 endpoint 全 412。补法见 §3。
+**Console HTTPAdapter 状态**：✅ 已自动注入 X-Confirm header —— `callJSON(ctx, ..., opts ...reqOption)` 的 `withConfirm()` reqOption 设 `X-Confirm: yes`，已接 W4 (`UpdateConfigWorkspace`) / M4 (`DeprecateMemory`) / M5 (`SoftDeleteMemory`)；非破坏性 op (PinMemory / CancelIndex) 不带。见 `http_adapter.go` + §3.1。
 
 ### 1.9 ObservabilityEvent 数据契约
 
@@ -216,12 +216,12 @@ curl -sS $BASE_URL/v1/health | jq '{status,contract_version,error_reason}'
 
 | # | 改动 | 状态 |
 |---|---|---|
-| 3.1 | HTTPAdapter callJSON 加 optional headers 参数 + W4/M4/M5 注入 `X-Confirm: yes` | ⏳ 立刻做 |
-| 3.2 | CoreHealthCard 改为按 binary status + `error_reason` 显示（隐藏 5 链路细分占位） | ⏳ 立刻做 |
-| 3.3 | EvalRun detail 页 cancel 按钮隐藏 / 禁用 | ⏳ 立刻做 |
+| 3.1 | HTTPAdapter callJSON 加 optional headers 参数 + W4/M4/M5 注入 `X-Confirm: yes` | ✅ 已完成（`callJSON(... opts ...reqOption)` + `withConfirm()`，接 W4/M4/M5；用 reqOption mutator 实现而非 headers map，功能等价） |
+| 3.2 | CoreHealthCard 改为按 binary status + `error_reason` 显示（隐藏 5 链路细分占位） | ✅ 已完成（PR #99 ADR-020：binary 默认 + `last_error`，5 链路收进 opt-in Detail toggle，展开才拉 `/health/core/detailed`） |
+| 3.3 | EvalRun detail 页 cancel 按钮隐藏 / 禁用 | ✅ 已完成（detail 页无任何 cancel 控件，仅有"已取消"状态展示标签） |
 | 3.4 | docker-compose 加 contextforge service（取决于 §0.6 image 决策） | 等用户 |
 
-完成 3.1-3.3 → 走 §2 切换流程；3.4 完成后 §2.2 才能真跑。
+3.1-3.3 ✅ 已全部落地（2026-05-30 实证核对 master）→ §2 切换流程已无 Console 侧前置阻塞；3.4 完成后 §2.2 才能真跑。
 
 ---
 
