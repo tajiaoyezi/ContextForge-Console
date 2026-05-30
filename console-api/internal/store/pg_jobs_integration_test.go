@@ -37,14 +37,23 @@ func openMigratedDB(t *testing.T) *store.PgJobsStore {
 	t.Helper()
 	ctx := context.Background()
 	dsn := dsnOrSkip(t)
+	// migration 用独立短连接（UpTo 内 golang-migrate m.Close() 会关之；与 SelectJobsStore 同款）。
+	// jobs pg 只迁到 jobs migration(0002)，规避 0004 eval_runs 预存 bug。
+	migDB, err := store.OpenPool(ctx, dsn)
+	if err != nil {
+		t.Fatalf("OpenPool(migrate): %v", err)
+	}
+	merr := migration.UpTo(ctx, migDB, migration.MigrationsFS, 2)
+	_ = migDB.Close()
+	if merr != nil {
+		t.Fatalf("migration.UpTo(2): %v", merr)
+	}
+	// store 用独立连接
 	db, err := store.OpenPool(ctx, dsn)
 	if err != nil {
-		t.Fatalf("OpenPool: %v", err)
+		t.Fatalf("OpenPool(store): %v", err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := migration.Up(ctx, db, migration.MigrationsFS); err != nil {
-		t.Fatalf("migration.Up: %v", err)
-	}
 	// 干净起点（本集成测试独占测试库）
 	if _, err := db.ExecContext(ctx, "TRUNCATE jobs"); err != nil {
 		t.Fatalf("TRUNCATE jobs: %v", err)
