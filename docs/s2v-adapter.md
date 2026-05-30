@@ -266,7 +266,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 4.1 | search-lab | docs/specs/tasks/task-4.1-search-lab.md | Done | Phase4 #1 / 依赖 P2 |
 | 4.2 | search-lab | docs/specs/tasks/task-4.2-search-lab.md | Done | Phase4 #2 / 依赖 4.1 |
 | 5.1 | memory | docs/specs/tasks/task-5.1-memory.md | Done | Phase5 #1 / 依赖 P2 |
-| 5.2 | pg-memory-ops | docs/specs/tasks/task-5.2-pg-memory-ops.md | Ready | Phase5 #2 / v1.x（ADR-003 D3 持久化）/ 依赖 1.4,3.4,5.1,1.6 |
+| 5.2 | pg-memory-ops | docs/specs/tasks/task-5.2-pg-memory-ops.md | Done | Phase5 #2 / v1.x（ADR-003 D3 持久化）/ 依赖 1.4,3.4,5.1,1.6 |
 | 6.1 | eval | docs/specs/tasks/task-6.1-eval.md | Done | Phase6 #1 / 依赖 P2 |
 | 7.1 | coreadapter | docs/specs/tasks/task-7.1-coreadapter.md | Done | Phase7 #1 / 依赖 P3-6,1.2 |
 | 7.2 | observability | docs/specs/tasks/task-7.2-observability.md | Done | Phase7 #2 / 依赖 7.1,2.2 |
