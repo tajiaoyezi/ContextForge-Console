@@ -1,6 +1,6 @@
 # Task `7.4`: `dashboard-sse`
 
-**Status**: In Progress
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— task-7.2 observability dashboard 收口的小 UX 增量：把固定 5s 轮询换成 SSE 事件驱动刷新 + 慢兜底。AC 由 2026-05-30 backlog 审计推导；落地精确镜像已 ship 的 `index-jobs-page.tsx` 的 `subscribeSSE → qc.invalidateQueries` 模式）。
@@ -109,10 +109,10 @@ useEffect(() => {
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-7.4.1 | TEST-7.4.1 | - | unit-test | Not Started |
-| AC2 | SCEN-7.4.1 | TEST-7.4.2 | - | unit-test | Not Started |
-| AC3 | SCEN-7.4.1 | TEST-7.4.3 | - | unit-test | Not Started |
-| AC4 | - | - | tsc + pnpm build | typecheck + runtime-smoke | Not Started |
+| AC1 | SCEN-7.4.1 | TEST-7.4.1 | - | unit-test | Done |
+| AC2 | SCEN-7.4.1 | TEST-7.4.2 | - | unit-test | Done |
+| AC3 | SCEN-7.4.1 | TEST-7.4.3 | - | unit-test | Done |
+| AC4 | - | - | tsc + pnpm build | typecheck + runtime-smoke | Done |
 
 ## 8. Risks
 
@@ -131,13 +131,17 @@ useEffect(() => {
 
 ## 10. Completion Notes
 
-- **完成日期**：<TBD-after-impl>
-- **改动文件**：<TBD-after-impl>
-- **commit 列表**：<TBD-after-impl>
+- **完成日期**：2026-05-30
+- **改动文件**：
+  - `console-web/src/features/observability/observability-dashboard-page.tsx`（修改：import `useEffect`/`useQueryClient`/`subscribeSSE`；`refetchInterval` 5000→30000；加 `useEffect` SSE 订阅（过滤 `mock-heartbeat`）→ `invalidateQueries`；header badge `自动刷新 · 5s`→`SSE · 实时`）
+  - `console-web/src/features/observability/observability-dashboard-page.test.tsx`（新增：TEST-7.4.1/7.4.2/7.4.3 —— 真实事件 refetch / heartbeat 过滤 / 卸载 unsub）
+- **commit 列表**：
+  - `d3d6e50` test(observability): 加 TEST-7.4.1~7.4.3 dashboard SSE 刷新 RED 测试
+  - `492da82` feat(observability): dashboard SSE 事件驱动刷新（过滤 heartbeat）+ 5s→30s 慢兜底 + badge
 - **§9 Verification 结果**：
-  - install: <TBD-after-impl>
-  - typecheck: <TBD-after-impl>
-  - unit-test: <TBD-after-impl>
-  - runtime-smoke: <TBD-after-impl>
-- **剩余风险 / 未做项**：<TBD-after-impl>
-- **下游 task 影响**：<TBD-after-impl>
+  - install: ✅（bash tools/s2v-install.sh — pnpm install 4.2s 全过；**pnpm-lock 零改**，无新依赖）
+  - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet ./... + console-web tsc --noEmit，exit 0；新 useQueryClient/subscribeSSE import 类型面通过）
+  - unit-test: ✅ console-web vitest **25 文件 / 110 passed**（含 TEST-7.4.1/2/3；较前 24/107 增 1 文件 3 测）+ console-api go test 全包 ok（无 Go 改动）
+  - runtime-smoke: ✅ `pnpm -C console-web build` 过，dashboard 路由 `/observability` 编译出（渲染不回归；既有 dashboard 渲染单测 + a11y 测全绿）
+- **剩余风险 / 未做项**：无（纯前端刷新机制改造）；`<EventStream>` 共享组件抽取（task-7.2 §5.3 可选第二半）仍留 v1.x；push-P95<1s 性能 smoke 属 task-7.3 范畴
+- **下游 task 影响**：无（仅改 dashboard 刷新触发机制，不改 `subscribeSSE` client / `getAggregated` / 聚合数据 shape / 其余 SSE 消费方）
