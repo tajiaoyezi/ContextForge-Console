@@ -1,6 +1,6 @@
 # ContextForge 联调 checklist
 
-> **状态**：2026-05-29 — ContextForge **v0.10.0** ship（tag `v0.10.0` + Release page live）：**ADR-022 `MemoryItem.is_pinned` add-only 字段 backend 落地** + **公开 GHCR daemon 镜像** `ghcr.io/tajiaoyezi/contextforge-daemon:v0.10.0`，闭合原 §6.6 P2 #6（is_pinned）+ P3 #8（GHCR image）。Console 端 ack：mock 落真 is_pinned + docker-compose 切 GHCR pull + 文档收口（详 §0.11 / §6.7）。历史：v0.8.0 (`622155b`) 关闭 6 项 backlog（详 §0.10 / §6.6），v0.7.1/v0.7.2 Dockerfile + ADR-018 footgun fix 全 ack。**当前剩 3 项 (P3 #9 / P4 #10 #11) 留 future**：production 2-service stack / TraceStore 持久化 / long-poll honoring。
+> **状态**：2026-05-29 — ContextForge **v0.10.0** ship（tag `v0.10.0` + Release page live）：**ADR-022 `MemoryItem.is_pinned` add-only 字段 backend 落地** + **公开 GHCR daemon 镜像** `ghcr.io/tajiaoyezi/contextforge-daemon:v0.10.0`，闭合原 §6.6 P2 #6（is_pinned）+ P3 #8（GHCR image）。Console 端 ack：mock 落真 is_pinned + docker-compose 切 GHCR pull + visual closure AC（pin-sort util 单测，PR #104）+ 文档收口（详 §0.11 / §6.7）；**Console master HEAD `c1c4609` 已转发回 ContextForge 主仓触发 epilogue**。历史：v0.8.0 (`622155b`) 关闭 6 项 backlog（详 §0.10 / §6.6），v0.7.1/v0.7.2 Dockerfile + ADR-018 footgun fix 全 ack。**当前剩 3 项 (P3 #9 / P4 #10 #11) 留 future**：production 2-service stack / TraceStore 持久化 / long-poll honoring。
 >
 > **owner 标记**：
 > - **ContextForge 团队** = `H:\devlopment\code\contextforge` repo 维护者；v0.7.0 evidence 在 `docs/releases/v0.7.0-evidence.md`
@@ -352,17 +352,20 @@ ContextForge v0.10.0 (tag `v0.10.0` + Release page) ship，闭合 §6.6 两项�
 兼容性（add-only，零破坏）：
 - Console v0.7–v0.9 老客户端读 v0.10 响应：JSON unmarshal 忽略未知 `is_pinned` key → 零破坏
 - Console v0.10+ 新客户端读 v0.9 老 daemon：缺 key fallback bool 零值 `false` → UI 显「全部未 pin」合理兜底
-- 双向回归测试：`contractv1/memory_item_is_pinned_test.go`（Go）+ `console-web/src/lib/api/memory.test.ts`（Zod）
+- 双向回归测试：`contractv1/memory_item_is_pinned_test.go`（Go）+ `console-web/src/lib/api/memory.test.ts`（Zod 缺 key fallback）+ `console-web/src/features/memory/memory-sort.test.ts`（pin-sort util AC，PR #104）
 
 仍 ⏳（不阻塞，无 Console 依赖动作）：§6.6 P3 #9（production 2-service stack）/ P4 #10（TraceStore 持久化）/ P4 #11（long-poll honoring）；上游标 `[SPEC-DEFER:phase-future.*]`。
 
-end-to-end 闭环：backend protocol（v0.10.0）+ Console 契约（#101）+ UI surface（#102）+ mock/集成 ack（本 PR）→ **Console PR #91/#93 review backlog 11/11 fully closed（backend + UI 双闭环）**。
+visual closure AC follow-up（PR #104）：ADR-022 列表 pin 排序从 `memory-list-page.tsx` JSX 内联抽到纯函数 `console-web/src/features/memory/memory-sort.ts`，并补 cross-repo spec 显式要求的「混合 pinned/unpinned 数组排序」单测 AC（含老 daemon 全 `false` fallback / 不可变 / 全 pinned / 空数组 case）。合入后 **Console master HEAD = `c1c4609744a9c34201e3fd87cba4ab1596be4fd4`**，已按 cross-repo spec「完成后转发」转回 ContextForge 主仓，触发其 epilogue（ADR-022 §Verification / task-17.1 §10 标记 + PR #91/#93 backlog 归档）。真 daemon 端到端验证：pull `ghcr.io/...:v0.10.0` 起 http stack，`is_pinned` 从 daemon fixture → console-api → BFF → web 详情页「已置顶」badge 实拍坐实。
+
+end-to-end 闭环：backend protocol（v0.10.0）+ Console 契约（#101）+ UI surface（#102）+ mock/集成 ack（#103）+ visual closure AC（#104）→ **Console PR #91/#93 review backlog 11/11 fully closed（backend + UI 双闭环）**。
 
 参考：
 - ContextForge v0.10.0 Release https://github.com/tajiaoyezi/contextforge/releases/tag/v0.10.0
 - task-17.1 实现 PR https://github.com/tajiaoyezi/contextforge/pull/118
 - Phase 17 closeout (ADR-022 Accepted) PR https://github.com/tajiaoyezi/contextforge/pull/119
 - ADR-022 全文 https://github.com/tajiaoyezi/contextforge/blob/v0.10.0/docs/decisions/adr-022-memory-is-pinned-field-amendment.md
+- Console 侧 visual closure PR：#102（sort/icon/badge）/ #103（v0.10.0 ack：mock is_pinned + GHCR pull + 文档）/ #104（pin-sort util + 混合数组排序 AC 单测）@ master `c1c4609`
 
 ---
 
