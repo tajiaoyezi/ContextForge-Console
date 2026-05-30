@@ -34,6 +34,7 @@
 | 7.1 | coreadapter | `../tasks/task-7.1-coreadapter.md` |
 | 7.2 | observability | `../tasks/task-7.2-observability.md` |
 | 7.3 | integration | `../tasks/task-7.3-integration.md` |
+| 7.4 | dashboard-sse | `../tasks/task-7.4-dashboard-sse.md` |
 
 ## 5. 依赖关系
 
