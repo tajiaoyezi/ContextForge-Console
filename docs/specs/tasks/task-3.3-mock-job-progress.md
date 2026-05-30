@@ -1,6 +1,6 @@
 # Task `3.3`: `mock-job-progress`
 
-**Status**: In Progress
+**Status**: Done
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— 本 task 为 issue #43 v1.x 收口，AC 完全由 issue #43 Option A + phase-3 §6 AC-P3-5 + PRD §Implementation Phases · Phase 3 验收推导，无 `<TBD>` 业务字段；落地路径经 4 路并行调查高置信定位，含 2 处对 issue 朴素方案的硬修正，见 §5 / §8）。
@@ -152,11 +152,11 @@ func (m *MockAdapter) simulateIndexProgress(ctx context.Context, jobID string)
 
 | Acceptance Criterion | BDD Scenario | TDD Test | Integration / E2E Test | Verification | Status |
 |---|---|---|---|---|---|
-| AC1 | SCEN-3.3.1 | TEST-3.3.1 | - | unit-test | Spec Ready |
-| AC2 | SCEN-3.3.1 | TEST-3.3.2 | - | unit-test | Spec Ready |
-| AC3 | SCEN-3.3.1 | TEST-3.3.3 | - | unit-test | Spec Ready |
-| AC4 | - | - | phase-3 §6 smoke | runtime-smoke | Spec Ready |
-| AC5 | - | - | - | typecheck (go vet) | Spec Ready |
+| AC1 | SCEN-3.3.1 | TEST-3.3.1 | - | unit-test | Done |
+| AC2 | SCEN-3.3.1 | TEST-3.3.2 | - | unit-test | Done |
+| AC3 | SCEN-3.3.1 | TEST-3.3.3 | - | unit-test | Done |
+| AC4 | - | - | phase-3 §6 smoke | runtime-smoke | Done |
+| AC5 | - | - | - | typecheck (go vet) | Done |
 
 ## 8. Risks
 
@@ -176,9 +176,20 @@ func (m *MockAdapter) simulateIndexProgress(ctx context.Context, jobID string)
 
 ## 10. Completion Notes
 
-- **完成日期**：`<TBD-after-impl>`
-- **改动文件**：`<TBD-after-impl>`
-- **commit 列表**：`<TBD-after-impl>`
-- **§9 Verification 结果**：`<TBD-after-impl>`
-- **剩余风险 / 未做项**：`<TBD-after-impl>`
-- **下游 task 影响**：`<TBD-after-impl>`
+- **完成日期**：2026-05-30
+- **改动文件**：
+  - `console-api/internal/coreadapter/mock_progress.go`（新增：`EventPublisher` 接口 + `SetProgressPublisher` + `simulateIndexProgress` + `newMockProgressEvent` + `mockProgressStages`）
+  - `console-api/internal/coreadapter/mock_progress_test.go`（新增：TEST-3.3.1~3.3.3 + `jobProgressSpy`）
+  - `console-api/internal/coreadapter/mock.go`（修改：MockAdapter 加 `progressPub/progressCtx/progressInterval` 字段 + TriggerIndex 持锁捕获后 spawn 进度 goroutine）
+  - `console-api/cmd/console-api/main.go`（修改：hub 建好后类型断言注入 `mock.SetProgressPublisher(hub, ctx, 0)`）
+- **commit 列表**：
+  - `1703634` docs(spec): task-3.3 进入实施 (Status: Ready → In Progress)
+  - `b998e40` test(coreadapter): 加 TEST-3.3.1~3.3.3 RED 测试 + §5.3 骨架
+  - `d98e2df` feat(coreadapter): 实现 Mock job_progress 阶段进度模拟 + main.go 装配
+- **§9 Verification 结果**：
+  - install: ✅（bash tools/s2v-install.sh — go mod download + pnpm install 全过，无新依赖）
+  - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet ./... + tsc --noEmit 全过；AC5 无 import cycle）
+  - unit-test: ✅ console-api go test ./... 全包 ok / 0 failed（含 TEST-3.3.1~3.3.3）+ console-web vitest 107 passed / 24 文件 / 0 failed
+  - runtime-smoke: ✅ AC-P3-5 实测 —— mock binary @ 127.0.0.1:8099，POST /api/v1/jobs 后 SSE /api/v1/events 收到 4 个 job_progress（stage=parse/chunk/embed/index percent=25/50/75/100），`grep '"event_type":"job_progress"'` 命中（此前 partial）
+- **剩余风险 / 未做项**：真 HTTP/gRPC adapter 路径仍不发 job_progress（留 task-7.2 真 SSE long-poll + daemon `indexing.progress`→`job_progress` 映射）；mock 进度 goroutine 只发事件、不改 `m.jobs[jobID]` 存量 Status/Stage（running→succeeded 状态推进留后续，smoke 无需）；progressEvery 暂默认 2s（未加 env 旋钮）
+- **下游 task 影响**：无（mock-only 拟真，不改 CoreAdapter 接口 / 不改契约 / 不动真 adapter；phase-3 §6 AC-P3-5 由 partial 转真过，issue #43 可 close）
