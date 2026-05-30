@@ -30,6 +30,10 @@ type Config struct {
 	MTLSCertPath string
 	MTLSKeyPath  string
 	MTLSCAPath   string
+
+	// MockProgressInterval —— mock index 进度阶段间隔（CONSOLE_API_MOCK_PROGRESS_INTERVAL）；
+	// 0 = SetProgressPublisher/simulateIndexProgress 回落 2s 默认（task-3.3）。
+	MockProgressInterval time.Duration
 }
 
 // LoadConfig 从 env 加载 adapter 配置。env 解析失败 → 用默认值。
@@ -63,6 +67,12 @@ func LoadConfig() (*Config, error) {
 	cfg.MTLSCertPath = os.Getenv("CONSOLE_API_CORE_MTLS_CERT")
 	cfg.MTLSKeyPath = os.Getenv("CONSOLE_API_CORE_MTLS_KEY")
 	cfg.MTLSCAPath = os.Getenv("CONSOLE_API_CORE_MTLS_CA")
+	// mock 进度阶段间隔（仅 mock 模式用；解析容错同 HTTPTimeout —— 非法 / ≤0 留 0 → 2s 默认）。
+	if v := strings.TrimSpace(os.Getenv("CONSOLE_API_MOCK_PROGRESS_INTERVAL")); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			cfg.MockProgressInterval = d
+		}
+	}
 	return cfg, nil
 }
 
