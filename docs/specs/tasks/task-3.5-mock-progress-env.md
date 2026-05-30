@@ -1,6 +1,6 @@
 # Task `3.5`: `mock-progress-env`
 
-**Status**: Ready
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— task-3.3（mock job progress）的小后续：把写死的 mock 进度阶段间隔提为可配 env，便于不同 smoke / 演示场景调速。AC 由 2026-05-30 backlog 审计推导；落地精确镜像既有 `CONSOLE_API_CORE_HTTP_TIMEOUT` env 解析模式）。
