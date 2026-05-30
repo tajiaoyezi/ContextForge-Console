@@ -1,6 +1,6 @@
 # Task `7.4`: `dashboard-sse`
 
-**Status**: Ready
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— task-7.2 observability dashboard 收口的小 UX 增量：把固定 5s 轮询换成 SSE 事件驱动刷新 + 慢兜底。AC 由 2026-05-30 backlog 审计推导；落地精确镜像已 ship 的 `index-jobs-page.tsx` 的 `subscribeSSE → qc.invalidateQueries` 模式）。
