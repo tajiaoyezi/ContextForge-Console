@@ -30,6 +30,10 @@ type Config struct {
 	MTLSCertPath string
 	MTLSKeyPath  string
 	MTLSCAPath   string
+
+	// MockProgressInterval —— mock index 进度阶段间隔（CONSOLE_API_MOCK_PROGRESS_INTERVAL）；
+	// 0 = SetProgressPublisher/simulateIndexProgress 回落 2s 默认（task-3.3）。
+	MockProgressInterval time.Duration
 }
 
 // LoadConfig 从 env 加载 adapter 配置。env 解析失败 → 用默认值。
