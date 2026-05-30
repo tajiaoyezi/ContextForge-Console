@@ -1,6 +1,6 @@
 # Task `3.3`: `mock-job-progress`
 
-**Status**: Ready
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— 本 task 为 issue #43 v1.x 收口，AC 完全由 issue #43 Option A + phase-3 §6 AC-P3-5 + PRD §Implementation Phases · Phase 3 验收推导，无 `<TBD>` 业务字段；落地路径经 4 路并行调查高置信定位，含 2 处对 issue 朴素方案的硬修正，见 §5 / §8）。
