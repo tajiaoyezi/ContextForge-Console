@@ -238,7 +238,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 3 | workspace-index | docs/specs/phases/phase-3-workspace-index.md | Done | 4 |
 | 4 | search-lab | docs/specs/phases/phase-4-search-lab.md | Done | 2 |
 | 5 | memory-ops | docs/specs/phases/phase-5-memory-ops.md | Done | 2 |
-| 6 | eval-reports | docs/specs/phases/phase-6-eval-reports.md | Done | 1 |
+| 6 | eval-reports | docs/specs/phases/phase-6-eval-reports.md | Done | 2 |
 | 7 | integration | docs/specs/phases/phase-7-integration.md | Done | 3 |
 
 > 该索引由 `/s2v-add phase <name>` 自动追加；手动修改时保持一致。
@@ -268,6 +268,7 @@ it/test "TEST-X.Y.Z: <描述>"  → 验证 grep "TEST-X.Y.Z" 能精确匹配
 | 5.1 | memory | docs/specs/tasks/task-5.1-memory.md | Done | Phase5 #1 / 依赖 P2 |
 | 5.2 | pg-memory-ops | docs/specs/tasks/task-5.2-pg-memory-ops.md | Done | Phase5 #2 / v1.x（ADR-003 D3 持久化）/ 依赖 1.4,3.4,5.1,1.6 |
 | 6.1 | eval | docs/specs/tasks/task-6.1-eval.md | Done | Phase6 #1 / 依赖 P2 |
+| 6.2 | pg-eval-runs | docs/specs/tasks/task-6.2-pg-eval-runs.md | Ready | Phase6 #2 / v1.x（ADR-003 D3 持久化）/ 依赖 1.4,3.4,5.2,6.1,1.6 |
 | 7.1 | coreadapter | docs/specs/tasks/task-7.1-coreadapter.md | Done | Phase7 #1 / 依赖 P3-6,1.2 |
 | 7.2 | observability | docs/specs/tasks/task-7.2-observability.md | Done | Phase7 #2 / 依赖 7.1,2.2 |
 | 7.3 | integration | docs/specs/tasks/task-7.3-integration.md | Done | Phase7 #3 / 依赖 7.1,7.2 |

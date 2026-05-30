@@ -30,6 +30,7 @@
 | Task | 模块 | Spec |
 |---|---|---|
 | 6.1 | eval | `../tasks/task-6.1-eval.md` |
+| 6.2 | pg-eval-runs | `../tasks/task-6.2-pg-eval-runs.md` |
 
 ## 5. 依赖关系
 
