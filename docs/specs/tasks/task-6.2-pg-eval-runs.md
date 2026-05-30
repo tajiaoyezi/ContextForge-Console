@@ -1,6 +1,6 @@
 # Task `6.2`: `pg-eval-runs`
 
-**Status**: Ready
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— ADR-003 D3 持久化三件套之 eval_runs 收口（jobs / memory_ops 已分别由 task-3.4 / task-5.2 ship）；AC 由 ADR-003 D3 持久化承诺 + PRD「保留最近 5 次 eval run」次要指标 + task-6.1 §10「切 pgxEvalRunsStore 留 v1.x」+ 2026-05-30 backlog 审计推导。落地路径**精确镜像已 ship 的 task-3.4 / task-5.2**：`database/sql` + lib/pq + `*sql.DB`（非 pgx），复用 `OpenPool` / `migration.MigrationsFS` / `SelectJobsStore` / `SelectMemoryOpsStore` 同款基础设施；范围 + 默认姿态经用户 2026-05-30 决策：**per-store env 开关**（`CONSOLE_API_EVAL_RUNS_STORE`，独立于 jobs / memory_ops）+ **env opt-in，默认仍 InMemory**）。
