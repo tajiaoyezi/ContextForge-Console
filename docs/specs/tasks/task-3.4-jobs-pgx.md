@@ -1,6 +1,6 @@
 # Task `3.4`: `jobs-pgx`
 
-**Status**: Ready
+**Status**: In Progress
 
 > Allowed: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 > Ready Gate 通过日期：2026-05-30（主 Agent 推 Draft→Ready —— issue #41 v1.x 收口，AC 由 issue #41 + ADR-003 D3 持久化承诺 + task-3.1 §10「JobsStore 切真 PG 后置 v1.x」推导；落地路径经 5 路并行调查 + spec reviewer 修正 1 处 blocking：**driver 用 lib/pq 非 pgx**（pgx 不在 go.mod；lib/pq 已在 go.sum 间接依赖且 golang-migrate/postgres 本为 `*pq.Error` 设计），架构用 `*sql.DB` 非 `*pgxpool.Pool`；范围 + 默认姿态经用户 2026-05-30 决策：**只 jobs（关 #41）** + **env opt-in，默认仍 InMemory**）。
