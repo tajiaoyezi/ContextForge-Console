@@ -6,7 +6,7 @@
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Technical Approach `MemoryItem` must-have 字段 + §Implementation Phases · Phase 5 验收 + §Open Questions（Memory 治理数据策略 已收口 v1.0 仅 soft delete）推导落地，与 owner 协商裁决）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 5 (`docs/specs/phases/phase-5-memory-ops.md`)
 **Dependencies**: Phase 2（task-2.1 security——`/api/v1/memory/*` 受 Auth/Readonly/Confirm/Preview middleware 保护；task-2.2 observability——operation 经 `Hub.Publish` SSE 推送 memory_op_recorded 事件）；task-1.4 store（memory_ops 持久化经 PostgreSQL + migration `0003_memory_ops`）；task-1.5（console-web Next.js/RHF/Zod/TanStack/Tailwind 装配）；task-3.2（复用 `_fetch.ts` + `ConfirmDialog` + Zod schema fail-closed pattern）；**上游 prereq**：task-1.2 coreadapter v3 增量（4 新方法 + MemoryOperation contractv1 type — 走独立 chore PR 同 task-3.1 时 task-1.2 v2 PR #28 模式；亦可由本 task worker 一并做）
 

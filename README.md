@@ -30,7 +30,7 @@ v1.0 产品形态为 **Local Console / 单用户模式**（团队成员各自本
 
 | 层 | 技术 |
 |---|---|
-| 前端 `console-web/` | Next.js 16 + React 19 + TypeScript 5.8 + Tailwind CSS v4 + Radix UI + TanStack Query |
+| 前端 `console-web/` | Next.js 16 + React 19 + TypeScript 6.0 + Tailwind CSS v4 + Radix UI + TanStack Query |
 | 后端 `console-api/` | Go 1.26 + Gin + PostgreSQL（lib/pq）+ Redis（go-redis）+ OpenAPI 3.0.3（kin-openapi 程序化生成）|
 | 编排边界 | `coreadapter` —— Console ↔ Core 唯一适配层（mock / http / grpc / cli 四形态，ADR-001）|
 | 测试 | Go testify + Vitest + Playwright（Mock Adapter 作 Core 替身，ADR-006）|

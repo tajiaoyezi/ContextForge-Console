@@ -27,6 +27,8 @@ Core 实际接口尚需"反向推动稳定"（PRD §Open Questions / §Technical
 
 （init 初稿，待 owner 复核）正面：边界清晰、多 Adapter 形态灵活、可 Mock 回归。负面/成本：须维护 Contract v1 字段分级（must/should/optional）与 conformance test（Mock↔真实，task-7.1）；Core 未提供 must-have 字段时 UI 须优雅降级 + 明确标注"Core 未提供"（R7）。
 
+> **v1.0 实际 adapter 形态**：四 adapter 中 Mock（`mock.go`）与 HTTP（`http_adapter.go`）真实现；**gRPC Adapter v1.0 仅 scaffold**（struct + interface 全实现但全部返 `ErrNotImplemented`，见 `grpc_adapter.go`，详 SPEC-DRIFT-task-7.1 变通 B）；**CLI Adapter v1.0 未实现**（工厂 `config.go` 直接 `return nil, ErrNotImplemented`，spec §3 Out-of-Scope）。mTLS 认证同样留 v1.x（`http_adapter.go` 的 AuthMode=mtls 显式报错）。完整 gRPC / CLI / mTLS 接入留 v1.x。
+
 ## Rollback Or Migration Plan
 
 （init 初稿，待 owner 复核）破坏性变更引入 Contract v2 与 v1 并存，adapter 层吸收，按 feature 渐进迁移；不回退到耦合 Core 内部 schema。

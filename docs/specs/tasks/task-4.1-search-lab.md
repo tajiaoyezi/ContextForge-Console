@@ -6,7 +6,7 @@
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Implementation Phases · Phase 4 验收 + §User Flow 主流程 + §Technical Approach SearchRequest/SearchResult/Citation must-have 字段 + 同款 task pattern (3.2 workspace) 推导落地）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 4 (`docs/specs/phases/phase-4-search-lab.md`)
 **Dependencies**: Phase 2（task-2.1 security——`/api/v1/search` 受 Auth/Readonly/Preview middleware 保护；`SearchResult.chunk_text_preview` 经 `MaybeRedactPreview` 清空 / fail-closed；task-2.2 observability——search 完成事件 `Hub.Publish` SSE 推送 `search_completed`）；task-1.5（console-web Next.js / pnpm / TanStack Query / RHF+Zod / Tailwind 装配）；task-3.2（复用 `_fetch.ts` apiFetch wrapper + Zod fail-closed pattern + RHF 表单 pattern）；task-1.2 coreadapter（Contract v1 `SearchRequest` / `SearchResult` / `Citation` must-have + `Search(ctx, req)` 方法已就位）
 

@@ -6,7 +6,7 @@
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Decisions Log D8 + §Constraints 兼容性 + §Technical Risks R1/R4 + 上游 task-1.2 Contract v1 推导落地；PRD §Open Questions "Core 连接认证方式" 已收口 = v1.0 默认 trusted-network 模式（localhost bind + 无 Core auth）；token-based 作可选（env `CONSOLE_API_CORE_AUTH_MODE=token` + `CONSOLE_API_CORE_AUTH_TOKEN`）；mTLS 留 v1.x——见 PRD §Open Questions；R7 新增依赖 `google.golang.org/grpc` + `google.golang.org/protobuf` 已 owner 批准 — 见 `NEEDS-DEP-task-7.1.md`）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 7 (`docs/specs/phases/phase-7-integration.md`)
 **Dependencies**: Phase 3, 4, 5, 6（四 feature 域 merge 后接真实 Core——本 task 不动 feature 代码，但 conformance suite 须跑 feature 模块端到端最小一条 hello world 流量）；task-1.2（Contract v1 接口 + Mock + v2-v5 prereq 增量）；**Open Question 收口前置**：PRD §Open Questions "Core 连接认证方式"（token / mTLS / API key / 本地可信网络）— Ready Gate 前必须由 owner 与 Core 团队确认；conformance suite 跑真 Core 时按确认的认证方式实现 client 凭证注入
 

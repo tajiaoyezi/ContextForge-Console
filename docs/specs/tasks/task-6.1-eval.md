@@ -6,7 +6,7 @@
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Implementation Phases · Phase 6 验收 + §Technical Approach EvalRun must-have + §Decisions Log D3 schema_version + 同款 task pattern (5.1 memory) 推导落地；PRD §Open Questions "Eval 指标口径" 已收口 = Console v1.0 不强约束 metric 名集，直接渲染 Core 返的 `metrics map[string]float64`；N 默认 5 / 上限 50 经 env 配；case-level diff 用 case_id 作 key，比较 score / passed / actual_chunks——见 PRD §Open Questions；adapter v5 prereq TriggerEvalRun 采"独立 chore PR 同 v2/v3 模式"路径）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 6 (`docs/specs/phases/phase-6-eval-reports.md`)
 **Dependencies**: Phase 2（task-2.1 security——`/api/v1/eval-runs/*` 受 Auth/Readonly middleware 保护；task-2.2 observability——eval run 进度经 `Hub.Publish` SSE 推送 `eval_run_started` / `eval_run_progress` / `eval_run_completed`）；task-1.4 store（eval_runs 持久化经 PostgreSQL + migration `0004_eval_runs`）；task-1.5（console-web Next.js / RHF / Zod / TanStack / Tailwind 装配）；task-3.2（复用 `_fetch.ts` apiFetch + Zod fail-closed pattern + RHF 表单 pattern）；**上游 prereq**：task-1.2 coreadapter v5 增量（1 新方法 `TriggerEvalRun` + `EvalRunCreate` contractv1 type — 走独立 chore PR 同 task-3.1 时 task-1.2 v2 / task-5.1 时 v3 模式；亦可由本 task worker 一并做）
 

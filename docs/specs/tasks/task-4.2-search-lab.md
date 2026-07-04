@@ -6,7 +6,7 @@
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Implementation Phases · Phase 4 验收 + §Technical Approach RetrievalTrace must-have + §Success Metrics 反指标 BFF P95 + §Technical Risks R2/R6 + 同款 task pattern (4.1) 推导落地；R7 新增依赖 `@tanstack/react-virtual` 已 owner 批准 — 见 `NEEDS-DEP-task-4.2.md`；adapter v4 prereq GetRetrievalTrace 采"独立 chore PR 同 v2/v3 模式"路径）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 4 (`docs/specs/phases/phase-4-search-lab.md`)
 **Dependencies**: task-4.1（search-lab 基础检索与结果可视化——本 task 复用 `lib/api/search.ts` Zod schema + `<SearchLabPage>` + `<SourceChunkPreview>` Monaco 渲染；扩 `<SearchResultCard>` 加 rerank 前后排名 + trace drawer 入口；扩 `internal/search/handler` 加 GET trace 端点）；task-2.2 observability（Hub.Publish SSE 推 `retrieval_trace_step` 事件——trace 流式渲染时复用 task-3.2 `subscribeSSE`）；task-1.2 coreadapter（Contract v1 `RetrievalTrace` must-have + `Search()` 返 RetrievalTrace 已就位；本 task **可能**扩 `GetRetrievalTrace(ctx, queryID)` adapter 方法，触发 R7 / SPEC-DRIFT 走独立 chore PR 同 task-3.1 时 task-1.2 v2 模式 — 见 §5.2）
 

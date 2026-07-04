@@ -6,7 +6,7 @@
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Technical Approach 页面 IA + Contract v1 must-have 字段 + §Implementation Phases · Phase 3 验收推导落地，与 owner 协商裁决）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 3 (`docs/specs/phases/phase-3-workspace-index.md`)
 **Dependencies**: task-3.1（jobs——Workspaces 页索引状态/最近任务 + Index Jobs 页全量数据源）；Phase 2（task-2.1 服务端 root_path 白名单 `CONSOLE_API_WORKSPACE_ALLOWLIST`——CreateWorkspace 时校验 root_path 在白名单内才允许；task-2.1 ConfirmMiddleware 双因子——本 task PATCH config 挂；task-2.2 SSE 通道 + Core health BFF 端点）；task-1.5（console-web Next.js / pnpm / TanStack Query / RHF+Zod 已装配）
 
