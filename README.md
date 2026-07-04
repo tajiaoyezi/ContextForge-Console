@@ -143,7 +143,3 @@ PR-only merge gate + commit 节律）。简要：
 - **PR-only**：所有改动经 PR `merge --no-ff` 合入 `master`，禁止主 repo 直接 commit
 - **worktree 隔离**：实施在独立 worktree（`ContextForge-Console-wt-<scope>/`），主 repo HEAD 恒在 `master`
 - **三段 commit**：RED（test）→ GREEN（feat）→ REFACTOR + docs 回填
-
-## License
-
-见仓库 LICENSE（如无则默认私有，v1.0 由 tajiaoyezi 维护）。
