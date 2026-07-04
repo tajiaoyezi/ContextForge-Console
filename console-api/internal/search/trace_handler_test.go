@@ -108,9 +108,30 @@ func TestRetrievalTraceHandlerOnlyViaCoreAdapter(t *testing.T) {
 	}
 }
 
-// AC1 边界：query_id 不存在 → 404（sentinel error mapping）— v1.0 mock 总返 200，
-// 本测试在 task-7.1 sentinel errors (ErrTraceNotFound) 落地前 skip，避免非确定性
-// 双态测试掩盖真实漂移。
+// notFoundTraceAdapter 覆写 GetRetrievalTrace 返 ErrTraceNotFound（mock 总成功，
+// 无法注入 sentinel error，故手写 stub 触发 handler 的 404 映射分支）。
+type notFoundTraceAdapter struct {
+	*coreadapter.MockAdapter
+}
+
+func (a *notFoundTraceAdapter) GetRetrievalTrace(ctx context.Context, id string) (contractv1.RetrievalTrace, error) {
+	return contractv1.RetrievalTrace{}, coreadapter.ErrTraceNotFound
+}
+
+var _ coreadapter.CoreAdapter = (*notFoundTraceAdapter)(nil)
+
+// AC1 边界：query_id 不存在 → adapter 返 ErrTraceNotFound → handler 应映射 404
+// （task-7.1 sentinel errors 已落地；reviewer PR #53 FIX-4 deferred 项回填为强校验）。
 func TestRetrievalTraceHandlerNotFound(t *testing.T) {
-	t.Skip("v1.0 mock 总返 200；task-7.1 sentinel error 接入后改为强校验 404 不再 skip — reviewer PR #53 FIX-4")
+	adapter := &notFoundTraceAdapter{MockAdapter: coreadapter.NewMockAdapter()}
+	secCfg := &security.Config{PreviewEnabled: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	hub := observability.NewHub(ctx, observability.WithTickerInterval(time.Hour))
+	r := newTraceRouter(adapter, secCfg, hub)
+
+	rec := getTrace(t, r, "nonexistent-id")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("adapter 返 ErrTraceNotFound 期望 404，实际 %d body=%s", rec.Code, rec.Body.String())
+	}
 }
