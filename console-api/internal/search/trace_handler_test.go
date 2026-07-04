@@ -134,4 +134,12 @@ func TestRetrievalTraceHandlerNotFound(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("adapter 返 ErrTraceNotFound 期望 404，实际 %d body=%s", rec.Code, rec.Body.String())
 	}
+	// body 断言锁紧契约：防未来误把 404 改成不同 message 的回归
+	var body map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("404 body 非 JSON 对象：%v body=%s", err, rec.Body.String())
+	}
+	if body["error"] != "trace not found" {
+		t.Fatalf("404 body error 字段期望 \"trace not found\"，实际 %q", body["error"])
+	}
 }
