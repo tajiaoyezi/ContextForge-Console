@@ -53,23 +53,22 @@ function wrapper({ children }: { children: ReactNode }) {
 // renderInAct 包裹 render + flush 微任务，避免 Next Link / react-query mount 后的
 // 异步状态更新在测试函数返回后才 settle，触发 "not wrapped in act()" 告警。
 async function renderInAct(ui: React.ReactElement) {
-  let rendered: ReturnType<typeof render> | undefined;
-  await act(async () => {
-    rendered = render(ui, { wrapper });
+  // act 的 async 回调 return 值会作为 act 的返回值，避免中间变量的显式泛型标注
+  // （testing-library render 的 Queries 泛型推断与 RenderResult 默认泛型不兼容）
+  return await act(async () => {
+    const rendered = render(ui, { wrapper });
     // flush microtask queue：让 react-query / Next Link mount 期的异步状态更新 settle
     await new Promise((r) => setTimeout(r, 0));
+    return rendered;
   });
-  return rendered!;
 }
 
 // axeInAct 包裹 axe 扫描：axe-core 异步遍历 DOM 期间可能触发 react-query refetch
 // 调度的状态更新，同样需 act 包裹避免告警。
 async function axeInAct(container: HTMLElement) {
-  let results: Awaited<ReturnType<typeof axe>>;
-  await act(async () => {
-    results = await axe(container);
+  return await act(async () => {
+    return await axe(container);
   });
-  return results!;
 }
 
 describe("a11y baseline · 主要组件 axe-core scan", () => {
