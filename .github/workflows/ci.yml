@@ -35,3 +35,9 @@ jobs:
 
       - name: s2v-unit-test
         run: bash tools/s2v-unit-test.sh
+
+      # C1：production build 守门（task-7.3 §10 教训：曾漏跑 build 导致
+      # eval-reports/compare/page.tsx 缺 Suspense 边界，docker compose 起不来，
+      # 靠 PR #62 事后救）。CI 加此步把教训固化为守门，防同类回归。
+      - name: console-web production build
+        run: pnpm -C console-web build
