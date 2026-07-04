@@ -145,9 +145,9 @@ func TestRecentQueriesHandlerReturnsRows(t *testing.T) {
 
 func TestRecentQueriesHandlerLimitParsing(t *testing.T) {
 	cases := []struct {
-		name     string
-		query    string
-		wantLimt int
+		name      string
+		query     string
+		wantLimit int
 	}{
 		{"缺省 limit → 0", "", 0},
 		{"合法数字 → 透传", "?limit=10", 10},
@@ -165,9 +165,9 @@ func TestRecentQueriesHandlerLimitParsing(t *testing.T) {
 			if !adapter.limitSeen {
 				t.Fatalf("adapter.ListQueries 未被调用")
 			}
-			if adapter.lastLimit != tc.wantLimt {
+			if adapter.lastLimit != tc.wantLimit {
 				t.Fatalf("limit 解析：query=%q 期望 adapter 收到 %d，实际 %d",
-					tc.query, tc.wantLimt, adapter.lastLimit)
+					tc.query, tc.wantLimit, adapter.lastLimit)
 			}
 		})
 	}
