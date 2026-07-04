@@ -6,7 +6,7 @@
 > Ready Gate 通过日期：2026-05-22（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 由主 agent 与 owner 协商裁决落地）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 2 (`docs/specs/phases/phase-2-platform-baseline.md`)
 **Dependencies**: Phase 1（task-1.2 coreadapter / task-1.3 console-api / task-1.4 store）
 

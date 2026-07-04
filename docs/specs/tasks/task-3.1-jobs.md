@@ -6,7 +6,7 @@
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Technical Approach Contract v1 must-have 字段 + §Implementation Phases · Phase 3 验收 + 关键模块边界推导落地，与 owner 协商裁决）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 3 (`docs/specs/phases/phase-3-workspace-index.md`)
 **Dependencies**: Phase 2（task-2.1 security——`/api/v1/jobs/*` 受 Auth/Readonly/Confirm middleware 保护；task-2.2 observability——任务进度经 `Hub.Publish` SSE 推送）；task-1.4 store（IndexJob metadata 持久化经 PostgreSQL + migration）
 

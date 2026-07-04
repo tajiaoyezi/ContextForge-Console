@@ -6,7 +6,7 @@
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Core Capabilities 能力 5 + §Vision 1 分钟下钻 + §Technical Approach ObservabilityEvent/RetrievalTrace/Citation/SourceChunk must-have + §Technical Risks R7 + 上游 task-2.2 SSE/health 推导落地；同 module 扩 task-2.2 包内 — 不新建包；NewRouter 签名不扩，复用 task-6.1 后 8 参数注入）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 7 (`docs/specs/phases/phase-7-integration.md`)
 **Dependencies**: task-7.1（真实 Adapter——本 task 经 `adapter.StreamObservability(ctx) → chan ObservabilityEvent` 接 5 链路事件源；HTTPAdapter / GRPCAdapter 提供真实 streaming，MockAdapter 提供 mock 多链路确定性事件）；Phase 3/4/5/6（jobs / search / memory / eval 各域 `hub.Publish` 已就位 — task-3.1 publish job_*, task-4.1/4.2 publish search_completed/retrieval_trace_step, task-5.1 publish memory_op_recorded, task-6.1 publish eval_run_*；本 task 经 Hub 内部 broadcaster 聚合所有 publish）；task-2.2（SSE Hub 基础设施 + Core health probe，同 module 扩 — 不新建包，扩 `internal/observability/` 内文件）；task-1.5 + 3.2（console-web 复用 `_fetch.ts` apiFetch + Zod fail-closed + `subscribeSSE` EventSource 客户端）
 

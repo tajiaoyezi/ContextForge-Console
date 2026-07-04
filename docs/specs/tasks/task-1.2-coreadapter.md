@@ -5,7 +5,7 @@
 > Allowed values: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：claude-1）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 1 (`docs/specs/phases/phase-1-foundation.md`)
 **Dependencies**: task-1.1（聚合脚本，验证依赖）
 

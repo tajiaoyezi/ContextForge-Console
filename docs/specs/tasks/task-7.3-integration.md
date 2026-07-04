@@ -8,7 +8,7 @@
 > Ready Gate 通过日期：2026-05-23（主 agent 推 Draft→Ready；§3/§4/§5.2/§5.3 基于 PRD §Implementation Phases · Phase 7 验收 + §Constraints 性能/发布 D7 + §User Flow 异常流/边界 + §Success Metrics 主指标 < 3min + §Technical Risks R2/R3/R5/R6/R8 + 上游 task-7.1/7.2 推导落地；PRD §Open Questions "Contract v1 定稿主导权" 已收口 = owner=tajiaoyezi，与 Core 团队对齐节奏 = 每 phase 收尾前同步 must-have 字段语义；R7 新增依赖 `@playwright/test` 已 owner 批准 — 见 `NEEDS-DEP-task-7.3.md`；本 task 完工时同步填实 phase-7 §6 端到端 smoke）。
 
 **Priority**: P0
-**Owner**: `tajiaoyezi`（实施 agent：待派工时定，候选 `claude-work-1`（优先）/ `codex` / `agy` / `droid`）
+**Owner**: `tajiaoyezi`（solo-autonomous tier = 主 Agent 自身）
 **Related Phase**: Phase 7 (`docs/specs/phases/phase-7-integration.md`)
 **Dependencies**: task-7.1（真实 HTTP/gRPC Adapter + conformance suite——本 task docker compose 起来后 console-api 经 env `CONSOLE_API_CORE_MODE=http|grpc` 接真实 Core）, task-7.2（跨链路聚合/下钻——主流程 < 3min 演示路径"agent 答错 → 1min 下钻"经 task-7.2 提供的 `/observability/answer/:trace_id` 兑现）；Phase 3 task-3.1/3.2（jobs UI 触发索引任务）, Phase 4 task-4.1/4.2（search-lab 主流程 happy path + 1000 条虚拟滚动 + BFF baseline）, Phase 5 task-5.1（memory-ops redaction/preview 演示）, Phase 6 task-6.1（eval run 对比演示）；task-1.4 store（PostgreSQL + Redis 经 docker compose 起）；**Ready Gate 前必须收口的 Open Questions**：PRD §Open Questions "Core 连接认证方式"（task-7.1 同款）+ "Contract v1 定稿主导权"
 
@@ -348,8 +348,8 @@ fi
   - console-api/test/integration/redaction_test.go（新增 — 同款 build tag + env 守门）
   - docs/specs/phases/phase-7-integration.md §6 端到端 smoke 填实可执行命令清单（10 个 checkbox 项）
 - **commit 列表**：
-  - <feat-commit> feat(integration): docker compose + 4 scenario scripts + 5 bench scripts + main-flow-timing + 2 integration test + phase-7 §6 smoke 填实
-  - <drift-commit> drift(integration): 闭环 SPEC-DRIFT-task-7.3.md — playwright deferred 自决变通 B 已落地
+  - d0c06c5 feat(integration): task-7.3 — docker compose + 9 集成/bench scripts + 2 integration test + phase-7 §6 smoke 填实 (AC1-AC6 全绿)
+  - fbc8266 drift(integration): 闭环 SPEC-DRIFT-task-7.3.md — playwright deferred 自决变通 B 已落地
 - **§9 Verification 结果**：
   - install: ✅（bash tools/s2v-install.sh — 无新生产 dep；NEEDS-DEP-task-7.3.md 预批 @playwright/test v1.x 才消费）
   - typecheck: ✅（bash tools/s2v-typecheck.sh — go vet 0 issue + tsc 0 error）

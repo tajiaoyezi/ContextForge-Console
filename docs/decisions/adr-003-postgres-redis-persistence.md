@@ -28,6 +28,8 @@ PostgreSQL 存 Console 元数据 + migration 管理；search trace / eval result
 
 （init 初稿，待 owner 复核）正面：关系查询与 migration 支撑历史对比/审计；schema_version 支撑兼容演进。负面/成本：Docker Compose 需多带 PostgreSQL + Redis 两个服务（运维反对者顾虑，由 compose + 健康检查回应，见 ADR-007）；schema_version 需在每个领域写路径维护。
 
+> **v1.0 实现局限**：Redis 服务在 docker-compose.yml 中作为本 ADR 预留（见 README 服务表），但 v1.0 console-api **实际零消费** Redis（`console-api/internal/store/redis/redis.go` 定义 client 但无 importer；任务状态/日志流/队列实际走 in-memory，见 `jobs/state_machine.go`）。三个领域 store（jobs / memory_ops / eval_runs）支持 env 开关切 PostgreSQL（task-3.4/5.2/6.2），默认 InMemory。Redis 接通留 v1.x。
+
 ## Rollback Or Migration Plan
 
 （init 初稿，待 owner 复核）migration 框架支持 down 回滚单次变更；存储引擎切换（PG↔SQLite）通过 store 层抽象隔离，后续 all-in-one 模式按需提供 SQLite 实现；不破坏 schema_version 契约。
