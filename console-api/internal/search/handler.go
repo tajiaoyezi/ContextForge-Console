@@ -18,6 +18,7 @@ package search
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -61,15 +62,18 @@ func RegisterRoutes(rg *gin.RouterGroup, adapter coreadapter.CoreAdapter, secCfg
 //   - trace 不含 chunk_text_preview / 敏感正文字段（PRD §Technical Approach
 //     RetrievalTrace must-have 字段全集仅含 query/expanded_query/candidate steps/
 //     rerank steps/scope_filter_result/final_context_count）→ 无需 MaybeRedactPreview
-//   - error mapping：v1.0 mock 总成功；真实 Core (task-7.1) ErrTraceNotFound → 404 /
-//     ErrCoreUnavailable → 502 / context.DeadlineExceeded → 504
+//   - error mapping：ErrTraceNotFound → 404（task-7.1 sentinel errors 落地后细化，
+//     回填 reviewer PR #53 FIX-4 deferred 项）；其他 error 透传 502 + detail
 func retrievalTraceHandler(adapter coreadapter.CoreAdapter) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		queryID := c.Param("query_id")
 		trace, err := adapter.GetRetrievalTrace(c.Request.Context(), queryID)
 		if err != nil {
-			// v1.0：未细化 sentinel；任何 error 透传为 502 + detail（task-7.1 实施
-			// sentinel errors 时改细化映射）
+			// sentinel 细化：trace 不存在 → 404；其余（Core 不可达 / 超时 / 未知）→ 502
+			if errors.Is(err, coreadapter.ErrTraceNotFound) {
+				c.JSON(http.StatusNotFound, gin.H{"error": "trace not found"})
+				return
+			}
 			c.JSON(http.StatusBadGateway, gin.H{"error": "core trace failed", "detail": err.Error()})
 			return
 		}
