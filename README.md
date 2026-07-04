@@ -1,5 +1,9 @@
 # ContextForge Console
 
+[![CI](https://github.com/tajiaoyezi/ContextForge-Console/actions/workflows/ci.yml/badge.svg)](https://github.com/tajiaoyezi/ContextForge-Console/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/tajiaoyezi/ContextForge-Console.svg)](https://github.com/tajiaoyezi/ContextForge-Console/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 > 给 [ContextForge Core](https://github.com/tajiaoyezi) 套一个**本地优先（local-first）**的可视化控制台 ——
 > 把「索引 → 检索 → rerank → memory → Agent 回答 → citation → eval」整条链路可视化、可操作、可观测。
 
