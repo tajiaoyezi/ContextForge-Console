@@ -14,8 +14,6 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 // SCEN-1.5.2 / AC2
-// task-1.3 尚未 merge，先用 mock 验证 TanStack Query 链路
-// TODO: task-1.3 merge 后替换为真实 console-api 调用测试
 describe("TEST-1.5.2: useHealthQuery fetches from console-api", () => {
   beforeEach(() => {
     global.fetch = vi.fn().mockResolvedValue({
