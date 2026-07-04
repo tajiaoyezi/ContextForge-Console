@@ -1,10 +1,5 @@
 # Task `1.2`: `coreadapter`
 
-> ⚠️ **Status: Draft** — 此 spec 含两类待处理项，**禁止进入实施阶段**。
->
-> 进入实施前必做：1) 填空所有 `<TBD-by-user>`（§3 / §4 / §5.2 / §5.3）；2) 审核 init 推导的 §6 AC / §7 / §9，发现偏差直接改内容；3) Status 改 `Ready`。
-> Agent 检测到 `Status: Draft` 必须主动停下并提示用户。详见 `docs/s2v/standard.md` §10.5.1。
-
 **Status**: Done
 
 > Allowed values: `Draft` · `Ready` · `In Progress` · `Blocked` · `Waived` · `Done`（§10.5.1）。
