@@ -218,6 +218,90 @@ func TestRouter(t *testing.T) {
 	})
 }
 
+// TestOpenAPICoversAllRoutes（B2 守门）：NewRouter 注册的每条业务路由必须 1:1
+// 出现在 OpenAPI Paths 里。防 openapi.go 与 router.go 漂移（Phase 1 骨架残留的
+// 3 paths 漂移就是缺这个对账测试导致）。
+//
+// 路径参数规范化：gin 注册 /api/v1/jobs/:id，OpenAPI 用 /api/v1/jobs/{id}；
+// 对账时把 :param 替换成 {param} 再比较。跳过 /debug/* 等非业务路由。
+func TestOpenAPICoversAllRoutes(t *testing.T) {
+	r := newTestRouter(coreadapter.NewMockAdapter())
+
+	// 从 /openapi.json 端点拿 OpenAPI 文档（端点已 marshalled + reloaded，
+	// ref 全部解析；比直接调未导出的 openAPIDoc 更贴近生产行为）
+	rec := doGET(t, r, "/openapi.json")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("/openapi.json 期望 200，实际 %d", rec.Code)
+	}
+	doc, err := openapi3.NewLoader().LoadFromData(rec.Body.Bytes())
+	if err != nil {
+		t.Fatalf("加载 OpenAPI 失败: %v", err)
+	}
+
+	// gin :param → OpenAPI {param}
+	normalize := func(path string) string {
+		out := make([]byte, 0, len(path))
+		inParam := false
+		for i := 0; i < len(path); i++ {
+			c := path[i]
+			switch {
+			case c == ':':
+				out = append(out, '{')
+				inParam = true
+			case c == '/' && inParam:
+				out = append(out, '}')
+				out = append(out, c)
+				inParam = false
+			case i == len(path)-1 && inParam:
+				out = append(out, c, '}')
+			default:
+				out = append(out, c)
+			}
+		}
+		return string(out)
+	}
+
+	missing := []string{}
+	for _, ri := range r.Routes() {
+		path := normalize(ri.Path)
+		// 跳过非业务路由（gin debug/pprof 等不存在于本 router，但防御性跳过）
+		if strings.HasPrefix(path, "/debug") || strings.HasPrefix(path, "/pprof") {
+			continue
+		}
+		item := doc.Paths.Find(path)
+		if item == nil {
+			missing = append(missing, ri.Method+" "+path)
+			continue
+		}
+		// 确认 method 也存在
+		op := opByMethod(item, ri.Method)
+		if op == nil {
+			missing = append(missing, ri.Method+" "+path+" (path 存在但 method 缺)")
+		}
+	}
+	if len(missing) > 0 {
+		t.Fatalf("OpenAPI 文档缺以下已注册路由（openapi.go 与 router.go 漂移）：\n  %s\n"+
+			"提示：在 openapi.go 的对应 addXxxRoutes 补齐 AddOperation 调用", strings.Join(missing, "\n  "))
+	}
+}
+
+// opByMethod 从 PathItem 按 HTTP method 取 Operation。
+func opByMethod(item *openapi3.PathItem, method string) *openapi3.Operation {
+	switch method {
+	case http.MethodGet:
+		return item.Get
+	case http.MethodPost:
+		return item.Post
+	case http.MethodPut:
+		return item.Put
+	case http.MethodPatch:
+		return item.Patch
+	case http.MethodDelete:
+		return item.Delete
+	}
+	return nil
+}
+
 // spyAdapter 内嵌 *MockAdapter（提升其余 CoreAdapter 方法），仅覆写 Health 计数，
 // 证明 BFF 经 coreadapter 唯一边界取数、不绕过、不在 BFF 重实现（AC5 / D1）。
 type spyAdapter struct {
